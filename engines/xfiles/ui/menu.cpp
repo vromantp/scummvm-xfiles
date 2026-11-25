@@ -79,6 +79,11 @@ static const char *const kMenuEntryNames[] = {"new", "load", "save", "previous",
 // The intro, the start-up menu and the in-game menu the X corner opens
 
 bool XFilesEngine::playIntro() {
+	// Skip Intro (0x4721a0): none of the four movies plays, the menu follows (docs/subsystems/main-menu.md)
+	if (_preferences.isStoredSet(kPrefSkipIntro)) {
+		debugC(1, kDebugScript, "-- intro skipped (Skip Intro)");
+		return !shouldQuit();
+	}
 	for (uint i = 0; i < ARRAYSIZE(kIntroAssets) && !shouldQuit(); i++) {
 		if (!openMovie(*_video, kIntroAssets[i]))
 			continue;
@@ -155,7 +160,7 @@ void XFilesEngine::startMenu() {
 	_menuHelpEnd = kMenuEntriesShownMs;
 	_menuHelpPlaying = false;
 	_menuTopHot = false;
-	bool fade = !_menuIntroDone && !getPreference(kPrefSkipIntro);
+	bool fade = !_menuIntroDone && !_preferences.isStoredSet(kPrefSkipIntro);
 	bool xOpen = openMovie(*_menuX, kMenuXAsset);
 	bool entriesOpen = openMovie(*_menuEntries, kMenuEntriesAsset);
 	bool loopOpen = openMovie(*_menuLoop, kMenuLoopAsset);

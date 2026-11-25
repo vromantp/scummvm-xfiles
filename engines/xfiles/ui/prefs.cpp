@@ -198,6 +198,11 @@ bool Preferences::wantsReducedDepth() const {
 	return query(kPrefAutoSetDepth, value) && value == 'L';
 }
 
+bool Preferences::isStoredSet(uint index) const {
+	int32 value;
+	return query(index, value) && value != 0;
+}
+
 void Preferences::save() {
 	// A scripted run leaves the player's settings alone
 	if (!_script || _scripted)

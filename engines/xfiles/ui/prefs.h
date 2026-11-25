@@ -69,6 +69,8 @@ public:
 	uint32 variable(uint index) const { return _variables[index]; }
 	/** Auto Set Depth is L (B-217): the screen is asked for 16 bits, else for the best depth. Valid before RegPreferences. */
 	bool wantsReducedDepth() const;
+	/** A switch's stored value (settings or xfiles_prefs), valid before RegPreferences; false when none is stored. */
+	bool isStoredSet(uint index) const;
 	/** A preference as a switch, false before RegPreferences. */
 	bool isSet(uint index) const;
 	/** The game volume, 0 to 100 (the exe's wave-out master volume). */

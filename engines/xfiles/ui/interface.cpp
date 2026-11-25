@@ -152,6 +152,16 @@ bool Interface::Graphic::loadFrames(const VCData &data, const DiscFiles &files, 
 }
 
 void Interface::Graphic::play(bool on) {
+	if (_movie) {
+		// A movie rolls on from its start and loops, and rolls off to its first frame
+		if (on) {
+			_movie->play(true);
+		} else {
+			_movie->rewind();
+			_movie->showStill();
+		}
+		return;
+	}
 	if (_frames.empty())
 		return;
 	_frame = 0;
@@ -163,7 +173,7 @@ const PictureAsset *Interface::Graphic::current() const {
 	return _frames.empty() ? _picture : _frames[_frame];
 }
 
-bool Interface::Graphic::open(const VCData &data, const DiscFiles &files, uint32 assetId, const Graphics::PixelFormat &format) {
+bool Interface::Graphic::open(const VCData &data, const DiscFiles &files, uint32 assetId, const Graphics::PixelFormat &format, bool still) {
 	VCAsset asset;
 	if (!data.getAsset(assetId, asset) || asset.files.empty())
 		return false;
@@ -177,7 +187,10 @@ bool Interface::Graphic::open(const VCData &data, const DiscFiles &files, uint32
 		_movie = nullptr;
 		return false;
 	}
-	_movie->play(true);
+	if (still)
+		_movie->showStill();
+	else
+		_movie->play(true);
 	return true;
 }
 
@@ -271,18 +284,18 @@ void Interface::setSmooth(bool smooth) {
 	_itemFonts.clear();
 }
 
-Interface::Graphic *Interface::loadGraphic(uint32 assetList) const {
+Interface::Graphic *Interface::loadGraphic(uint32 assetList, bool still) const {
 	Common::Array<uint32> assets;
 	if (!assetList || !_data.getMembers(assetList, assets) || assets.empty())
 		return nullptr;
-	return loadAsset(assets[0]);
+	return loadAsset(assets[0], still);
 }
 
-Interface::Graphic *Interface::loadAsset(uint32 assetId) const {
+Interface::Graphic *Interface::loadAsset(uint32 assetId, bool still) const {
 	if (!assetId)
 		return nullptr;
 	Graphic *graphic = new Graphic();
-	if (!graphic->open(_data, _files, assetId, _format)) {
+	if (!graphic->open(_data, _files, assetId, _format, still)) {
 		delete graphic;
 		return nullptr;
 	}
@@ -316,6 +329,24 @@ void Interface::update(const Script &script, const Common::Point &mouse, bool ca
 	if (_kitOpen && (!isMouseInKit() || isModal()))
 		closeKit();
 	updateBar(mouse, hiddenBar);
+	rollIcons(_actions);
+	rollIcons(_emotions);
+	rollIcons(_inventory);
+	rollIcons(_ideas);
+	rollIcons(_evidence);
+	rollIcons(_kit);
+}
+
+void Interface::rollIcons(Common::Array<Icon> &icons) {
+	for (uint i = 0; i < icons.size(); i++) {
+		bool hover = icons[i].rect.contains(_mouse) && !isModal();
+		if (hover == icons[i].hover)
+			continue;
+		icons[i].hover = hover;
+		// Icon_OnRoll (0x4631b0): a movie graphic plays while the mouse is over the icon
+		if (icons[i].graphic)
+			icons[i].graphic->play(hover);
+	}
 }
 
 void Interface::updateBar(const Common::Point &mouse, bool hiddenBar) {
@@ -336,9 +367,11 @@ Interface::Icon Interface::makeIcon(uint32 id) const {
 	icon.id = id;
 	icon.graphic = nullptr;
 	icon.rollover = nullptr;
+	icon.hover = false;
 	if (!_data.getIcon(id, data))
 		return icon;
-	icon.graphic = loadGraphic(data.graphic);
+	// An icon's movie plays only while the mouse is over it (Icon_SetRollover 0x43bcb0)
+	icon.graphic = loadGraphic(data.graphic, true);
 	icon.rollover = loadGraphic(data.rollover);
 	// The rollover text is an asset without media naming a string of
 	// XFilesT.dll (RT_STRING = 6), as the topic labels

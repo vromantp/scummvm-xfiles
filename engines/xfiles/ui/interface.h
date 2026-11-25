@@ -179,14 +179,14 @@ private:
 	public:
 		Graphic();
 		~Graphic();
-		bool open(const VCData &data, const DiscFiles &files, uint32 assetId, const Graphics::PixelFormat &format);
+		bool open(const VCData &data, const DiscFiles &files, uint32 assetId, const Graphics::PixelFormat &format, bool still = false);
 		void update();
 		/**
 		 * Replace the picture by every frame of a multi-frame .pff asset (the frame player the exe builds, 0x459730);
 		 * it shows frame 0 until play(true). A single frame keeps the picture.
 		 */
 		bool loadFrames(const VCData &data, const DiscFiles &files, uint32 assetId, const Graphics::PixelFormat &format);
-		/** Icon_SetRollover (0x43bcb0) of a frame animation: true rewinds and loops by the durations, false stops on frame 0. */
+		/** Icon_SetRollover (0x43bcb0) of a frame animation or a movie: true rewinds and loops, false stops on frame 0. */
 		void play(bool on);
 		/** Empty if nothing could be opened. */
 		const Graphics::Surface *getSurface() const;
@@ -221,6 +221,7 @@ private:
 		Graphic *rollover;   ///< Shown while the mouse is over the icon, or nullptr
 		Common::U32String text;  ///< Rollover text
 		Common::Rect rect;
+		bool hover;          ///< The mouse was over the icon at the last update (its movie plays)
 	};
 
 	struct Item {
@@ -237,9 +238,9 @@ private:
 
 	/** Load the graphic of the first asset of a VCAssetRefList, nullptr if none opens. */
 	/** The graphic of the first asset of a list, or nullptr. */
-	Graphic *loadGraphic(uint32 assetList) const;
+	Graphic *loadGraphic(uint32 assetList, bool still = false) const;
 	/** The graphic of an asset, or nullptr (also for asset 0). */
-	Graphic *loadAsset(uint32 assetId) const;
+	Graphic *loadAsset(uint32 assetId, bool still = false) const;
 	void syncIcons(const Script &script, uint32 classId, Common::Array<Icon> &icons);
 	void syncKit(const Script &script);
 	void syncEvidence(const Script &script);
@@ -248,6 +249,7 @@ private:
 	Common::Rect getKitArea() const;
 	void freeIcons(Common::Array<Icon> &icons);
 	void placeIcons(Common::Array<Icon> &icons, Pane pane, bool captions);
+	void rollIcons(Common::Array<Icon> &icons);
 	void syncIdeas(const Script &script);
 	void syncItems(const Script &script);
 	void freeItems();

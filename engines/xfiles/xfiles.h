@@ -414,6 +414,8 @@ private:
 	void applyWidescreen(const Graphics::PixelFormat *format = nullptr);
 	/** Widescreen zoomed band (B-353): the band pass captured this frame, and whether the last present() zoomed it. */
 	Graphics::Surface _bandPass;
+	Graphics::Surface _bandPrev;   ///< The band pass the kept scaled band was made from
+	Graphics::Surface _bandScaled; ///< The band pass scaled 1.25x
 	bool _bandCaptured = false;
 	bool _bandZoomed = false;
 	/** Widescreen UI placement (B-354): the records of the UI pass, and the canvas mouse (with the screen mouse it maps to). */

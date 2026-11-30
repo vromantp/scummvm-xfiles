@@ -376,6 +376,77 @@ Common::Point XFilesEngine::toCanvas(const Common::Point &screen) const {
 	return Common::Point(screen.x + _wideDx, screen.y);
 }
 
+// Surface::scale(..., true) (scaleBlitBilinear: the same tables and the same truncation) for 32 bit formats with 8 bit
+// channels, written straight into the destination (B-369). The generic version unpacks every pixel through
+// colorToARGB. Here a channel's lerp ((d * e >> 16) + a) is (a * (65536 - e) + b * e) >> 16, done for two channels at once
+// in the 32 bit lanes of a uint64: first along the rows (each source row once), then between two rows.
+static inline uint64 spreadEven(uint32 c) { return (c & 0xff) | ((uint64)(c & 0xff0000) << 16); }
+static inline uint64 lerp2(uint64 a, uint64 b, uint32 e) {
+	return ((a * (65536 - e) + b * e) >> 16) & UINT64_C(0x000000ff000000ff);
+}
+
+static bool scaleBilinear32(Graphics::Surface &dst, int dx, int dy, int dw, int dh, const Graphics::Surface &src) {
+	const Graphics::PixelFormat &fmt = src.format;
+	if (fmt.bytesPerPixel != 4 || fmt.rBits() != 8 || fmt.gBits() != 8 || fmt.bBits() != 8 || (fmt.aBits() && fmt.aBits() != 8))
+		return false;
+	const int spixelw = src.w - 1, spixelh = src.h - 1;
+	const int sx = (int)(65536.0f * (float)spixelw / (float)(dw - 1));
+	const int sy = (int)(65536.0f * (float)spixelh / (float)(dh - 1));
+	const int ssx = (src.w << 16) - 1, ssy = (src.h << 16) - 1;
+	Common::Array<int> sax(dw + 1), say(dh + 1);
+	int cs = 0;
+	for (int x = 0; x <= dw; x++) {
+		sax[x] = cs;
+		cs = MIN(cs + sx, ssx);
+	}
+	cs = 0;
+	for (int y = 0; y <= dh; y++) {
+		say[y] = cs;
+		cs = MIN(cs + sy, ssy);
+	}
+	uint32 keep = 0xff << fmt.rShift | 0xff << fmt.gShift | 0xff << fmt.bShift;
+	if (fmt.aBits())
+		keep |= 0xffu << fmt.aShift;
+	// The horizontal pass of two source rows, as even and odd byte lanes
+	Common::Array<uint64> even[2], odd[2];
+	int rowOf[2] = {-1, -1};
+	for (int i = 0; i < 2; i++) {
+		even[i].resize(dw);
+		odd[i].resize(dw);
+	}
+	for (int y = 0; y < dh; y++) {
+		const uint32 ey = say[y] & 0xffff;
+		const int cy = say[y] >> 16;
+		const int rows[2] = {cy, cy < spixelh ? cy + 1 : cy};
+		int use[2];
+		for (int k = 0; k < 2; k++) {
+			int slot = rowOf[0] == rows[k] ? 0 : (rowOf[1] == rows[k] ? 1 : -1);
+			if (slot < 0) {
+				// Reuse the slot the other row of this frame does not hold
+				slot = rowOf[0] == rows[1 - k] ? 1 : 0;
+				rowOf[slot] = rows[k];
+				const uint32 *sp = (const uint32 *)src.getBasePtr(0, rows[k]);
+				uint64 *he = &even[slot][0], *ho = &odd[slot][0];
+				for (int x = 0; x < dw; x++) {
+					const uint32 ex = sax[x] & 0xffff;
+					const int cx = sax[x] >> 16;
+					const uint32 c0 = sp[cx], c1 = sp[cx < spixelw ? cx + 1 : cx];
+					he[x] = lerp2(spreadEven(c0), spreadEven(c1), ex);
+					ho[x] = lerp2(spreadEven(c0 >> 8), spreadEven(c1 >> 8), ex);
+				}
+			}
+			use[k] = slot;
+		}
+		const uint64 *e0 = &even[use[0]][0], *e1 = &even[use[1]][0], *o0 = &odd[use[0]][0], *o1 = &odd[use[1]][0];
+		uint32 *dp = (uint32 *)dst.getBasePtr(dx, dy + y);
+		for (int x = 0; x < dw; x++) {
+			const uint64 ve = lerp2(e0[x], e1[x], ey), vo = lerp2(o0[x], o1[x], ey);
+			dp[x] = (((uint32)(ve | ve >> 16)) | ((uint32)(vo | vo >> 16)) << 8) & keep;
+		}
+	}
+	return true;
+}
+
 void XFilesEngine::captureBandPass() {
 	// Zoomed only with no shown layout and no menu; the caller checked the frame is the 600x240 band
 	_bandCaptured = false;
@@ -399,11 +470,27 @@ void XFilesEngine::composeWide(Graphics::Surface &canvas, bool zoomed) {
 			memcpy(canvas.getBasePtr(_wideDx, y), _screen.getBasePtr(0, y), _screen.w * bpp);
 		return;
 	}
-	Graphics::Surface *scaled = _bandPass.scale(kZoomWidth, kZoomHeight, true);
+	// The scaled band is kept: a frame whose band pass equals the last one (a still video frame) reuses it (B-369)
+	bool same = _bandPrev.getPixels() && _bandScaled.getPixels() && _bandPrev.w == _bandPass.w && _bandPrev.h == _bandPass.h &&
+				_bandPrev.format == _bandPass.format;
+	for (int y = 0; same && y < _bandPass.h; y++)
+		same = !memcmp(_bandPrev.getBasePtr(0, y), _bandPass.getBasePtr(0, y), _bandPass.w * bpp);
+	if (!same) {
+		if (!_bandScaled.getPixels() || _bandScaled.format != _bandPass.format) {
+			_bandScaled.free();
+			_bandScaled.create(kZoomWidth, kZoomHeight, _bandPass.format);
+		}
+		if (!scaleBilinear32(_bandScaled, 0, 0, kZoomWidth, kZoomHeight, _bandPass)) {
+			Graphics::Surface *scaled = _bandPass.scale(kZoomWidth, kZoomHeight, true);
+			_bandScaled.copyRectToSurface(*scaled, 0, 0, Common::Rect(kZoomWidth, kZoomHeight));
+			scaled->free();
+			delete scaled;
+		}
+		_bandPrev.free();
+		_bandPrev.copyFrom(_bandPass);
+	}
 	for (int y = 0; y < kZoomHeight; y++)
-		memcpy(canvas.getBasePtr(kZoomLeft, kZoomTop + y), scaled->getBasePtr(0, y), kZoomWidth * bpp);
-	scaled->free();
-	delete scaled;
+		memcpy(canvas.getBasePtr(kZoomLeft, kZoomTop + y), _bandScaled.getBasePtr(0, y), kZoomWidth * bpp);
 	_wide.compose(canvas);
 }
 
@@ -1099,6 +1186,8 @@ void XFilesEngine::applyWidescreen(const Graphics::PixelFormat *format) {
 	_bandCaptured = false;
 	_bandZoomed = false;
 	_bandPass.free();
+	_bandPrev.free();
+	_bandScaled.free();
 	_wide.reset();
 	_canvasMouse = Common::Point();
 	_canvasMouseScreen = Common::Point(-1, -1);

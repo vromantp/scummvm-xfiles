@@ -1,0 +1,149 @@
+name: Build X-Files engine
+# Manual build of the xfiles engine for Windows, Linux and macOS.
+# Run from the Actions tab ("Run workflow"); results are workflow artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build (empty = the branch selected above)
+        required: false
+        default: ''
+      all_engines:
+        description: Build all engines (slow) instead of only xfiles
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  ENGINE_FLAGS: ${{ inputs.all_engines && '--enable-all-engines' || '--disable-all-engines --enable-engine=xfiles' }}
+
+jobs:
+  linux:
+    name: Linux x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libsdl2-dev libjpeg-dev libfreetype-dev libpng-dev zlib1g-dev \
+            libfribidi-dev libogg-dev libvorbis-dev libflac-dev libmad0-dev \
+            libcurl4-openssl-dev libsdl2-net-dev nasm ccache
+      - name: Build cache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: linux-xfiles
+          max-size: 1G
+          create-symlink: true
+      - name: Configure
+        run: ./configure $ENGINE_FLAGS --enable-release
+      - name: Build
+        run: make -j$(nproc)
+      - name: Package
+        run: |
+          mkdir -p out
+          strip scummvm
+          cp scummvm out/
+          cp -r dists/engine-data/*.dat out/ 2>/dev/null || true
+          cp gui/themes/*.zip gui/themes/*.dat out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scummvm-xfiles-linux-x86_64
+          path: out/
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Install packages
+        run: brew install sdl2 sdl2_net freetype fribidi jpeg libpng libogg libvorbis flac mad pkg-config ccache
+      - name: Build cache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: macos-${{ matrix.arch }}-xfiles
+          max-size: 1G
+          create-symlink: true
+      - name: Configure
+        run: ./configure $ENGINE_FLAGS --enable-release
+      - name: Build app bundle
+        run: |
+          make -j$(sysctl -n hw.ncpu)
+          make bundle
+      - name: Package
+        run: |
+          mkdir -p out
+          ditto -c -k --keepParent ScummVM.app out/ScummVM-xfiles-macos-${{ matrix.arch }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scummvm-xfiles-macos-${{ matrix.arch }}
+          path: out/
+
+  windows:
+    name: Windows x86_64 (MSYS2 CLANG64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            make diffutils
+            mingw-w64-clang-x86_64-toolchain
+            mingw-w64-clang-x86_64-SDL2
+            mingw-w64-clang-x86_64-SDL2_net
+            mingw-w64-clang-x86_64-libjpeg-turbo
+            mingw-w64-clang-x86_64-freetype
+            mingw-w64-clang-x86_64-fribidi
+            mingw-w64-clang-x86_64-libpng
+            mingw-w64-clang-x86_64-libogg
+            mingw-w64-clang-x86_64-libvorbis
+            mingw-w64-clang-x86_64-flac
+            mingw-w64-clang-x86_64-libmad
+            mingw-w64-clang-x86_64-zlib
+            mingw-w64-clang-x86_64-ccache
+      - name: Build cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: win-clang64-xfiles-${{ github.sha }}
+          restore-keys: win-clang64-xfiles-
+      - name: Configure
+        run: |
+          export CXX="ccache clang++" CC="ccache clang"
+          ./configure $ENGINE_FLAGS --enable-release
+      - name: Build
+        run: make -j$(nproc)
+      - name: Package
+        run: |
+          mkdir -p out
+          strip scummvm.exe
+          cp scummvm.exe out/
+          # Bundle the DLLs the exe needs from the CLANG64 prefix.
+          ldd scummvm.exe | awk '/clang64/ {print $3}' | xargs -I{} cp {} out/
+          cp gui/themes/*.zip gui/themes/*.dat out/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scummvm-xfiles-windows-x86_64
+          path: out/

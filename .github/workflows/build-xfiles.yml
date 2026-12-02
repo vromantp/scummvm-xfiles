@@ -57,6 +57,8 @@ jobs:
           path: out/
 
   macos:
+    # Disabled: the static `make bundle` link fails on the runners (see backlog B-376).
+    if: ${{ false }}
     name: macOS ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     strategy:

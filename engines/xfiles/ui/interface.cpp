@@ -82,17 +82,6 @@ static const struct {
 static const uint32 kAIIcon = 56185;
 static const uint32 kAIIconGraphic = 56700; // AI.pff, 8 frames
 
-// Layouts that leave the view and the icons working (the IFL-except list,
-// registered by XFiles.exe at start, 0x41b060): e-mail popups, the Game
-// Preferences screens, Help, the Field Office letter, drawer and cabinets...
-static const uint32 kNonModalLayouts[] = {
-	37197, 40403, 40440, 49738, 49781, 49783, 49785, 50460, 52242, 53263, 53268, 57255,
-	60115, 62952, 81530, 72504, 57082, 84328, 84370, 58553, 32600, 32660, 61792
-};
-
-// Layouts the activation itself exempts (0x42b250), whatever the list holds
-static const uint32 kAlwaysNonModalLayouts[] = { 49738, 49781, 49783, 49785, 72933, 50460 };
-
 // The one item the suspend tint skips (0x433760 compares the item ID with 0x6b19b4): the paper folder's inner
 // picture, which stays lit behind the folder's sheets
 static const uint32 kNeverTintedItem = 56211;
@@ -679,9 +668,8 @@ bool Interface::isModal() const {
 	if (_suspended)
 		return true;
 	for (uint i = 0; i < _layouts.size(); i++) {
-		const uint32 *always = kAlwaysNonModalLayouts + ARRAYSIZE(kAlwaysNonModalLayouts);
 		if (Common::find(_modalExceptions.begin(), _modalExceptions.end(), _layouts[i]) == _modalExceptions.end() &&
-				Common::find(kAlwaysNonModalLayouts, always, _layouts[i]) == always)
+				!isAlwaysNonModalLayout(_layouts[i]))
 			return true;
 	}
 	return false;
@@ -1004,9 +992,8 @@ void Interface::drawItems(Graphics::Surface &dst) const {
 	// items, those from it on are not
 	int modalLayout = -1;
 	for (uint i = 0; i < _layouts.size(); i++) {
-		const uint32 *always = kAlwaysNonModalLayouts + ARRAYSIZE(kAlwaysNonModalLayouts);
 		if (Common::find(_modalExceptions.begin(), _modalExceptions.end(), _layouts[i]) == _modalExceptions.end() &&
-				Common::find(kAlwaysNonModalLayouts, always, _layouts[i]) == always)
+				!isAlwaysNonModalLayout(_layouts[i]))
 			modalLayout = i;
 	}
 	for (uint i = 0; i < _items.size(); i++) {

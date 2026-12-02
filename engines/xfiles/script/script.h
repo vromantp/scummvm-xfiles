@@ -42,6 +42,14 @@ class WinResources;
 
 namespace XFiles {
 
+// Layouts that leave the view and the icons working (the IFL-except list, registered by XFiles.exe at start,
+// 0x41b060): e-mail popups, the Game Preferences screens, Help, the Field Office letter, drawer and cabinets...
+extern const uint32 kNonModalLayouts[23];
+// Layouts the activation itself exempts (0x42b250), whatever the list holds
+bool isAlwaysNonModalLayout(uint32 id);
+/** Whether showing the layout leaves the view and the icons working (the static lists, not AddIFLExcept's). */
+bool isNonModalLayout(uint32 id);
+
 /** The phone's VCIFaceLayout, "Phone (On)". */
 static const uint32 kPhoneLayout = 15297;
 /** The PDA's VCInventory (0x442b); enabling it rebuilds the bar. */

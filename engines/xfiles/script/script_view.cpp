@@ -1047,6 +1047,21 @@ void Script::step(const Common::String &s) {
 		_media.soundEnds = true; // the step list has the sound ends (steps.py `end:`): later plays of a playing asset are dropped
 }
 
+const uint32 kNonModalLayouts[23] = {
+	37197, 40403, 40440, 49738, 49781, 49783, 49785, 50460, 52242, 53263, 53268, 57255,
+	60115, 62952, 81530, 72504, 57082, 84328, 84370, 58553, 32600, 32660, 61792
+};
+
+bool isAlwaysNonModalLayout(uint32 id) {
+	static const uint32 always[] = { 49738, 49781, 49783, 49785, 72933, 50460 };
+	return Common::find(always, always + ARRAYSIZE(always), id) != always + ARRAYSIZE(always);
+}
+
+bool isNonModalLayout(uint32 id) {
+	return isAlwaysNonModalLayout(id) ||
+	       Common::find(kNonModalLayouts, kNonModalLayouts + ARRAYSIZE(kNonModalLayouts), id) != kNonModalLayouts + ARRAYSIZE(kNonModalLayouts);
+}
+
 void Script::availableSteps(Common::Array<Common::String> &steps) {
 	steps.clear();
 	auto hasEvent = [this](uint32 id, int event) { return hasTriggerFor(id, event); };
@@ -1096,8 +1111,63 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 			add(Common::String::format("idea:%u:%u", icons[i], _dlg.box));
 	}
 
+	// A shown layout that is not non-modal suspends the view objects, the icons, the bar and the AI icon (B-375,
+	// Scene_SuspendObjects 0x40be40): only layout items take clicks
+	bool modal = false;
+	for (uint i = 0; i < _layouts.size(); i++) {
+		// the save and load screens (82537, 82634) are closed by the exe's menu code, which the sim does not run
+		if (!isNonModalLayout(_layouts[i].id) && _layouts[i].id != 82537 && _layouts[i].id != 82634)
+			modal = true;
+	}
+
+	// The layout items another shown item with a lower key (equal: later) lies over entirely never get the mouse
+	// (the PDA map dots under their hot areas); the key is the screen's layer key (Interface::setLayouts)
+	struct Placed {
+		uint32 id;
+		Common::Rect rect;
+		uint32 key;
+	};
+	Common::Array<Placed> placed;
+	for (uint i = 0; i < _layouts.size(); i++) {
+		for (uint j = 0; j < _layouts[i].items.size(); j++) {
+			VCInterfaceItem data;
+			if (!_data.getInterfaceItem(_layouts[i].items[j], data))
+				continue;
+			Placed p;
+			p.id = data.id;
+			p.rect = Common::Rect(data.rect.left, data.rect.top, data.rect.right, data.rect.bottom);
+			Common::Point origin;
+			if (getItemOrigin(p.id, origin))
+				p.rect.moveTo(origin);
+			uint32 layer = data.layer & 0xff;
+			p.key = isViewLayout(_layouts[i].id) ? 0x80800 + layer : 0x80010 - 0x100 * (i + 1) + layer;
+			placed.push_back(p);
+		}
+	}
+	auto covered = [&placed](uint32 id) {
+		int me = -1;
+		for (uint k = 0; k < placed.size(); k++) {
+			if (placed[k].id == id)
+				me = k;
+		}
+		if (me < 0)
+			return false;
+		for (uint k = 0; k < placed.size(); k++) {
+			if ((int)k == me)
+				continue;
+			bool above = placed[k].key < placed[me].key || (placed[k].key == placed[me].key && (int)k > me);
+			const Common::Rect &r = placed[k].rect, &m = placed[me].rect;
+			if (above && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom)
+				return true;
+		}
+		return false;
+	};
+
 	// Mouse steps on one object; `always` is the click that needs no trigger
-	Common::Array<uint32> objects = _pos.objects;
+	Common::Array<uint32> objects;
+	if (!modal)
+		objects = _pos.objects;
+	uint viewCount = objects.size();
 	for (uint i = 0; i < _layouts.size(); i++) {
 		for (uint j = 0; j < _layouts[i].items.size(); j++)
 			objects.push_back(_layouts[i].items[j]);
@@ -1106,10 +1176,12 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 		uint32 id = objects[i];
 		// The first _pos.objects.size() entries are the active view objects and the shown asset: a character view,
 		// nav or explorable among them stays with its flag at 0 (B-009), an asset does not
-		if (!isEnabled(id) && (i >= _pos.objects.size() || _data.getClassOf(id) == kClassAssetRef))
+		if (!isEnabled(id) && (i >= viewCount || _data.getClassOf(id) == kClassAssetRef))
 			continue;
 		uint32 classId = _data.getClassOf(id);
-		bool isLayoutItem = i >= _pos.objects.size();
+		bool isLayoutItem = i >= viewCount;
+		if (isLayoutItem && covered(id))
+			continue;
 		if (!isLayoutItem && classId == kClassNav)
 			add(Common::String::format("nav:%u", id));
 		else if (!isLayoutItem && classId == kClassCharView)
@@ -1126,7 +1198,7 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 
 	// Icons: the enabled action and emotion icons
 	static const uint32 iconClasses[2] = {kClassActionIcon, kClassEmotionIcon};
-	for (uint c = 0; c < 2; c++) {
+	for (uint c = 0; c < 2 && !modal; c++) {
 		Common::Array<NeoEntry> entries;
 		_data.getHdb().getObjects(iconClasses[c], entries);
 		for (uint i = 0; i < entries.size(); i++) {
@@ -1135,7 +1207,9 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 		}
 	}
 
-	if (isHolding())
+	if (modal) {
+		// the bar is suspended: no putback, no inventory click
+	} else if (isHolding())
 		add("putback");
 	else {
 		for (uint i = 0; i < _inventory.size(); i++) {
@@ -1145,7 +1219,7 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 		}
 	}
 
-	if (!_ai.suspended && (_ai.glowOn || isHintAvailable()))
+	if (!modal && getPreferenceValue(kPrefArtificialIntuition) != 0 && !_ai.suspended && (_ai.glowOn || isHintAvailable()))
 		add("aiclick");
 
 	if (_focus) {

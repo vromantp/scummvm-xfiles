@@ -73,6 +73,13 @@ jobs:
           ref: ${{ inputs.ref }}
       - name: Install packages
         run: brew install sdl2 sdl2_net freetype fribidi jpeg libpng libogg libvorbis flac mad pkg-config ccache
+      - name: Expose static zlib/bz2 (keg-only in Homebrew)
+        # "make bundle" links scummvm-static against $(brew --prefix)/lib/*.a
+        run: |
+          brew install zlib bzip2
+          for l in zlib:libz.a bzip2:libbz2.a; do
+            ln -sf "$(brew --prefix ${l%%:*})/lib/${l##*:}" "$(brew --prefix)/lib/${l##*:}"
+          done
       - name: Build cache
         uses: hendrikmuhs/ccache-action@v1.2
         with:

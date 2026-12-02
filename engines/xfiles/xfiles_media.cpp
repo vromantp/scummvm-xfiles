@@ -281,9 +281,9 @@ void XFilesEngine::playQueuedVideo(const Input &input) {
 	}
 	// A piece of the view's loop between conversation clips plays for a
 	// fixed time (Script::queueViewLoop); a looping clip plays until a Stop
-	// action stops it
+	// action stops it or the player skips it (SoundObj_OnSkip ends it like any clip)
 	uint32 limit = _script->getVideoLimit();
-	if ((input.skip && !_script->isVideoLooped()) || (limit && gameMillis() - _videoStarted >= limit))
+	if (input.skip || (limit && gameMillis() - _videoStarted >= limit))
 		_video->stop();
 	_video->update();
 

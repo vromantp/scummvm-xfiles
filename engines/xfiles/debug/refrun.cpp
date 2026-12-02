@@ -212,6 +212,17 @@ void XFilesEngine::runSteps() {
 			}
 			continue;
 		}
+		if (step == "skip") {
+			// A right-click inside the playing video with Skip Clips on, as SoundObj_OnSkip ends it, looping or not
+			if (queue.empty())
+				continue;
+			if (!_video || !_video->isPlaying()) {
+				_nextStep--;
+				return;
+			}
+			_video->stop();
+			return;
+		}
 		if (step == "shot") {
 			// The input command shot of xfref.dll: a screenshot now
 			scheduleShot("shot", 0, 100);

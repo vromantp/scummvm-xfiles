@@ -970,8 +970,8 @@ void Script::step(const Common::String &s) {
 	_pressed.clear();
 	if (kind == "wait" && isVideoLooped())
 		log(Common::String::format("  (video #%u loops)", _media.videoQueue[0]));
-	else if (kind == "wait")
-		finishVideo();
+	else if (kind == "wait" || (kind == "skip" && !_media.videoQueue.empty()))
+		finishVideo(); // skip: the right-click ends a looping video too
 	else if (kind == "aiclick") {
 		// Engine only: a click on the AI icon (a glowing one goes to its view, else the next hint); the
 		// frame's sound-end check has run by then

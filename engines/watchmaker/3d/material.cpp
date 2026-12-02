@@ -80,9 +80,9 @@ void gMaterial::addColor(unsigned char r_add, unsigned char g_add, unsigned char
 	gg = this->g;
 	bb = this->b;
 
-	rr += r;
-	gg += g;
-	bb += b;
+	rr += r_add;
+	gg += g_add;
+	bb += b_add;
 
 	rr = MIN(MAX(rr, 0), 255);
 	gg = MIN(MAX(gg, 0), 255);
@@ -234,7 +234,7 @@ void rRemoveMaterial(Common::SharedPtr<gMaterial> &m) {
 void rAddToMaterialList(gMaterial &mat, signed short int ViewMatrixNum) {
 	gBatchBlock *bb = nullptr;
 
-	if ((mat.Flags & T3D_MATERIAL_MOVIE)) {
+	if ((mat.Flags & T3D_MATERIAL_MOVIE) && !(mat.Flags & T3D_MATERIAL_MOVIEPAUSED) && mat.Movie) {
 		warning("Movie: %s %d", mat.Movie->_name.c_str(), mat.Texture->ID);
 		mat.Movie->updateMovie();
 	}

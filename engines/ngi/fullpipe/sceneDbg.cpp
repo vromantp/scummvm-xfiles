@@ -21,11 +21,11 @@
 
 #include "ngi/ngi.h"
 
-#include "ngi/constants.h"
+#include "ngi/fullpipe/constants.h"
 
 #include "ngi/gameloader.h"
 #include "ngi/motion.h"
-#include "ngi/scenes.h"
+#include "ngi/fullpipe/scenes.h"
 #include "ngi/statics.h"
 #include "ngi/input.h"
 
@@ -34,21 +34,21 @@
 namespace NGI {
 
 void sceneDbgMenu_initScene(Scene *sc) {
-	g_vars->selector = sc->getPictureObjectById(PIC_SCD_SEL, 0);
-	getGameLoaderInteractionController()->disableFlag24();
+	g_vars->selector = sc->findPictureObjectById(PIC_SCD_SEL, 0);
+	getGameLoaderInteractionController()->disable();
 	setInputDisabled(false);
 }
 
 GameObject *sceneHandlerDbgMenu_getObjectAtXY(int x, int y) {
-	if (!g_nmi->_currentScene)
+	if (!g_ngi->_currentScene)
 		return nullptr;
 
-	for (uint i = 1; i < g_nmi->_currentScene->_picObjList.size(); i++) {
-		PictureObject *pic = g_nmi->_currentScene->_picObjList[i];
+	for (uint i = 1; i < g_ngi->_currentScene->_pictureObjects.size(); i++) {
+		PictureObject *pic = g_ngi->_currentScene->_pictureObjects[i];
 
-		if (x >= pic->_ox && y >= pic->_oy) {
-			const Dims dims = pic->getDimensions();
-			if (x <= pic->_ox + dims.x && y <= pic->_oy + dims.y && pic != g_vars->selector)
+		if (x >= pic->_x && y >= pic->_y) {
+			const Dims dims = pic->getFullSize();
+			if (x <= pic->_x + dims.x && y <= pic->_y + dims.y && pic != g_vars->selector)
 				return pic;
 		}
 	}
@@ -56,49 +56,49 @@ GameObject *sceneHandlerDbgMenu_getObjectAtXY(int x, int y) {
 	return nullptr;
 }
 
-int sceneHandlerDbgMenu(ExCommand *ex) {
-	if (ex->_messageKind != 17)
+int sceneHandlerDbgMenu(Command *ex) {
+	if (ex->_cmd != kCmdMessage)
 		return 0;
 
-	int mx = g_nmi->_mouseScreenPos.x + g_nmi->_sceneRect.left;
-	int my = g_nmi->_mouseScreenPos.y + g_nmi->_sceneRect.top;
+	int mx = g_ngi->_mouseScreenPos.x + g_ngi->_sceneRect.left;
+	int my = g_ngi->_mouseScreenPos.y + g_ngi->_sceneRect.top;
 
-	if (ex->_messageNum == 29) {
+	if (ex->_messageNum == kMsgLButtonDown) {
 		GameObject *obj = sceneHandlerDbgMenu_getObjectAtXY(mx, my);
 		if (obj && canInteractAny(nullptr, obj, -3) ) {
-			getGameLoaderInteractionController()->enableFlag24();
+			getGameLoaderInteractionController()->enable();
 			handleObjectInteraction(nullptr, obj, 0);
 		}
 		return 0;
 	}
-	if (ex->_messageNum != 33) {
+	if (ex->_messageNum != kMsgUpdate) {
 		if (ex->_messageNum == MSG_RESTARTGAME) {
-			g_nmi->_needRestart = true;
+			g_ngi->_needRestart = true;
 			return 0;
 		}
 		return 0;
 	}
 
-	g_nmi->_cursorId = PIC_CSR_DEFAULT;
-	GameObject *obj = g_nmi->_currentScene->getStaticANIObjectAtPos(mx, my);
+	g_ngi->_cursorId = PIC_CSR_DEFAULT;
+	GameObject *obj = g_ngi->_currentScene->findAniObjectAtPos(mx, my);
 	if (obj) {
 		if (canInteractAny(nullptr, obj, -3)) {
-			g_nmi->_cursorId = PIC_CSR_DEFAULT;
-			g_nmi->setCursor(PIC_CSR_DEFAULT);
+			g_ngi->_cursorId = PIC_CSR_DEFAULT;
+			g_ngi->setCursor(PIC_CSR_DEFAULT);
 			return 0;
 		}
 	} else {
 		obj = sceneHandlerDbgMenu_getObjectAtXY(mx, my);
 		if (obj && canInteractAny(nullptr, obj, -3) ) {
 			g_vars->selector->_flags |= 4;
-			g_vars->selector->setOXY(obj->_ox, obj->_oy);
-			g_nmi->_cursorId = PIC_CSR_DEFAULT;
-			g_nmi->setCursor(PIC_CSR_DEFAULT);
+			g_vars->selector->setPos(obj->_x, obj->_y);
+			g_ngi->_cursorId = PIC_CSR_DEFAULT;
+			g_ngi->setCursor(PIC_CSR_DEFAULT);
 			return 0;
 		}
 		g_vars->selector->_flags &= 0xFFFB;
 	}
-	g_nmi->setCursor(g_nmi->_cursorId);
+	g_ngi->setCursor(g_ngi->_cursorId);
 
 	return 0;
 }

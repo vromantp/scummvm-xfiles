@@ -20,17 +20,41 @@
  */
 
 #include "base/plugins.h"
+#include "backends/imgui/imgui.h"
+#include "backends/keymapper/keymapper.h"
 
 #include "common/archive.h"
 #include "common/config-manager.h"
 #include "common/debug-channels.h"
 #include "audio/mixer.h"
 
+#include "engines/achievements.h"
 #include "engines/metaengine.h"
 #include "engines/util.h"
 #include "graphics/surface.h"
 
 #include "ngi/ngi.h"
+#include "ngi/determinism.h"
+#include "ngi/scenecontroller.h"
+#include "ngi/fullpipe/lift.h"
+#include "ngi/fullpipe/arcadeinterface.h"
+#include "ngi/fullpipe/fpcontroller.h"
+#include "ngi/fullpipe/map.h"
+#include "ngi/fullpipe/chaptermanager.h"
+#include "ngi/fullpipe/statemanager.h"
+#include "ngi/fullpipe/notebook.h"
+#include "ngi/fullpipe/taskmanager.h"
+#include "ngi/fullpipe/exitmanager.h"
+#include "ngi/preloadmanager.h"
+#include "ngi/fullpipe/achievements.h"
+#include "ngi/fullpipe/objhelper.h"
+#include "ngi/fullpipe/tutorialmanager.h"
+#include "ngi/fullpipe/hintmanager.h"
+#include "ngi/fullpipe/help.h"
+#include "ngi/fullpipe/noactionlogger.h"
+#include "ngi/debugger/testmode.h"
+#include "ngi/debugger/debugtools.h"
+#include "ngi/fullpipe/tremble.h"
 #include "ngi/detection.h"
 #include "ngi/gameloader.h"
 #include "ngi/messages.h"
@@ -39,18 +63,19 @@
 #include "ngi/input.h"
 #include "ngi/motion.h"
 #include "ngi/statics.h"
-#include "ngi/scenes.h"
-#include "ngi/floaters.h"
+#include "ngi/fullpipe/scenes.h"
+#include "ngi/fullpipe/floaters.h"
 #include "ngi/console.h"
-#include "ngi/constants.h"
+#include "ngi/fullpipe/constants.h"
 namespace NGI {
 
-NGIEngine *g_nmi = nullptr;
+NGIEngine *g_ngi = nullptr;
 Vars *g_vars = nullptr;
 
 NGIEngine::NGIEngine(OSystem *syst, const NGIGameDescription *gameDesc) :
 	Engine(syst),
 	_gameDescription(gameDesc),
+	_gameVersion(gameDesc->gameVersion),
 	_rnd("ngi"),
 	_gameProject(nullptr),
 	_modalObject(nullptr),
@@ -154,7 +179,7 @@ NGIEngine::NGIEngine(OSystem *syst, const NGIGameDescription *gameDesc) :
 	_sceneHeight = 1;
 
 	_inventoryScene = nullptr;
-	_inventory = nullptr;
+	_inventory2 = nullptr;
 
 	_minCursorId = 0xffff;
 	_maxCursorId = 0;
@@ -170,17 +195,20 @@ NGIEngine::NGIEngine(OSystem *syst, const NGIGameDescription *gameDesc) :
 
 	_isSaveAllowed = true;
 
-	g_nmi = this;
+	g_ngi = this;
 	g_vars = new Vars;
 }
 
 NGIEngine::~NGIEngine() {
+	clearMessageHandlers();
 	delete g_vars;
 	g_vars = nullptr;
 }
 
 void NGIEngine::restartGame() {
-	_floaters->stopAll();
+	_floaters->deleteAllFlies();
+	if (_tremble)
+		_tremble->onHide();
 
 	clearGlobalMessageQueueList();
 	clearMessages();
@@ -200,18 +228,23 @@ void NGIEngine::restartGame() {
 
 	_gameLoader->restoreDefPicAniInfos();
 
-	getGameLoaderInventory()->clear();
-	getGameLoaderInventory()->addItem(ANI_INV_MAP, 1);
-	getGameLoaderInventory()->rebuildItemRects();
+	if (usesXMLProject()) {
+		_inventory->removeAllItems();
+		_inventory->addItem("ANI_INV_MAP", 1);
+	} else {
+		getGameLoaderInventory()->removeAllItems();
+		getGameLoaderInventory()->addItem(ANI_INV_MAP, 1);
+		getGameLoaderInventory()->recalcItemPos();
+	}
 
 	initMap();
 
 	if (_flgPlayIntro) {
 		_gameLoader->loadScene(SC_INTRO1);
-		_gameLoader->gotoScene(SC_INTRO1, TrubaUp);
+		_gameLoader->setScene(SC_INTRO1, TrubaUp);
 	} else {
 		_gameLoader->loadScene(SC_1);
-		_gameLoader->gotoScene(SC_1, TrubaLeft);
+		_gameLoader->setScene(SC_1, TrubaLeft);
 	}
 }
 
@@ -222,14 +255,14 @@ bool NGIEngine::shouldQuit() {
 Common::Error NGIEngine::loadGameState(int slot) {
 	deleteModalObject();
 
-	if (_gameLoader->readSavegame(g_nmi->getMetaEngine()->getSavegameFile(slot,"fullpipe").c_str()))
+	if (_gameLoader->readSavegame(g_ngi->getMetaEngine()->getSavegameFile(slot,"fullpipe").c_str()))
 		return Common::kNoError;
 	else
 		return Common::kUnknownError;
 }
 
 Common::Error NGIEngine::saveGameState(int slot, const Common::String &description, bool isAutosave) {
-	if (_gameLoader->writeSavegame(_currentScene, g_nmi->getMetaEngine()->getSavegameFile(slot,"fullpipe").c_str(), description))
+	if (_gameLoader->writeSavegame(_currentScene, g_ngi->getMetaEngine()->getSavegameFile(slot,"fullpipe").c_str(), description))
 		return Common::kNoError;
 	else
 		return Common::kUnknownError;
@@ -239,29 +272,16 @@ Common::String NGIEngine::getSaveStateName(int slot) const {
 	return Common::String::format("%s.s%02d", getGameId(), slot);
 }
 
-Common::Error NGIEngine::run() {
-	// Initialize backend
-	initGraphics(800, 600, nullptr);
-
-	const Graphics::PixelFormat format = g_system->getScreenFormat();
-	if (format.isCLUT8())
-		return Common::kUnsupportedColorMode;
-
-	_backgroundSurface.create(800, 600, format);
-
-	_globalMessageQueueList.reset(new GlobalMessageQueueList);
-	_behaviorManager.reset(new BehaviorManager);
+Common::Error NGIEngine::initGame() {
+	_behaviorManager.reset(new BehaviorController);
 
 	_sceneRect.left = 0;
 	_sceneRect.top = 0;
 	_sceneRect.right = 799;
 	_sceneRect.bottom = 599;
 
-	_floaters.reset(new Floaters);
-	_aniHandler.reset(new AniHandler);
+	_floaters.reset(new FlyPack);
 	_globalPalette = &_defaultPalette;
-
-	_isSaveAllowed = false;
 
 	if (debugChannelSet(-1, kDebugXML))
 		loadGameObjH();
@@ -295,26 +315,254 @@ Common::Error NGIEngine::run() {
 	loadAllScenes();
 #endif
 
-	int time1 = g_nmi->_system->getMillis();
+	_system->warpMouse(400 + _wideOfs, 300);
+	return Common::kNoError;
+}
 
-	// Center mouse
-	_system->warpMouse(400, 300);
+bool NGIEngine::handleGuiEvent(const Common::Event &event) {
+	// CCursorController::OnMouseMove: the cursor is the last touch (no hover on the device),
+	// updated while the button is down; the scene controllers read it
+	if (event.type == Common::EVENT_LBUTTONDOWN)
+		_touchDown = true;
+	if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP || event.type == Common::EVENT_RBUTTONDOWN ||
+			event.type == Common::EVENT_RBUTTONUP || (event.type == Common::EVENT_MOUSEMOVE && _touchDown)) {
+		_mouseScreenPos = event.mouse;
+		// CRender::EventProc: a pointer move goes to CCursorController::OnMouseMove
+		if (_inputController)
+			_inputController->onMouseMove(event.mouse.x, event.mouse.y);
+	}
+	if (event.type == Common::EVENT_LBUTTONUP)
+		_touchDown = false;
+	if (event.type == Common::EVENT_SCREEN_CHANGED) {
+		return true;
+	} else if (_sceneStack.size() > 1) {
+		// the dialogs of the Android build are scenes on the stack (CGame::OnMouse*)
+		return handleSceneStackEvent(event);
+	} else if (_modalObject) {
+		const bool back = (event.type == Common::EVENT_KEYUP &&
+				(event.kbd.keycode == Common::KEYCODE_ESCAPE || event.kbd.keycode == Common::KEYCODE_AC_BACK)) ||
+			(event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_END && event.customType == kActionCloseDialog);
+		// XML projects: the notebook also scratches off hints and shows the hover of its buttons
+		const bool pointer = usesXMLProject() && (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_MOUSEMOVE);
+		if (event.type == Common::EVENT_LBUTTONUP || back || pointer) {
+			Command cmd;
+			cmd._cmd = kCmdMessage;
+			cmd._messageNum = back ? kMsgKeyUp : (event.type == Common::EVENT_LBUTTONDOWN ? kMsgLButtonDown :
+				(event.type == Common::EVENT_MOUSEMOVE ? kMsgMouseMove : kMsgLButtonUp));
+			cmd._x = event.mouse.x;
+			cmd._y = event.mouse.y;
+			cmd._param = back ? kActionCloseDialog : 0;
+			_modalObject->handleMessage(&cmd);
+		}
+	} else {
+		GuiManager *manager = _currentScene->_guiManager.get();
+		// CGame::OnMouse*: a hit inventory handles the event alone, else the scene and then the inventory
+		if (inventoryHitByMouseEvent(event)) {
+			sendInventoryMouseEvent(event);
+			return true;
+		}
+		const bool handled = handleSceneEvent(event, manager);
+		if ((event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_LBUTTONUP || event.type == Common::EVENT_RBUTTONDOWN ||
+				event.type == Common::EVENT_RBUTTONUP || event.type == Common::EVENT_MOUSEMOVE) && isInventoryEnabled())
+			sendInventoryMouseEvent(event);
+		return handled;
+	}
+	return false;
+}
 
-	for (;;) {
-		updateEvents();
-		if (shouldQuit()) {
+// The part of the event handling of the current scene: the controller touch, then the scene GUI
+bool NGIEngine::handleSceneEvent(const Common::Event &event, GuiManager *manager) {
+	{
+		// CFPController::OnMouseLKeyDown/Up: the touch scrolls the scene or sends the hero to its end
+		const bool sceneTouch = usesXMLProject() && _currentScene->_sceneId != SC_INTRO1;
+		const bool onGui = manager && manager->hit(event.mouse);
+		FPController &controller = sceneController(*_currentScene);
+		const float sceneX = event.mouse.x + _currentScene->_x;
+		const float sceneY = event.mouse.y + _currentScene->_y;
+		if (sceneTouch && event.type == Common::EVENT_LBUTTONDOWN && !onGui)
+			controller.onMouseLKeyDown(0, sceneX, sceneY);
+		if (sceneTouch && event.type == Common::EVENT_MOUSEMOVE)
+			controller.onMouseMove(0, sceneX, sceneY);
+		if (sceneTouch && event.type == Common::EVENT_LBUTTONUP) {
+			if (onGui) {
+				controller.onMouseLKeyUpTop(0, sceneX, sceneY);
+				controller.resetSwipeParams(); // the touch started on the scene and ended over a button
+			} else {
+				// CScene::OnMouseLKeyUp: controller (Top), GUI, controller, then the interaction at the point
+				_currentScene->onMouseLKeyUp(0, event.mouse.x, event.mouse.y);
+				return true;
+			}
+		}
+		if (!manager)
+			return false;
+		GuiManager &gui = *manager;
+		switch (event.type) {
+		case Common::EVENT_KEYDOWN:
+			gui.onKeyDown(event.kbd.keycode);
+			if (event.kbd.ascii)
+				gui.onChar(event.kbd.ascii);
+			break;
+		case Common::EVENT_KEYUP:
+			gui.onKeyUp(event.kbd.keycode);
+			break;
+		case Common::EVENT_MOUSEMOVE:
+		case Common::EVENT_LBUTTONDOWN:
+		case Common::EVENT_LBUTTONUP:
+		case Common::EVENT_RBUTTONDOWN:
+		case Common::EVENT_RBUTTONUP:
+			gui.onMouseMove(event.mouse);
+			if (event.type == Common::EVENT_LBUTTONDOWN)
+				gui.onMouseLKeyDown(event.mouse);
+			else if (event.type == Common::EVENT_LBUTTONUP)
+				gui.onMouseLKeyUp(event.mouse);
+			else if (event.type == Common::EVENT_RBUTTONDOWN)
+				gui.onMouseRKeyDown(event.mouse);
+			else if (event.type == Common::EVENT_RBUTTONUP)
+				gui.onMouseRKeyUp(event.mouse);
+			return true;
+		default:
 			break;
 		}
+	}
+	return false;
+}
 
-		int time2 = g_nmi->_system->getMillis();
+Common::Error NGIEngine::run() {
+	_globalMessageQueueList.reset(new GlobalMessageQueueList);
+	_aniHandler.reset(new AniHandler);
+	const bool timedUpdates = _gameVersion >= 201509;
+	const SceneTag *start = nullptr;
+	int startSceneId = 0;
+	int width = 800, height = 600;
+	Common::Error result = Common::kNoError;
+	if (usesXMLProject()) {
+		if (getGameGID() != GID_FULLPIPE)
+			return Common::kUnsupportedGameidError;
+		_gameLoader.reset(new GameLoader());
+		_floaters.reset(new FlyPack);
+		// the wide screen margin is needed while the data loads (CInventory::Init, GUI elements)
+		_wideOfs = _gameVersion >= 201509 && (!ConfMan.hasKey("widescreen") || ConfMan.getBool("widescreen")) ? kWideMargin : 0;
+		result = _gameLoader->loadXML("data/FullPipe.xml", start, width, height);
+		if (result.getCode() != Common::kNoError)
+			return result;
+		_gameProject = _gameLoader->_gameProject.get();
+		// the achievements of ScummVM stand in for Google Play (CAchievement::AddActivatingCounter)
+		if (_gameVersion >= 201509)
+			AchMan.setActiveDomain(getMetaEngine()->getAchievementsInfo(ConfMan.getActiveDomainName()));
+	}
 
-		// 30fps
-		if (time2 - time1 >= 33 || !_normalSpeed) {
-			time1 = time2;
-			updateScreen();
+	// The Android revision shows a wide screen: the 800x600 area stays in the middle, the margins
+	// show more scenery (backgrounds go up to 159 pixels beyond it); 1066 x 600 is 16:9
+	_wideOfs = 0;
+	if (usesXMLProject() && _gameVersion >= 201509 && (!ConfMan.hasKey("widescreen") || ConfMan.getBool("widescreen")))
+		_wideOfs = kWideMargin;
+	initGraphics(width + 2 * _wideOfs, height, nullptr);
+	const Graphics::PixelFormat format = _system->getScreenFormat();
+	if (format.isCLUT8())
+		return Common::kUnsupportedColorMode;
+	_backgroundSurface.create(width + 2 * _wideOfs, height, format);
+	_isSaveAllowed = false;
+
+	if (usesXMLProject()) {
+		Common::Keymapper *mapper = _system->getEventManager()->getKeymapper();
+		mapper->disableAllGameKeymaps();
+		mapper->setGameKeymapState("ngi-default", true);
+		// Debugging aid: --boot-param=N starts in scene N (1 to 38) through its first entrance
+		int startEntranceId = 0;
+		startSceneId = start->_sceneId;
+		if (ConfMan.getInt("boot_param")) {
+			// scene + 100 * spot: testmode.h
+			testmode_setSpot(ConfMan.getInt("boot_param") / 100);
+			startSceneId = convertScene(ConfMan.getInt("boot_param") % 100);
+			const Scene *bootScene = _gameProject->findScene(startSceneId);
+			if (bootScene && !bootScene->_entrances.empty())
+				startEntranceId = bootScene->_entrances.front()._id;
 		}
+		if (DebugMan.isDebugChannelEnabled(kDebugSkipIntro) && _tutorialManager && _taskManager) {
+			// --debugflags=skipIntro: what BTN_SKIP does (CTutorialController::OnGuiEvent), no tutorial
+			_tutorialManager->deactivate(false);
+			if (!_taskManager->isTaskClosed("FIND_DOMINO_SC3"))
+				_taskManager->activateTask("FIND_DOMINO_SC3");
+			if (!_taskManager->isTaskClosed("FIND_APPLE_SC4"))
+				_taskManager->activateTask("FIND_APPLE_SC4");
+		}
+		if (_preloadManager)
+			// CGame::OnShow: the inventory (cursors, buttons) is loaded before the first scene
+			_preloadManager->startGame();
+		if (!_gameLoader->setScene(startSceneId, startEntranceId))
+			return Common::Error(Common::kNoGameDataFoundError, "Could not load the Full Pipe start scene");
+	} else {
+		result = initGame();
+		if (result.getCode() != Common::kNoError)
+			return result;
+	}
 
-		if (_needRestart) {
+	const bool intro = start && startSceneId == SC_INTRO1;
+	byte brightness = intro ? 0 : 255;
+	if (usesXMLProject()) {
+		if (brightness)
+			_currentScene->render();
+		else
+			_backgroundSurface.clear(0);
+		_system->copyRectToScreen(_backgroundSurface.getPixels(), _backgroundSurface.pitch, 0, 0, _backgroundSurface.w, height);
+		_system->updateScreen();
+		debugC(1, kDebugDrawing, "Presented first Full Pipe frame for %s", start->_tag.c_str());
+	}
+
+#ifdef USE_IMGUI
+	ImGuiCallbacks callbacks;
+	bool drawImGui = debugChannelSet(-1, kDebugImGui);
+	callbacks.init = DT::onImGuiInit;
+	callbacks.render = drawImGui ? DT::onImGuiRender : nullptr;
+	callbacks.cleanup = DT::onImGuiCleanup;
+	_system->setImGuiCallbacks(callbacks);
+#endif
+
+	uint32 lastUpdate = _system->getMillis();
+	const bool deterministic = determinismActive();
+	if (deterministic)
+		determinismStart();
+	while (!shouldQuit()) {
+#ifdef USE_IMGUI
+		// For performance reasons, disable the renderer callback if the ImGui debug flag isn't set
+		if (debugChannelSet(-1, kDebugImGui) != drawImGui) {
+			drawImGui = !drawImGui;
+			callbacks.render = drawImGui ? DT::onImGuiRender : nullptr;
+			_system->setImGuiCallbacks(callbacks);
+		}
+#endif
+		const bool redraw = updateEvents();
+		if (shouldQuit())
+			break;
+		const uint32 now = _system->getMillis();
+		const uint32 elapsed = now - lastUpdate;
+		if (deterministic || timedUpdates || elapsed >= 33 || !_normalSpeed) {
+			lastUpdate = now;
+			// CGame::Update discounts long stalls on Android.
+			uint32 step = 42;
+			if (timedUpdates && !deterministic)
+				step = elapsed > 350 ? 15 : elapsed;
+			// --debugflags=noRandom: a fixed step, and freeze=N stops the updates
+			if (deterministic && !determinismAllowUpdate()) {
+				_system->updateScreen();
+				_system->delayMillis(5);
+				continue;
+			}
+			result = updateScreen(step, brightness, redraw);
+			if (result.getCode() != Common::kNoError)
+				break;
+			// --debugflags=fast: more updates per frame (movements advance one phase per update)
+			for (int i = 1; usesXMLProject() && i < testmode_updatesPerFrame(); i++) {
+				if (deterministic && !determinismAllowUpdate())
+					break;
+				result = updateScreen(42, brightness, false);
+				if (result.getCode() != Common::kNoError)
+					break;
+			}
+			if (result.getCode() != Common::kNoError)
+				break;
+		}
+		if (!timedUpdates && _needRestart) {
 			delete _modalObject;
 			freeGameLoader();
 			_currentScene = nullptr;
@@ -325,28 +573,53 @@ Common::Error NGIEngine::run() {
 			_needRestart = false;
 		}
 
-		_system->delayMillis(5);
 		_system->updateScreen();
+		_system->delayMillis(testmode_updatesPerFrame() > 1 ? 1 : timedUpdates ? 10 : 5);
 	}
 
-	delete _modalObject;
-	freeGameLoader();
+#ifdef USE_IMGUI
+	_system->setImGuiCallbacks(ImGuiCallbacks());
+#endif
 
-	cleanup();
+	if (usesXMLProject()) {
+		deleteModalObject();
+		clearMessages();
+		clearGlobalMessageQueueList();
+		clearMessageHandlers();
+		while (_currSoundListCount)
+			_currSoundList1[--_currSoundListCount] = nullptr;
+		g_vars->sceneIntro_aniin1man = nullptr;
+		g_vars->scene01_picSc01Osk = nullptr;
+		g_vars->scene01_picSc01Osk2 = nullptr;
+		_aniMan = _aniMan2 = nullptr;
+		_currentScene = nullptr;
+		_gameProject = nullptr;
+		_gameLoader.reset();
+	} else {
+		delete _modalObject;
+		freeGameLoader();
+		cleanup();
+	}
 	_backgroundSurface.free();
-
-	return Common::kNoError;
+	return result;
 }
 
-void NGIEngine::updateEvents() {
+bool NGIEngine::updateEvents() {
 	Common::Event event;
 	Common::EventManager *eventMan = _system->getEventManager();
-	ExCommand *ex;
+	Command *ex;
+	bool redraw = false;
 
 	while (eventMan->pollEvent(event)) {
+		// the game works in the coordinates of its 800x600 area, not of the widescreen
+		event.mouse.x -= _wideOfs;
+		if (_gameVersion >= 201509) {
+			redraw |= handleGuiEvent(event);
+			continue;
+		}
 		switch (event.type) {
 		case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
-			ex = new ExCommand(0, 17, 36, 0, 0, 0, 1, 0, 0, 0);
+			ex = new Command(0, kCmdMessage, kMsgKeyDown, 0, 0, 0, 1, 0, 0, 0);
 			ex->_param = event.customType;
 			ex->_excFlags |= 3;
 			ex->handle();
@@ -364,12 +637,12 @@ void NGIEngine::updateEvents() {
 							deleteModalObject();
 						}
 					} else {
-						_gameLoader->updateSystems(42);
+						_gameLoader->updateContent(42);
 					}
-					return;
+					return redraw;
 				}
 
-				ex = new ExCommand(0, 17, 36, 0, 0, 0, 1, 0, 0, 0);
+				ex = new Command(0, kCmdMessage, kMsgKeyDown, 0, 0, 0, 1, 0, 0, 0);
 				ex->_param = 32;
 				ex->_excFlags |= 3;
 				ex->handle();
@@ -378,19 +651,19 @@ void NGIEngine::updateEvents() {
 				if (_gamePaused) {
 					_gamePaused = 0;
 					_flgGameIsRunning = true;
-					return;
+					return redraw;
 				}
 
-				ex = new ExCommand(0, 17, 36, 0, 0, 0, 1, 0, 0, 0);
+				ex = new Command(0, kCmdMessage, kMsgKeyDown, 0, 0, 0, 1, 0, 0, 0);
 				ex->_param = event.kbd.keycode;
 				ex->_excFlags |= 3;
 				ex->handle();
 				break;
 			case Common::KEYCODE_q:
-				return;
+				return redraw;
 				break;
 			default:
-				ex = new ExCommand(0, 17, 36, 0, 0, 0, 1, 0, 0, 0);
+				ex = new Command(0, kCmdMessage, kMsgKeyDown, 0, 0, 0, 1, 0, 0, 0);
 				ex->_param = event.kbd.keycode;
 				ex->_excFlags |= 3;
 				ex->handle();
@@ -399,15 +672,18 @@ void NGIEngine::updateEvents() {
 			break;
 		case Common::EVENT_KEYUP:
 			if (!_inputArFlag) {
-				ex = new ExCommand(0, 17, 37, 0, 0, 0, 1, 0, 0, 0);
+				ex = new Command(0, kCmdMessage, kMsgKeyUp, 0, 0, 0, 1, 0, 0, 0);
 				ex->_excFlags |= 3;
 				ex->handle();
 			}
 			_keyState = Common::KEYCODE_INVALID;
 			break;
 		case Common::EVENT_MOUSEMOVE:
+			// --debugflags=noRandom: the pointer over the window does not count (top hover shows the map)
+			if (determinismActive())
+				break;
 			if (_recordEvents) {
-				ex = new ExCommand(0, 17, 31, event.mouse.x, event.mouse.y, 0, 1, 0, 0, 0);
+				ex = new Command(0, kCmdMessage, kMsgMouseMove, event.mouse.x, event.mouse.y, 0, 1, 0, 0, 0);
 				ex->_excFlags |= 3;
 				ex->handle();
 			}
@@ -415,10 +691,10 @@ void NGIEngine::updateEvents() {
 			_mouseScreenPos = event.mouse;
 			break;
 		case Common::EVENT_QUIT:
-			return;
+			return redraw;
 		case Common::EVENT_RBUTTONDOWN:
 			if (!_inputArFlag && (_updateTicks - _lastInputTicks) >= 2) {
-				ex = new ExCommand(0, 17, 107, event.mouse.x, event.mouse.y, 0, 1, 0, 0, 0);
+				ex = new Command(0, kCmdMessage, kMsgRButtonDown, event.mouse.x, event.mouse.y, 0, 1, 0, 0, 0);
 				ex->_excFlags |= 3;
 				_lastInputTicks = _updateTicks;
 				ex->handle();
@@ -427,7 +703,7 @@ void NGIEngine::updateEvents() {
 			break;
 		case Common::EVENT_LBUTTONDOWN:
 			if (!_inputArFlag && (_updateTicks - _lastInputTicks) >= 2) {
-				ex = new ExCommand(0, 17, 29, event.mouse.x, event.mouse.y, 0, 1, 0, 0, 0);
+				ex = new Command(0, kCmdMessage, kMsgLButtonDown, event.mouse.x, event.mouse.y, 0, 1, 0, 0, 0);
 
 				ex->_sceneClickX = _sceneRect.left + ex->_x;
 				ex->_sceneClickY = _sceneRect.top + ex->_y;
@@ -440,7 +716,7 @@ void NGIEngine::updateEvents() {
 			break;
 		case Common::EVENT_LBUTTONUP:
 			if (!_inputArFlag && (_updateTicks - _lastButtonUpTicks) >= 2) {
-				ex = new ExCommand(0, 17, 30, 0, 0, 0, 1, 0, 0, 0);
+				ex = new Command(0, kCmdMessage, kMsgLButtonUp, 0, 0, 0, 1, 0, 0, 0);
 				ex->_excFlags |= 3;
 				_lastButtonUpTicks = _updateTicks;
 				ex->handle();
@@ -456,11 +732,24 @@ void NGIEngine::updateEvents() {
 	//if (event.kbd.keycode == MSG_SC11_SHOWSWING && _modalObject) {
 	//	_modalObject->pollEvent();
 	//}
+	return redraw;
+}
+
+ArcadeInterface &NGIEngine::arcadeInterface() {
+	if (!_arcadeInterface)
+		_arcadeInterface.reset(new ArcadeInterface());
+	return *_arcadeInterface;
 }
 
 void NGIEngine::freeGameLoader() {
+	_preloadManager.reset();
+	// the effects of the tremble items belong to the scenes that are destroyed with the loader
+	_tremble.reset();
+	// the help items point into the scene SC_HELP and the interactions of the loader
+	_help.reset();
+	_arcadeInterface.reset();
 	setCursor(0);
-	_floaters->stopAll();
+	_floaters->deleteAllFlies();
 	_gameLoader.reset();
 	_currentScene = nullptr;
 	_scene2 = nullptr;
@@ -491,45 +780,133 @@ void NGIEngine::deleteModalObject() {
 	_modalObject = tmp;
 }
 
-void NGIEngine::updateScreen() {
-	debugC(4, kDebugDrawing, "NGIEngine::updateScreen()");
+// CGame::OnStartQueue (FCD3C). CGame +4 (game is saved) is taken as set, +5 is the state the next
+// queue finds. The XML save (CGame::SaveXml(true)) when it goes up is not ported
+void NGIEngine::onStartQueue(uint32 queueId, uint32 sceneId) {
+	if (!_queueStarted) {
+		static bool reported = false;
+		if (!reported) {
+			reported = true;
+			warning("STUB/untested: CGame::SaveXml(true) (CGame::OnStartQueue) is not ported");
+		}
+	}
+	_queueStarted = true;
+	if (_gameLoader && _gameLoader->_interactionController)
+		_gameLoader->_interactionController->onStartQueue();
+	if (_inventory)
+		_inventory->onStartQueue();
+	for (uint i = 0; i < _sceneStack.size(); i++)
+		_sceneStack[i]->onStartQueue(queueId, sceneId);
+}
 
+// CGame::OnStopQueue (FCD96)
+void NGIEngine::onStopQueue() {
+	_queueStarted = false;
+	if (_gameLoader && _gameLoader->_interactionController)
+		_gameLoader->_interactionController->onStopQueue();
+	if (_inventory)
+		_inventory->onStopQueue();
+	for (uint i = 0; i < _sceneStack.size(); i++)
+		_sceneStack[i]->onStopQueue();
+}
+
+Common::Error NGIEngine::updateScreen(uint32 elapsed, byte &brightness, bool redraw) {
+	const bool timedUpdates = _gameVersion >= 201509;
 	_mouseVirtX = _mouseScreenPos.x + _sceneRect.left;
 	_mouseVirtY = _mouseScreenPos.y + _sceneRect.top;
 
-	//if (inputArFlag)
-	//	updateGame_inputArFlag();
-
-	if (_modalObject || (_flgGameIsRunning && (_gameLoader->updateSystems(42), _modalObject != nullptr))) {
-		if (_flgGameIsRunning) {
-			if (_modalObject->init(42)) {
-				_modalObject->update();
-			} else {
-				deleteModalObject();
-			}
+	Scene *scene = _currentScene;
+	// Android dialogs are scenes on the stack: while one is on top the scene below does not run
+	const bool hadDialog = timedUpdates && _sceneStack.size() > 1;
+	const bool hadModal = _modalObject != nullptr || hadDialog;
+	if (hadDialog) {
+		Scene *top = getCurrentScene();
+		top->update(elapsed);
+		if (top == getCurrentScene() && top->_controller)
+			top->_controller->onUpdate(elapsed);
+		redraw = true;
+	}
+	if (!hadModal && (timedUpdates || _flgGameIsRunning)) {
+		redraw |= _gameLoader->updateContent(elapsed);
+		if (usesXMLProject() && !isDialogShown() && scene == _currentScene && scene->_sceneId == SC_INTRO1)
+			redraw |= sceneIntro_updateAndroid(elapsed, brightness);
+		if (timedUpdates)
+			processMessages();
+		if (usesXMLProject() && !isDialogShown() && !_gameLoader->_preloadSceneId) {
+			updateSceneLogic(elapsed);
 		}
-	} else if (_currentScene) {
-		_currentScene->draw();
+	}
+	const bool renderScene = !_modalObject;
+	if (_modalObject && (timedUpdates || _flgGameIsRunning)) {
+		// Android begins updating a newly opened dialog on the following tick.
+		if ((!timedUpdates || hadModal) && !_modalObject->init(elapsed))
+			deleteModalObject();
+		redraw = true;
+	}
 
-		if (_inventoryScene)
-			_inventory->draw();
+	if (timedUpdates && scene != _currentScene) {
+		if (scene->_guiManager)
+			scene->_guiManager->onHide();
+		if (_tremble)
+			_tremble->onHide();
+		stopAllSounds(Sound::kSpeech);
+		stopAllSounds(Sound::kEffect);
+		if (_currentScene->_behaviorController)
+			_currentScene->_behaviorController->onShow(*_currentScene);
+		debugC(2, kDebugDrawing, "Switched scene from %d to %d", scene->_sceneId, _currentScene->_sceneId);
+		redraw = true;
+	}
+	// CGame::DoSetScene replaces the whole scene stack, dialog scenes hold no pending scene back
+	if (timedUpdates && !(usesXMLProject() ? _modalObject != nullptr : isDialogShown()) && _gameLoader->_preloadSceneId) {
+		if (!_gameLoader->setScene(_gameLoader->_preloadSceneId, _gameLoader->_preloadEntranceId))
+			return Common::Error(Common::kNoGameDataFoundError, "Could not enter the requested scene");
+		_gameLoader->_preloadSceneId = _gameLoader->_preloadEntranceId = 0;
+		brightness = 255;
+		redraw = true;
+	}
 
+	if (_modalObject) {
+		if (timedUpdates || _flgGameIsRunning)
+			_modalObject->update();
+	} else if (timedUpdates && _sceneStack.size() > 1) {
+		// CGame::Render over the stack of scenes
+		renderSceneStack();
+		if (brightness < 255)
+			drawAlphaRectangle(0, 0, _backgroundSurface.w, _backgroundSurface.h, brightness);
+	} else if (_currentScene && (timedUpdates ? redraw : renderScene)) {
+		_currentScene->render();
+		if (_inventoryScene) {
+			if (usesXMLProject())
+				_inventory->render();
+			else
+				_inventory2->render();
+		}
 		if (_updateScreenCallback)
 			_updateScreenCallback();
-
-		//if (inputArFlag && _currentScene) {
-		//	vrtTextOut(*(_DWORD *)g_vrtHandle, smallNftData, "DEMO", 4, 380, 580);
-		//	vrtTextOut(*(_DWORD *)g_vrtHandle, smallNftData, "Alt+F4 - exit", 14, 695, 580);
-		//}
-	} else {
-		//vrtRectangle(*(_DWORD *)g_vrtHandle, 0, 0, 0, 800, 600);
+		if (brightness < 255)
+			drawAlphaRectangle(0, 0, _backgroundSurface.w, _backgroundSurface.h, brightness);
 	}
-	_inputController->drawCursor(_mouseScreenPos.x, _mouseScreenPos.y);
 
+	if (timedUpdates) {
+		if (redraw) {
+			drawWidescreenBars();
+			// CCursorController::Render comes after CGame::Render
+			if (usesXMLProject() && _inputController && !determinismActive())
+				_inputController->render();
+			_system->copyRectToScreen(_backgroundSurface.getPixels(), _backgroundSurface.pitch, 0, 0, _backgroundSurface.w, _backgroundSurface.h);
+		}
+	} else {
+		if (!determinismActive())
+			_inputController->render(_mouseScreenPos.x, _mouseScreenPos.y);
+	}
 	++_updateTicks;
+	return Common::kNoError;
 }
 
-int NGIEngine::getObjectEnumState(const Common::String &name, const char *state) {
+int NGIEngine::getStateValue(const Common::String &name, const char *state) {
+	if (_stateManager)
+		return _stateManager->getStateValue(name, state);
+
 	GameVar *var = _gameLoader->_gameVar->getSubVarByName("OBJSTATES");
 
 	if (!var) {
@@ -546,7 +923,10 @@ int NGIEngine::getObjectEnumState(const Common::String &name, const char *state)
 	return 0;
 }
 
-int NGIEngine::getObjectState(const Common::String &objname) {
+int NGIEngine::getStateId(const Common::String &objname) {
+	if (_stateManager)
+		return _stateManager->getStateId(objname);
+
 	GameVar *var = _gameLoader->_gameVar->getSubVarByName("OBJSTATES");
 
 	if (var)
@@ -555,7 +935,13 @@ int NGIEngine::getObjectState(const Common::String &objname) {
   return 0;
 }
 
-void NGIEngine::setObjectState(const Common::String &name, int state) {
+void NGIEngine::setState(const Common::String &name, int state) {
+	if (_stateManager) {
+		// CStateManager::SetState (it keeps the GameVar in step, see StateManager::mirrorToGameVar)
+		_stateManager->setState(name, state);
+		return;
+	}
+
 	GameVar *var = _gameLoader->_gameVar->getSubVarByName("OBJSTATES");
 
 	if (!var) {
@@ -565,7 +951,24 @@ void NGIEngine::setObjectState(const Common::String &name, int state) {
 	var->setSubVarAsInt(name, state);
 }
 
-void NGIEngine::disableSaves(ExCommand *ex) {
+Common::String NGIEngine::getState(const Common::String &name) {
+	if (_stateManager)
+		return _stateManager->getState(name);
+
+	// object states are the variables of its ENUMSTATES, the one with the object's number
+	GameVar *states = _gameLoader->_gameVar->getSubVarByName("OBJSTATES");
+	GameVar *object = states ? states->getSubVarByName(name) : nullptr;
+	GameVar *values = object ? object->getSubVarByName("ENUMSTATES") : nullptr;
+	if (!values)
+		return Common::String();
+	for (GameVar *value = values->_subVars; value; value = value->_nextVarObj) {
+		if (value->_value.intValue == object->_value.intValue)
+			return value->_varName;
+	}
+	return Common::String();
+}
+
+void NGIEngine::disableSaves(Command *ex) {
 	if (_isSaveAllowed) {
 		_isSaveAllowed = false;
 
@@ -586,12 +989,12 @@ void NGIEngine::disableSaves(ExCommand *ex) {
 }
 
 bool NGIEngine::isSaveAllowed() {
-	if (!g_nmi->_isSaveAllowed)
+	if (!g_ngi->_isSaveAllowed)
 		return false;
 
 	bool allowed = true;
 
-	for (Common::Array<MessageQueue *>::iterator s = g_nmi->_globalMessageQueueList->begin(); s != g_nmi->_globalMessageQueueList->end(); ++s) {
+	for (Common::Array<MessageQueue *>::iterator s = g_ngi->_globalMessageQueueList->begin(); s != g_ngi->_globalMessageQueueList->end(); ++s) {
 		if (!(*s)->_isFinished && ((*s)->getFlags() & 1))
 			allowed = false;
 	}

@@ -30,13 +30,76 @@
 
 namespace NGI {
 
+class Interact;
+
 enum QueueFlags {
-	kInGlobalQueue = 2
+	kInGlobalQueue = 2,
+	kBehaviorQueue = 8
+};
+
+/** Kinds of commands (Message::_cmd), Windows numbering; the loader translates Android ones */
+enum CommandKind {
+	kCmdNone = 0,
+	kCmdStartMovement = 1,        // Android START_MOVEMENT
+	kCmdSetAniQueue = 2,
+	kCmdSetSceneY = 3,
+	kCmdSetSceneX = 4,
+	kCmdShow = 5,                 // Android SHOW
+	kCmdHide = 6,                 // Android HIDE
+	kCmdScrollScene = 7,
+	kCmdStartAnimEx = 8,
+	kCmdUnused9 = 9,              // no-op in the original
+	kCmdShow2 = 10,
+	kCmdUnused11 = 11,            // no-op
+	kCmdUnused12 = 12,            // no-op
+	kCmdMessage = 17,             // Android MESSAGE, _messageNum selects the message
+	kCmdQueue = 18,               // Android QUEUE
+	kCmdMoveToStatic = 19,
+	kCmdStartSliding = 20,        // Android START_SLIDING
+	kCmdPlayIdle = 21,
+	kCmdSetStatic = 22,           // Android STATIC
+	kCmdShowFromScene = 27,
+	kCmdSetFlags = 34,            // Android SET_FLAGS
+	kCmdSound = 35,               // Android SOUND
+	kCmdStartWalkTo = 51,
+	kCmdDoSomeAnimation = 52,
+	kCmdDoSomeAnimation2 = 53,
+	kCmdObjectInteraction = 55,
+	kCmdAddInvItem = 56,          // Android ADD_INV_ITEM
+	kCmdRemoveInvItem = 57,       // Android REMOVE_INV_ITEM
+	kCmdSetCursor = 58,
+	kCmdDisableInput = 59,
+	kCmdEnableInput = 60,
+	kCmdUser = 63,                // Android USER
+	// Only produced by the XML loader, not present in the Windows engine
+	kCmdPause = 64,               // Android PAUSE
+	kCmdSetScene = 65,            // Android SETSC
+	kCmdSetLogic = 66
+};
+
+/** Messages of kCmdMessage (_messageNum) that the engine handles itself, not the scene MSG_* ids */
+enum MessageKind {
+	kMsgAniMovementStarted = 23,  // posted by AniObject::startMovement / startSliding
+	kMsgAniMovementEnded = 24,    // posted by AniObject::stopMovement
+	kMsgSetAniCallback = 25,
+	kMsgClearPhaseMessage = 26,
+	kMsgSetAniZ = 28,
+	kMsgLButtonDown = 29,
+	kMsgLButtonUp = 30,
+	kMsgMouseMove = 31,
+	kMsgUpdate = 33,              // Windows: all handlers; Android: scene handler only, _param in ms
+	kMsgKeyDown = 36,             // also keymapper actions, _param is the action or key
+	kMsgKeyUp = 37,
+	kMsgPreloadScene = 61,
+	kMsgSetScene = 62,
+	kMsgResetDest = 64,           // Android MSG_RESETDEST
+	kMsgInventory = 65,           // _auxParam selects slide (10) or item click (11)
+	kMsgRButtonDown = 107
 };
 
 class Message : public CObject {
  public:
-	int _messageKind;
+	int _cmd;
 	int16 _parentId;
 	int _x;
 	int _y;
@@ -44,11 +107,11 @@ class Message : public CObject {
 	int _sceneClickX;
 	int _sceneClickY;
 	int _invId;
-	int _field_24;
+	int _wait;
 	int _param;
-	int _field_2C;
-	int _field_30;
-	int _field_34;
+	int _auxParam;
+	int _oneShot;
+	int _armed;
 
  public:
 	Message();
@@ -56,23 +119,43 @@ class Message : public CObject {
 	Message(int16 parentId, int messageKind, int x, int y, int a6, int a7, int sceneClickX, int sceneClickY, int a10);
 };
 
-class ExCommand : public Message {
+class Command : public Message {
  public:
+	Common::String _messageName;
+	// Android: every attribute of the XML command (the original keeps them as named parameters).
+	Common::StringMap _args;
+	bool _mirror = false;
+	/** START_MOVEMENT "reverse": the movement plays backwards (CAniObject::StartMovement a6) */
+	bool _reverse = false;
 	int _messageNum;
 	int _field_3C;
 	int _excFlags;
 	int _parId;
 
-	ExCommand();
-	ExCommand(ExCommand *src);
-	ExCommand(int16 parentId, int messageKind, int messageNum, int x, int y, int a7, int a8, int sceneClickX, int sceneClickY, int a11);
-	~ExCommand() override {}
+	Command();
+	Command(Command *src);
+	Command(int16 parentId, int messageKind, int messageNum, int x, int y, int a7, int a8, int sceneClickX, int sceneClickY, int a11);
+	~Command() override {}
 
 	bool load(MfcArchive &file) override;
 
-	virtual ExCommand *createClone();
+	virtual Command *createClone();
+
+	/** CCommand::GetParamFloat: the attribute of the XML command, the default when it has none */
+	float getParamFloat(const char *name, float defaultValue) const;
+	/** CCommand::SetParamFloat (10F494): sets the attribute and keeps the x, y, z fields in step */
+	void setParamFloat(const char *name, float value);
+	/** CCommand::SetObjectCopy (10F45C): the parameter "copy", and the field of the copy */
+	void setObjectCopy(int copyId);
+	/** Command parameters as CMessageQueue::UpdateCmd* read them: ani, copy (-1 = all), mov */
+	int getAniId() const { return _parentId; }
+	int getCopy() const { return _param; }
+	int getMovementId() const { return _messageNum; }
 
 	bool handleMessage();
+	/** CMessageQueue::Execute: the handlers get the command, a scene message goes to its controller
+	    by name (ExecuteCmdMsg); the queue polls it, the command is not deleted (>= 201509) */
+	int dispatch();
 	void sendMessage();
 	void postMessage();
 	void handle();
@@ -81,7 +164,7 @@ class ExCommand : public Message {
 	void setf3c(int val);
 };
 
-class ExCommand2 : public ExCommand {
+class ExCommand2 : public Command {
  public:
 	PointList _points;
 
@@ -91,7 +174,7 @@ class ExCommand2 : public ExCommand {
 	ExCommand2 *createClone() override;
 };
 
-class ObjstateCommand : public ExCommand {
+class ObjstateCommand : public Command {
  public:
 	Common::String _objCommandName;
 	int _value;
@@ -109,45 +192,101 @@ class MessageQueue : public CObject {
   public:
 	int _id;
 	int _flags;
-	Common::String _queueName;
-	int16 _dataId;
+	Common::String _title;
+	int16 _queueId;
 	CObject *_field_14;
 	int _counter;
 	int _field_38;
 	int _isFinished;
 	int _parId;
 	int _flag1;
+	/** CMessageQueue +20: the scene of the queue (null for Windows queues made without one) */
+	Scene *_scene = nullptr;
+	/** +68: the interaction of the queue (CScene::AddInteractionQueue), else null */
+	Interact *_interact = nullptr;
+	/** +60: CScene::DeleteObjAfter when the queue stops */
+	bool _deleteAfter = false;
+	/** +64: the interrupt state (CanInterrupt, SetIntState); -1 until the first Run of an XML queue */
+	int _interruptState = 0;
+	/** +52: 0 stopped, 1 running (in Next), 2 waiting for the command, 3 paused (>= 201509) */
+	int _state = 0;
+	/** +56: the current command, -1 when not running; the commands stay in the queue */
+	int _curIndex = -1;
 
   private:
-	Common::List<ExCommand *> _exCommands;
+	Common::List<Command *> _commands;
 
  public:
 	MessageQueue();
 	MessageQueue(int dataId);
+	/** CMessageQueue::CMessageQueue(scene, deleteAfter, interruptState) (10C900) */
+	MessageQueue(Scene *scene, bool deleteAfter, int interruptState);
 	MessageQueue(MessageQueue *src, int parId, int field_38);
 	~MessageQueue() override;
 
 	bool load(MfcArchive &file) override;
+	/** Android model: the state +52 is not 0 */
+	bool isRunning() const { return _state != 0; }
 
 	int getFlags() { return _flags; }
 	void setFlags(int flags) { _flags = flags; }
 
-	uint getCount() { return _exCommands.size(); }
+	uint getCount() { return _commands.size(); }
 
-	void addExCommand(ExCommand *ex);
-	void addExCommandToEnd(ExCommand *ex);
-	void insertExCommandAt(int pos, ExCommand *ex);
-	ExCommand *getExCommandByIndex(uint idx);
-	void deleteExCommandByIndex(uint idx, bool doFree);
+	void addCommandToFront(Command *ex);
+	void addCommandToEnd(Command *ex);
+	void addCommand(int pos, Command *ex);
+	Command *getCommandByIndex(uint idx);
+	void removeCommand(uint idx, bool doFree);
 
 	void mergeQueue(MessageQueue *mq);
 
-	void setParamInt(int key1, int key2);
+	void setObjectCopy(int key1, int key2);
 
-	/** `ani` will own `this` if `chain` returns true */
-	bool chain(StaticANIObject *ani);
+	/** `ani` will own `this` if `run` returns true; from _gameVersion >= 201509 the scene owns the
+	    queue (Scene::runQueueObject) and polls it in CScene::Update */
+	bool run(AniObject *ani);
 	void update();
-	void sendNextCommand();
+	void next();
+
+	/** The Android queue (>= 201509): Run (10F6F4) starts at the first command, Next (10F690) runs
+	    them (Execute 10F59C) up to one that waits, Update (10FD44) polls it (UpdateCmd*) */
+	void run(int interruptState);
+	/** CMessageQueue::Next (10F690) */
+	void nextCommand();
+	/** CMessageQueue::Execute (10F59C) */
+	void execute(Command *cmd);
+	/** CMessageQueue::Update (10FD44) */
+	void update(uint32 elapsed);
+	/** CMessageQueue::UpdateCmdStartMove (10F740): the animation (all copies: one of them) stands */
+	void updateCmdStartMove(Command *cmd);
+	/** CMessageQueue::UpdateCmdStartSliding (10F81C) */
+	void updateCmdStartSliding(Command *cmd);
+	/** CMessageQueue::UpdateCmdQueue (10FBD8): the other queue is stopped */
+	void updateCmdQueue(Command *cmd);
+	/** CMessageQueue::UpdateCmdPause (10FCF8): the timer counts down by the elapsed ms */
+	void updateCmdPause(Command *cmd, uint32 elapsed);
+	/** CMessageQueue::UpdateCmdSnd (10F984): the sound is not played any more */
+	void updateCmdSnd(Command *cmd);
+	/** CMessageQueue::UpdateUserCmd (10FA14): the controller says that the command is done */
+	void updateUserCmd(Command *cmd, uint32 elapsed);
+	/** CMessageQueue::ExecuteCmdPause (10F574): the timer starts at the delay */
+	void executeCmdPause(Command *cmd);
+	/** CMessageQueue::ExecuteCmdQueue (10E390): CScene::RunQueue(scene, id, state, setHero) */
+	static void executeCmdQueue(Command *cmd, Scene *queueScene);
+	void pause();
+	void resume();
+	void finishNow();
+	void tryInterrupt();
+	bool isNeedSave();
+	void setIntState(int state);
+	int getCurCommandNum() const { return _curIndex; }
+	Command *getCurCommand();
+	/** CMessageQueue::IsCommand (10C76E): a command of this kind from the start (or current) on */
+	bool isCommand(int kind, bool fromCurrent);
+	/** CMessageQueue::CheckInterruptable (10C73A): every command that waits is a sound */
+	bool checkInterruptable();
+
 	void finish();
 
 	void messageQueueCallback1(int par);
@@ -155,10 +294,28 @@ class MessageQueue : public CObject {
 	bool checkGlobalExCommandList1();
 	bool checkGlobalExCommandList2();
 
-	int calcDuration(StaticANIObject *obj);
-	void changeParam28ForObjectId(int objId, int oldParam28, int newParam28);
+	int calcDuration(AniObject *obj);
+	/** CMessageQueue::GetCommandNumByType: index of the first command of this kind, -1 if none */
+	int getCommandNumByType(int kind);
+	/** CMessageQueue::CanInterrupt (10C7A0): state 0 allows it, 1 while no START_MOVEMENT is left */
+	bool canInterrupt();
+	/** CMessageQueue::Stop (10C838) / Interrupt (10C882): the remaining commands are dropped and
+	    the queue ends; CGame::OnStopQueue and CScene::DeleteObjAfter are not called */
+	void stop(bool silent);
+	virtual void interrupt(bool silent) { stop(silent); }
+	/** CMessageQueue::SetObjectCopy (10F470): the copy of every command, or of those with the key */
+	void setObjectCopyAll(int copyId);
+	void setObjectCopyForId(int objId, int oldCopyId, int newCopyId);
 
 	int activateExCommandsByKind(int kind);
+};
+
+/** CMctrlMessageQueue (1AD824): queue of a motion controller walk, interrupt sends MSG_RESETDEST */
+class MctrlMessageQueue : public MessageQueue {
+public:
+	MctrlMessageQueue(Scene *scene, bool deleteAfter, int interruptState) : MessageQueue(scene, deleteAfter, interruptState) {}
+
+	void interrupt(bool silent) override;
 };
 
 class GlobalMessageQueueList : public Common::Array<MessageQueue *> {
@@ -175,30 +332,32 @@ public:
 };
 
 struct MessageHandler {
-	int (*callback)(ExCommand *cmd);
+	int (*callback)(Command *cmd);
 	int16 id;
-	int16 field_6;
+	int16 padding6;
 	int index;
 	MessageHandler *nextItem;
 };
 
 bool removeMessageHandler(int16 id, int pos);
 void updateMessageHandlerIndex(MessageHandler *msg, int offset);
-void addMessageHandler(int (*callback)(ExCommand *), int16 id);
+void addMessageHandler(int (*callback)(Command *), int16 id);
 MessageHandler *getMessageHandlerById(int16 id);
-bool allocMessageHandler(MessageHandler *where, int16 id, int (*callback)(ExCommand *), int index);
+bool allocMessageHandler(MessageHandler *where, int16 id, int (*callback)(Command *), int index);
 int getMessageHandlersCount();
-bool addMessageHandlerByIndex(int (*callback)(ExCommand *), int index, int16 id);
-bool insertMessageHandler(int (*callback)(ExCommand *), int index, int16 id);
+bool addMessageHandlerByIndex(int (*callback)(Command *), int index, int16 id);
+bool insertMessageHandler(int (*callback)(Command *), int index, int16 id);
 void clearMessageHandlers();
 void processMessages();
 void updateGlobalMessageQueue(int id, int objid);
 void clearMessages();
 void clearGlobalMessageQueueList();
 void clearGlobalMessageQueueList1();
+/** Id of a queue of the Android build (_gameVersion >= 201509); never given twice */
+int newQueueId();
 
-bool chainQueue(int queueId, int flags);
-bool chainObjQueue(StaticANIObject *obj, int queueId, int flags);
+bool runQueue(int queueId, int flags);
+bool runQueueByIdWithAni(AniObject *obj, int queueId, int flags, Scene *scene = nullptr);
 void postExCommand(int parentId, int keyCode, int x, int y, int f20, int f16);
 
 } // End of namespace NGI

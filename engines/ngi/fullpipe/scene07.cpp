@@ -22,10 +22,10 @@
 #include "ngi/ngi.h"
 
 #include "ngi/objects.h"
-#include "ngi/objectnames.h"
-#include "ngi/constants.h"
+#include "ngi/fullpipe/objectnames.h"
+#include "ngi/fullpipe/constants.h"
 #include "ngi/motion.h"
-#include "ngi/scenes.h"
+#include "ngi/fullpipe/scenes.h"
 #include "ngi/scene.h"
 #include "ngi/statics.h"
 #include "ngi/messages.h"
@@ -36,87 +36,87 @@ namespace NGI {
 void scene07_initScene(Scene *sc) {
 	g_vars->scene07_lukeAnim = nullptr;
 	g_vars->scene07_lukePercent = 0;
-	g_vars->scene07_plusMinus = sc->getStaticANIObject1ById(ANI_PLUSMINUS, -1);
+	g_vars->scene07_plusMinus = sc->findAniObjectById(ANI_PLUSMINUS, -1);
 
-	if (g_nmi->getObjectState(sO_Guard_1) == g_nmi->getObjectEnumState(sO_Guard_1, sO_Off))
-		g_vars->scene07_plusMinus->_statics = g_vars->scene07_plusMinus->getStaticsById(ST_PMS_MINUS);
+	if (g_ngi->getStateId(sO_Guard_1) == g_ngi->getStateValue(sO_Guard_1, sO_Off))
+		g_vars->scene07_plusMinus->_statics = g_vars->scene07_plusMinus->getStatic(ST_PMS_MINUS);
 	else
-		g_vars->scene07_plusMinus->_statics = g_vars->scene07_plusMinus->getStaticsById(ST_PMS_PLUS);
+		g_vars->scene07_plusMinus->_statics = g_vars->scene07_plusMinus->getStatic(ST_PMS_PLUS);
 
-	if (g_nmi->getObjectState(sO_HareTheNooksiter) == g_nmi->getObjectEnumState(sO_HareTheNooksiter, sO_WithoutHandle)) {
-		Scene *oldsc = g_nmi->_currentScene;
+	if (g_ngi->getStateId(sO_HareTheNooksiter) == g_ngi->getStateValue(sO_HareTheNooksiter, sO_WithoutHandle)) {
+		Scene *oldsc = g_ngi->_currentScene;
 
-		g_nmi->_currentScene = sc;
+		g_ngi->_currentScene = sc;
 
-		sc->getStaticANIObject1ById(ANI_CORNERSITTER, -1)->changeStatics2(ST_CST_HANDLELESS);
+		sc->findAniObjectById(ANI_CORNERSITTER, -1)->setStatic(ST_CST_HANDLELESS);
 
-		g_nmi->_currentScene = oldsc;
+		g_ngi->_currentScene = oldsc;
 	}
 }
 
 void sceneHandler07_openLuke() {
-	StaticANIObject *luke = g_nmi->_currentScene->getStaticANIObject1ById(ANI_LUKE, -1);
+	AniObject *luke = g_ngi->_currentScene->findAniObjectById(ANI_LUKE, -1);
 
-	luke->changeStatics2(ST_LUK_OPEN);
+	luke->setStatic(ST_LUK_OPEN);
 	luke->show1(-1, -1, -1, 0);
 
 	if (g_vars->scene07_lukeAnim) {
 		g_vars->scene07_lukeAnim->_percent = g_vars->scene07_lukePercent;
 	} else {
-		StaticANIObject *ani = g_nmi->_currentScene->getStaticANIObject1ById(ANI_CORNERSITTER, -1);
+		AniObject *ani = g_ngi->_currentScene->findAniObjectById(ANI_CORNERSITTER, -1);
 
-		g_vars->scene07_lukeAnim = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(ani, ST_CST_HANDLELESS, QU_CST_CLOSELUKE);
+		g_vars->scene07_lukeAnim = g_ngi->_behaviorManager->getAniQueue(ani, ST_CST_HANDLELESS, QU_CST_CLOSELUKE);
 
 		g_vars->scene07_lukeAnim->_percent = g_vars->scene07_lukePercent;
 	}
 }
 
 void sceneHandler07_closeLuke() {
-	g_nmi->_currentScene->getStaticANIObject1ById(ANI_LUKE, -1)->changeStatics2(ST_LUK_CLOSED);
+	g_ngi->_currentScene->findAniObjectById(ANI_LUKE, -1)->setStatic(ST_LUK_CLOSED);
 
 	if (!g_vars->scene07_lukeAnim) {
-		StaticANIObject *ani = g_nmi->_currentScene->getStaticANIObject1ById(ANI_CORNERSITTER, -1);
+		AniObject *ani = g_ngi->_currentScene->findAniObjectById(ANI_CORNERSITTER, -1);
 
-		g_vars->scene07_lukeAnim = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(ani, ST_CST_HANDLELESS, QU_CST_CLOSELUKE);
+		g_vars->scene07_lukeAnim = g_ngi->_behaviorManager->getAniQueue(ani, ST_CST_HANDLELESS, QU_CST_CLOSELUKE);
 	}
 
 	g_vars->scene07_lukePercent = g_vars->scene07_lukeAnim->_percent;
 	g_vars->scene07_lukeAnim->_percent = 0;
 
-	StaticANIObject *ani = g_nmi->_currentScene->getStaticANIObject1ById(ANI_HOOLIGAN, -1);
+	AniObject *ani = g_ngi->_currentScene->findAniObjectById(ANI_HOOLIGAN, -1);
 
-	ani->changeStatics2(ST_HGN_LUKE);
+	ani->setStatic(ST_HGN_LUKE);
 	ani->show1(-1, -1, -1, 0);
 }
 
 void sceneHandler07_hideLuke() {
-	g_nmi->_currentScene->getStaticANIObject1ById(ANI_LUKE, -1)->hide();
+	g_ngi->_currentScene->findAniObjectById(ANI_LUKE, -1)->hide();
 
-	Movement *mov = g_nmi->_currentScene->getStaticANIObject1ById(ANI_CORNERSITTER, -1)->_movement;
+	Movement *mov = g_ngi->_currentScene->findAniObjectById(ANI_CORNERSITTER, -1)->_movement;
 
 	if (mov) {
 		if (mov->_id == MV_CST_CLOSELUKE) {
-			StaticANIObject *ani = g_nmi->_currentScene->getStaticANIObject1ById(ANI_HOOLIGAN, -1);
+			AniObject *ani = g_ngi->_currentScene->findAniObjectById(ANI_HOOLIGAN, -1);
 
-			ani->changeStatics2(ST_HGN_LOOK);
+			ani->setStatic(ST_HGN_LOOK);
 			ani->_flags &= 0xFFFB;
 		}
 	}
 }
 
 void sceneHandler07_showBox() {
-	StaticANIObject *box = g_nmi->_currentScene->getStaticANIObject1ById(ANI_SC7_BOX, -1);
+	AniObject *box = g_ngi->_currentScene->findAniObjectById(ANI_SC7_BOX, -1);
 
 	box->show1(492, 474, MV_SC7_BOX_default, 0);
-	box->_priority = 25;
+	box->_z = 25;
 }
 
 void sceneHandler07_hideBox() {
-	g_nmi->_currentScene->getStaticANIObject1ById(ANI_SC7_BOX, -1)->hide();
+	g_ngi->_currentScene->findAniObjectById(ANI_SC7_BOX, -1)->hide();
 }
 
-int sceneHandler07(ExCommand *ex) {
-	if (ex->_messageKind != 17)
+int sceneHandler07(Command *ex) {
+	if (ex->_cmd != kCmdMessage)
 		return 0;
 
 	switch(ex->_messageNum) {
@@ -126,9 +126,9 @@ int sceneHandler07(ExCommand *ex) {
 
 	case MSG_SC7_PULL:
 		if (g_vars->scene07_plusMinus->_statics->_staticsId == ST_PMS_MINUS) {
-			g_vars->scene07_plusMinus->_statics = g_vars->scene07_plusMinus->getStaticsById(ST_PMS_PLUS);
+			g_vars->scene07_plusMinus->_statics = g_vars->scene07_plusMinus->getStatic(ST_PMS_PLUS);
 		} else {
-			g_vars->scene07_plusMinus->_statics = g_vars->scene07_plusMinus->getStaticsById(ST_PMS_MINUS);
+			g_vars->scene07_plusMinus->_statics = g_vars->scene07_plusMinus->getStatic(ST_PMS_MINUS);
 		}
 		break;
 
@@ -148,21 +148,21 @@ int sceneHandler07(ExCommand *ex) {
 		sceneHandler07_hideBox();
 		break;
 
-	case 33:
+	case kMsgUpdate:
 		{
 			int res = 0;
 
-			if (g_nmi->_aniMan2) {
-				if (g_nmi->_aniMan2->_ox < g_nmi->_sceneRect.left + 200)
-					g_nmi->_currentScene->_x = g_nmi->_aniMan2->_ox - g_nmi->_sceneRect.left - 300;
+			if (g_ngi->_aniMan2) {
+				if (g_ngi->_aniMan2->_x < g_ngi->_sceneRect.left + 200)
+					g_ngi->_currentScene->_x = g_ngi->_aniMan2->_x - g_ngi->_sceneRect.left - 300;
 
-				if (g_nmi->_aniMan2->_ox > g_nmi->_sceneRect.right - 200)
-					g_nmi->_currentScene->_x = g_nmi->_aniMan2->_ox - g_nmi->_sceneRect.right + 300;
+				if (g_ngi->_aniMan2->_x > g_ngi->_sceneRect.right - 200)
+					g_ngi->_currentScene->_x = g_ngi->_aniMan2->_x - g_ngi->_sceneRect.right + 300;
 
 				res = 1;
 			}
 
-			g_nmi->_behaviorManager->updateBehaviors();
+			g_ngi->_behaviorManager->update();
 
 			return res;
 		}

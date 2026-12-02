@@ -1,0 +1,356 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+
+#include "common/debug-channels.h"
+#include "common/hash-str.h"
+
+#include "common/config-manager.h"
+#include "common/str-enc.h"
+#include "common/tokenizer.h"
+
+#include "ngi/ngi.h"
+#include "ngi/gameloader.h"
+#include "ngi/gfx.h"
+#include "ngi/inventory.h"
+#include "ngi/messages.h"
+#include "ngi/motion.h"
+#include "ngi/objects.h"
+#include "ngi/scene.h"
+#include "ngi/statics.h"
+#include "ngi/fullpipe/constants.h"
+#include "ngi/fullpipe/fpcontroller.h"
+#include "ngi/fullpipe/sc04controller.h"
+#include "ngi/debugger/testmode.h"
+
+namespace NGI {
+
+namespace {
+
+// Places for Dude (scene id, spot, x, y); spot 1 and up are near the exits
+struct Spot {
+	int sceneId;
+	int spot;
+	int x;
+	int y;
+	int cameraX; // the camera: the exit that is tested has to be on the screen
+	const char *name;
+	int item; // an inventory item that Dude gets (0: none)
+};
+
+const Spot kSpots[] = {
+	{ SC_4, 1, 1150, 476, 800, "scene 4: before the right tube", 0 },
+	{ SC_4, 2, 260, 476, 0, "scene 4: before the left tube", 0 },
+	{ SC_3, 1, 450, 440, 0, "scene 3: in front of the lift", 0 },
+	{ SC_4, 3, 1150, 476, 800, "scene 4: with the coin for the horn", ANI_INV_COIN },
+};
+
+// --start-movie=<actions> (NGI_TEST_SETUP): ';' separated, done once after the entrance queue:
+//   state=Object:Value, item=ANI_INV_COIN, scroll=x,y, visit=1,2,1,3 (scenes in turn, 7 s each)
+bool g_setupDone = false;
+Common::Array<int> &visits() { // function-local statics: no global destructors
+	static Common::Array<int> list;
+	return list;
+}
+uint g_nextVisit = 0;
+uint32 g_visitTimer = 0;
+struct LadderStep {
+	int step;
+	uint32 delay;
+};
+// ladder=STEP@MS: the ladder of scene 4 goes to the step MS ms after the previous action
+Common::Array<LadderStep> &ladderSteps() {
+	static Common::Array<LadderStep> list;
+	return list;
+}
+uint g_nextLadderStep = 0;
+uint32 g_ladderTimer = 0;
+
+Common::String toGameEncoding(const Common::String &utf8) {
+	return Common::U32String(utf8, Common::kUtf8).encode(Common::kWindows1251);
+}
+
+void runSetup() {
+	if (!ConfMan.hasKey("start_movie") || !g_ngi->_currentScene)
+		return;
+	const Common::String setup = ConfMan.get("start_movie");
+	Common::StringTokenizer actions(setup, ";");
+	while (!actions.empty()) {
+		const Common::String action = actions.nextToken();
+		const int equals = action.findFirstOf('=');
+		if (equals == (int)Common::String::npos)
+			continue;
+		const Common::String key = action.substr(0, equals);
+		const Common::String value = action.substr(equals + 1);
+		if (key == "state") {
+			const int colon = value.findFirstOf(':');
+			if (colon == (int)Common::String::npos)
+				continue;
+			const Common::String object = toGameEncoding(value.substr(0, colon));
+			const Common::String state = toGameEncoding(value.substr(colon + 1));
+			warning("TESTMODE: state %s = %s", value.substr(0, colon).c_str(), value.substr(colon + 1).c_str());
+			g_ngi->setState(object, g_ngi->getStateValue(object, state.c_str()));
+		} else if (key == "item") {
+			warning("TESTMODE: item %s", value.c_str());
+			g_ngi->_inventory->addItem(value, 1);
+		} else if (key == "scroll") {
+			int x = 0;
+			int y = 0;
+			if (sscanf(value.c_str(), "%d,%d", &x, &y) == 2) {
+				warning("TESTMODE: camera %d, %d", x, y);
+				g_ngi->_currentScene->_x = x;
+				g_ngi->_currentScene->_y = y;
+				g_ngi->_sceneRect.moveTo(x, y);
+			}
+		} else if (key == "ladder") {
+			LadderStep ladder;
+			ladder.step = atoi(value.c_str());
+			const int at = value.findFirstOf('@');
+			ladder.delay = at == (int)Common::String::npos ? 0 : atoi(value.substr(at + 1).c_str());
+			ladderSteps().push_back(ladder);
+		} else if (key == "visit") {
+			Common::StringTokenizer scenes(value, ",");
+			while (!scenes.empty())
+				visits().push_back(atoi(scenes.nextToken().c_str()));
+			g_visitTimer = 7000;
+		}
+	}
+}
+
+int g_frame = 0;
+int g_spot = 0;
+int g_idleFrames = 0;
+uint32 g_elapsed = 0;
+uint g_lastHeroState = 0;
+uint g_lastEaterState = 0;
+
+const Spot *findSpot(int sceneId, int spot) {
+	for (const Spot &candidate : kSpots) {
+		if (candidate.sceneId == sceneId && candidate.spot == spot)
+			return &candidate;
+	}
+	return nullptr;
+}
+
+Common::String name(int id) {
+	if (!g_ngi->_gameProject)
+		return Common::String::format("%d", id);
+	Common::String symbol = g_ngi->_gameProject->_objectIds.findName(id);
+	return symbol.empty() ? Common::String::format("%d", id) : Common::String::format("%d %s", id, symbol.c_str());
+}
+
+Common::String heroState(const TestInfo &info) {
+	if (!info.hero)
+		return "no hero";
+	Common::String state = Common::String::format("hero %d,%d z %d flags %02x%s mq %d | %s %s", info.heroPos.x, info.heroPos.y, info.heroZ, info.heroFlags,
+		info.heroMirror ? " MIRROR" : "", info.heroQueue, info.heroMoving ? "movement" : "statics", info.heroAction.c_str());
+	if (info.heroMoving)
+		state += Common::String::format(" phase %d/%d mov xy %d,%d", info.phase, info.phases, info.movementPos.x, info.movementPos.y);
+	state += Common::String::format(" size %dx%d anchor %d,%d | quad %d,%d - %d,%d", info.size.x, info.size.y, info.anchor.x, info.anchor.y,
+		info.quad.left, info.quad.top, info.quad.right, info.quad.bottom);
+	return state;
+}
+
+} // End of anonymous namespace
+
+bool testmode_active() {
+	return g_spot || testmode_updatesPerFrame() > 1;
+}
+
+int testmode_updatesPerFrame() {
+	return DebugMan.isDebugChannelEnabled(kDebugFast) ? 6 : 1;
+}
+
+void testmode_setSpot(int spot) {
+	g_spot = spot;
+	g_idleFrames = 0;
+}
+
+void testmode_getInfo(TestInfo &info) {
+	info.frame = g_frame;
+	info.step = g_elapsed;
+	info.fast = testmode_updatesPerFrame() > 1;
+	if (g_spot && g_ngi->_currentScene) {
+		const Spot *spot = findSpot(g_ngi->_currentScene->_sceneId, g_spot);
+		info.pendingSpot = spot ? spot->name : Common::String::format("no spot %d", g_spot);
+	}
+
+	Scene *scene = g_ngi->_currentScene;
+	if (!scene)
+		return;
+	info.sceneId = scene->_sceneId;
+	info.sceneName = name(scene->_sceneId);
+	info.camera = Common::Point(scene->_x, scene->_y);
+	info.mouse = g_ngi->_mouseScreenPos;
+	info.mouseInScene = info.mouse + info.camera;
+
+	if (g_ngi->_gameVersion >= 201509) {
+		// the queues belong to the scene: the ones that run (the made ones have no name)
+		for (const MessageQueue *queue : scene->_messageQueues) {
+			if (queue->_state != 0)
+				info.queues.push_back(name(queue->_queueId));
+		}
+		for (const MessageQueue *queue : scene->_madeQueues) {
+			if (queue->_state != 0)
+				info.queues.push_back(name(queue->_queueId));
+		}
+	} else {
+		for (const MessageQueue *queue : *g_ngi->_globalMessageQueueList) {
+			if (!queue->_isFinished)
+				info.queues.push_back(name(queue->_queueId));
+		}
+	}
+
+	AniObject *hero = g_ngi->_aniMan;
+	if (!hero)
+		return;
+	info.hero = true;
+	info.heroPos = Common::Point(hero->_x, hero->_y);
+	info.heroZ = hero->_z;
+	info.heroFlags = hero->_flags;
+	info.heroQueue = hero->_queue ? hero->_queue->_id : hero->_messageQueueId;
+	info.heroMirror = (hero->_flags & 8) != 0;
+	if (hero->_movement) {
+		const Movement *movement = hero->_movement;
+		info.heroMoving = true;
+		info.heroAction = name(movement->_id);
+		info.phase = movement->_curFrame;
+		info.phases = movement->_phases.size();
+		info.loopDelay = movement->_loopDelay;
+		info.movementPos = Common::Point(movement->_x, movement->_y);
+		if (movement->_curPhase) {
+			const Dims size = movement->_curPhase->getDimensions();
+			info.size = Common::Point(size.x, size.y);
+			info.anchor = Common::Point(movement->_curPhase->_someX, movement->_curPhase->_someY);
+		}
+	} else if (hero->_statics) {
+		info.heroAction = name(hero->_statics->_staticsId);
+		const Dims size = hero->_statics->getDimensions();
+		info.size = Common::Point(size.x, size.y);
+		info.anchor = Common::Point(hero->_statics->_someX, hero->_statics->_someY);
+	}
+	info.quad = hero->getBounds();
+}
+
+void testmode_update(uint32 elapsed) {
+	g_frame++;
+	g_elapsed = elapsed;
+
+	AniObject *hero = g_ngi->_aniMan;
+
+	// --debugflags=info: a log line whenever Dude's movement or phase changes
+	if (DebugMan.isDebugChannelEnabled(kDebugInfo) && g_ngi->_currentScene) {
+		TestInfo info;
+		testmode_getInfo(info);
+		const Common::String state = heroState(info);
+		const uint stateHash = Common::hashit(state.c_str());
+		if (stateHash != g_lastHeroState) {
+			g_lastHeroState = stateHash;
+			debugC(1, kDebugInfo, "INFO f %d t %u scene %d %s", g_frame, g_system->getMillis(), info.sceneId, state.c_str());
+		}
+
+		// follow the statics of Egggulper: after each egg it must be MID1, MID2, FAT
+		uint32 eaterId = 0;
+		if (g_ngi->_gameProject && g_ngi->_gameProject->_objectIds.findId("ANI_EGGEATER", eaterId)) {
+			const AniObject *eater = g_ngi->_currentScene->findAniObjectById(eaterId, 0);
+			if (eater) {
+				const Common::String eaterState = eater->_movement ? Common::String::format("movement %d %s", eater->_movement->_id, name(eater->_movement->_id).c_str()) :
+					eater->_statics ? Common::String::format("statics %d %s", eater->_statics->_staticsId, name(eater->_statics->_staticsId).c_str()) : Common::String("none");
+				const Common::String line = Common::String::format("%s flags %02x z %d center %d,%d", eaterState.c_str(), eater->_flags, eater->_z, eater->getCenter().x, eater->getCenter().y);
+				const uint eaterHash = Common::hashit(Common::String::format("%s %02x %d", eaterState.c_str(), eater->_flags, eater->_z).c_str());
+				if (eaterHash != g_lastEaterState) {
+					g_lastEaterState = eaterHash;
+					debugC(1, kDebugInfo, "INFO f %d t %u EGGEATER %s", g_frame, g_system->getMillis(), line.c_str());
+				}
+			}
+		}
+	}
+
+	if (g_setupDone && g_nextVisit < visits().size()) {
+		g_visitTimer += elapsed;
+		if (g_visitTimer >= 7000) {
+			g_visitTimer = 0;
+			const int sceneId = g_ngi->convertScene(visits()[g_nextVisit++]);
+			warning("TESTMODE: visit scene %d", sceneId);
+			g_ngi->_gameLoader->setScene(sceneId, 0);
+			return;
+		}
+	}
+
+	if (g_setupDone && g_nextLadderStep < ladderSteps().size() && g_ngi->_currentScene && g_ngi->_currentScene->_sceneId == SC_4) {
+		Sc04Controller &controller = static_cast<Sc04Controller &>(sceneController(*g_ngi->_currentScene));
+		// the delay runs while the hero stands on the ladder without a queue
+		if (controller.testLadderReady()) {
+			g_ladderTimer += elapsed;
+			if (g_ladderTimer >= ladderSteps()[g_nextLadderStep].delay) {
+				g_ladderTimer = 0;
+				const int step = ladderSteps()[g_nextLadderStep++].step;
+				warning("TESTMODE: ladder step %d", step);
+				controller.testLadderStep(step);
+			}
+		}
+	}
+
+	if ((g_setupDone && !g_spot) || !hero || !g_ngi->_currentScene)
+		return;
+
+	// Dude has to stand after the entrance queue
+	g_idleFrames = hero->_movement || hero->_messageQueueId || hero->_queue ? 0 : g_idleFrames + 1;
+	if (g_idleFrames < 10)
+		return;
+
+	if (!g_setupDone) {
+		g_setupDone = true;
+		runSetup();
+	}
+	if (!g_spot)
+		return;
+
+	const Spot *spot = findSpot(g_ngi->_currentScene->_sceneId, g_spot);
+	if (!spot) {
+		warning("TESTMODE: no spot %d in scene %d", g_spot, g_ngi->_currentScene->_sceneId);
+	} else {
+		warning("TESTMODE: Dude goes to %s (%d, %d)", spot->name, spot->x, spot->y);
+		Scene &scene = *g_ngi->_currentScene;
+		// the motion controller must know where Dude is
+		if (!scene._motionController || !scene._motionController->setPosImmediate(hero, spot->x, spot->y))
+			hero->setPos(spot->x, spot->y);
+		const int margin = scene._dims.x > g_ngi->gameWidth() ? g_ngi->_wideOfs : 0;
+		scene._x = CLIP(spot->cameraX, margin, MAX(margin, scene._dims.x - g_ngi->gameWidth() - margin));
+		scene._y = 0;
+		g_ngi->_sceneRect.moveTo(scene._x, scene._y);
+		// a test run does not wait for the demo scroll of scene 4
+		if (spot->sceneId == SC_4)
+			g_ngi->setState(SC4_DEMO_SCROLL_STATE, g_ngi->getStateValue(SC4_DEMO_SCROLL_STATE, SC4_DEMO_SCROLL_DONE));
+		if (spot->item) {
+			if (g_ngi->usesXMLProject()) {
+				g_ngi->_inventory->addItem(g_ngi->_gameProject->_objectIds.findName(spot->item), 1);
+			} else {
+				Inventory2 *inventory = getGameLoaderInventory();
+				inventory->addItem(spot->item, 1);
+				inventory->recalcItemPos();
+			}
+		}
+	}
+	g_spot = 0;
+}
+
+} // End of namespace NGI

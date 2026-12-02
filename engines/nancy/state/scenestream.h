@@ -74,6 +74,7 @@ struct StreamFlags {
 	byte lifetime = kIndependent;
 	bool capturesInput = false;	// the streams after this one get no input
 	bool runsFirst = false;		// put in front of the running streams
+	bool restartsParent = false;	// the stream that began it starts its scene over when it ends
 	int32 zOffset = 0;			// added to the z order of everything the stream draws
 
 	// Nancy26
@@ -103,6 +104,7 @@ public:
 
 	// Nancy19: the scripts of the scene store what they keep in a saved game
 	void onSave();
+	void onPause(bool isPaused) { _actionManager.onPause(isPaused); }
 
 	// Nancy19: hands a message to the scene. Returns false when it isn't for it.
 	bool receiveMessage(const Script::Message &message, bool &wasTaken);
@@ -116,6 +118,7 @@ public:
 	void changeScene(const Common::String &sceneName, uint16 frameID);
 	void end() { _isEnded = true; }
 	bool isEnded() const { return _isEnded; }
+	bool hasNextScene() const { return _hasNextScene; }
 
 	// Nancy20: lets the records of the scene know that it is being left
 	void endScene();
@@ -223,10 +226,14 @@ public:
 
 	bool isRunning(const Common::String &name) const { return find(name) != nullptr; }
 
+	// Whether a stream is about to go to another scene
+	bool hasSceneChange() const;
+
 	// The stream whose records are running or getting input; null for the main one
 	SceneStream *getRunning() const { return _running; }
 
 	void process();
+	void onPause(bool isPaused);
 	bool handleInput(NancyInput &input, bool beforeMainStream);
 
 	void clear();
@@ -242,6 +249,8 @@ public:
 
 	// The running stream of that name; null when there is none
 	SceneStream *find(const Common::String &name) const;
+	// Whether a stream of that name ended this frame and hasn't been removed yet
+	bool hasJustEnded(const Common::String &name) const;
 
 	static const char *getMainStreamName();
 	static const char *getUIStreamName();
@@ -259,6 +268,11 @@ public:
 
 	// Nancy26: what a stream says about its records; null for no such stream
 	Script::StreamNodeState *getNodeState(const Common::String &name);
+
+	// Nancy32: Scene:Lock() disables all the streams of the viewport, until
+	// Scene:Unlock(), while the ones of the UI go on
+	void setViewportLocked(bool isLocked) { _isViewportLocked = isLocked; }
+	bool isViewportLocked() const { return _isViewportLocked; }
 
 	// Nancy26: the streams in the order they get drawn in, the main one as null
 	void getDrawOrder(Common::Array<SceneStream *> &streams) const;
@@ -299,12 +313,25 @@ public:
 	int32 getFrontZOffset() const;
 	int32 getRunningZOffset() const { return _running ? _running->getZOffset() : 0; }
 
+	// Numbers the records of every stream in the order they draw in at the same
+	// z. The games keep their records sorted by z with a stable sort, so a record
+	// that is made, or moved back to a z, goes after the ones already there, and
+	// one moved forward goes before them.
+	uint32 takeRecordOrder() { return ++_lastRecordOrder; }
+	uint32 takeFrontRecordOrder() { return --_firstRecordOrder; }
+
 	// Keeps the streams in the saved game, and starts them again after loading
 	void store();
 	void restore();
 
 private:
 	void endChildren(const Common::Array<SceneStream::Child> &children);
+
+	// When a stream ends, it is taken off the list of the stream that began it.
+	// If it was begun with restartParent, the scene of that stream starts over.
+	void restartParentOf(const Common::String &name);
+	bool removeChild(Common::Array<SceneStream::Child> &children, const Common::String &name, bool &restartsParent);
+
 	void changeEnvironmentStream(const ENVS &envs, const Common::String &newEnvironment);
 
 	// Every stream in the order they run and get input in. The main stream is
@@ -312,6 +339,8 @@ private:
 	Common::Array<SceneStream *> _streams;
 	Common::Array<SceneStream::Child> _mainStreamChildren;
 	SceneStream *_running = nullptr;
+	uint32 _firstRecordOrder = 0x80000000;
+	uint32 _lastRecordOrder = 0x80000000;
 	Common::String _environment;
 
 #ifdef ENABLE_NANCY_V4
@@ -326,6 +355,7 @@ private:
 
 	Script::StreamNodeState _mainNodeState;
 	uint32 _numBegun = 0;
+	bool _isViewportLocked = false;
 #endif
 	ViewTransform _mainStreamViewTransform;
 };

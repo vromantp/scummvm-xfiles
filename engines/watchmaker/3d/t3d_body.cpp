@@ -135,6 +135,8 @@ void t3dBODY::initNormals(Common::SeekableReadStream &stream) {
 #ifndef WMGEN
 		Mesh.VBptr = Mesh.VertexBuffer;
 #endif
+		// Avoid sharing normals between mesh and body
+		Mesh.NList.clear();
 		Mesh.NList.reserve(Mesh.NumVerts); // Alloca normali mesh
 		for (int k = 0; k < Mesh.NumVerts; k++) {
 			Mesh.NList.push_back(Common::SharedPtr<t3dNORMAL>(new t3dNORMAL()));
@@ -337,6 +339,8 @@ void LoadLightmaps(WGame &game, t3dBODY *b) {
 		b->LightmapTable.push_back(mat);
 		if (!game._renderer->addMaterial(*b->LightmapTable[i], Appo, 0, 0))
 			return;
+		// The original clamps texture stage 1, which is only used for lightmaps
+		b->LightmapTable[i]->Texture->_texture->setWrapMode(TextureWrapMode::CLAMP);
 
 		b->LightmapTable[i]->clear();
 	}

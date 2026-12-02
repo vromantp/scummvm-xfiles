@@ -27,6 +27,7 @@
 
 #include "graphics/surface.h"
 
+#include "ngi/achievements_tables.h"
 #include "ngi/ngi.h"
 #include "ngi/detection.h"
 #include "ngi/gameloader.h"
@@ -51,6 +52,15 @@ Common::Language NGIEngine::getLanguage() const {
 	return _gameDescription->desc.language;
 }
 
+bool NGIEngine::isAndroidFullPipe() const {
+	// the scenes of the 2015 revision differ (see ngi.h)
+	return getGameGID() == GID_FULLPIPE && _gameVersion >= 201509;
+}
+
+Common::Platform NGIEngine::getPlatform() const {
+	return _gameDescription->desc.platform;
+}
+
 const char *NGIEngine::getGameId() const {
 	return _gameDescription->desc.gameId;
 }
@@ -61,15 +71,42 @@ int NGIEngine::getGameGID() const {
 
 } // End of namspace Fullpipe
 
+namespace NGI {
+
+static const ADExtraGuiOptionsMap optionsList[] = {
+	{
+		GAMEOPTION_WIDESCREEN,
+		{
+			_s("Widescreen mode"),
+			_s("Show a 16:9 screen with more of the scenery on both sides instead of the 4:3 game area"),
+			"widescreen",
+			true,
+			0,
+			0
+		}
+	},
+	AD_EXTRA_GUI_OPTIONS_TERMINATOR
+};
+
+} // End of namespace NGI
+
 class NGIMetaEngine : public AdvancedMetaEngine<NGI::NGIGameDescription> {
 public:
 	const char *getName() const override {
 		return "ngi";
 	}
 
+	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override {
+		return NGI::optionsList;
+	}
+
 	bool hasFeature(MetaEngineFeature f) const override;
 
 	int getMaximumSaveSlot() const override { return 99; }
+
+	const Common::AchievementDescriptionList *getAchievementDescriptionList() const override {
+		return NGI::achievementDescriptionList;
+	}
 
 	Common::Error createInstance(OSystem *syst, Engine **engine, const NGI::NGIGameDescription *desc) const override;
 

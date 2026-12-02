@@ -22,12 +22,12 @@
 #include "base/plugins.h"
 #include "backends/keymapper/keymap.h"
 #include "common/config-manager.h"
-#include "common/translation.h"
 #include "engines/advancedDetector.h"
 #include "graphics/thumbnail.h"
 
 #include "hollywood/monsters/hollywood.h"
 #include "hollywood/monsters/metaengine.h"
+#include "hollywood/runaway/detection.h"
 #include "hollywood/runaway/engine.h"
 
 namespace Hollywood {
@@ -49,12 +49,18 @@ public:
 
 protected:
 	void getSavegameThumbnail(Graphics::Surface &thumb) override;
+
+private:
+	mutable bool _isRunaway = false;
 };
 
 Common::Error HollywoodMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
-	if (!strcmp(desc->gameId, "runaway"))
-		*engine = new RunawayEngine(syst, desc->language);
-	else
+	_isRunaway = !strcmp(desc->gameId, "runaway");
+	if (_isRunaway) {
+		const RunawayGameType game = (desc->flags & GF_RUNAWAY_MUSEUM_DEMO) ? kRunawayMuseumDemo :
+			(desc->flags & ADGF_DEMO) ? kRunawayCabinDemo : kRunawayFullGame;
+		*engine = new RunawayEngine(syst, desc->language, game);
+	} else
 		*engine = new HollywoodEngine(syst, desc);
 	return Common::kNoError;
 }
@@ -71,22 +77,23 @@ void HollywoodMetaEngine::registerDefaultSettings(const Common::String &) const 
 }
 
 void HollywoodMetaEngine::getSavegameThumbnail(Graphics::Surface &thumb) {
-	if (g_engine && ConfMan.get("gameid") == "hollywood") {
+	if (g_engine && !_isRunaway) {
 		getMonstersSavegameThumbnail(thumb);
 		return;
 	}
-	if (g_engine && ConfMan.get("gameid") == "runaway" &&
-			static_cast<RunawayEngine *>(g_engine)->copySaveThumbnail(thumb))
+	if (g_engine && _isRunaway && static_cast<RunawayEngine *>(g_engine)->copySaveThumbnail(thumb)) {
 		return;
+	}
 
 	Graphics::createThumbnail(thumb);
 }
 
 Common::Array<Common::Keymap *> HollywoodMetaEngine::initKeymaps(const char *target) const {
-	if (getGameId(target) == "runaway")
-		return RunawayEngine::initKeymaps();
-	Common::KeymapArray keymaps = MetaEngine::initKeymaps(target);
-	keymaps[0]->addAction(createHotspotAction());
+	Common::KeymapArray keymaps = getGameId(target) == "runaway" ?
+		RunawayEngine::initKeymaps() : MetaEngine::initKeymaps(target);
+	if (hotspotsEnabled(target)) {
+		keymaps[0]->addAction(createHotspotAction());
+	}
 	return keymaps;
 }
 

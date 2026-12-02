@@ -33,36 +33,32 @@
 #include "engines/util.h"
 #include "engines/metaengine.h"
 #include "graphics/cursorman.h"
-#include "gui/debugger.h"
 
+#include "hollywood/hotspots.h"
+#include "hollywood/runaway/archive.h"
+#include "hollywood/runaway/console.h"
 #include "hollywood/runaway/engine.h"
 #include "hollywood/runaway/intro.h"
 #include "hollywood/runaway/menu.h"
 #include "hollywood/runaway/presentation.h"
-#include "hollywood/runaway/scene5030.h"
 #include "hollywood/runaway/saveload.h"
+#include "hollywood/runaway/scene.h"
+#include "hollywood/runaway/scene_data.h"
+#include "hollywood/runaway/scene_registry.h"
+#include "hollywood/runaway/scene5030.h"
 #include "hollywood/runaway/strings.h"
 #include "hollywood/runaway/ui.h"
 
 namespace Hollywood {
-namespace {
 
-enum RunawayAction {
-	kScrollLeft,
-	kScrollRight,
-	kScrollStart,
-	kScrollEnd,
-	kCancelAction,
-	kSkip,
-	kToggleInventory,
-	kCycleAction,
-	kPauseMenu
-};
-
-} // End of anonymous namespace
-
-RunawayEngine::RunawayEngine(OSystem *syst, Common::Language language) :
-	Engine(syst), _language(language), _strings(language) {}
+RunawayEngine::RunawayEngine(OSystem *syst, Common::Language language, RunawayGameType game) :
+	Engine(syst), _language(language), _game(game), _museum(game == kRunawayMuseumDemo),
+	_restoredContent(ConfMan.getBool("restored_content")), _strings(language), _audio(_mixer) {
+	_state.game = game;
+	_state.scene = _museum ? 4010 : game == kRunawayFullGame ? 2020 : 5030;
+	_audio.setMuseum(_museum);
+	_audio.setChapter(_state.chapter());
+}
 
 RunawayEngine::~RunawayEngine() {}
 
@@ -70,6 +66,7 @@ void RunawayEngine::registerDefaultSettings() {
 	ConfMan.registerDefault("runaway_antialias", true);
 	ConfMan.registerDefault("runaway_fast_scrolling", true);
 	ConfMan.registerDefault("runaway_pointer_sound", true);
+	ConfMan.registerDefault("runaway_last_chapter", 0);
 }
 
 RunawayMenu::Settings RunawayEngine::readSettings() const {
@@ -102,11 +99,45 @@ void RunawayEngine::applySettings(const RunawayMenu::Settings &settings, bool re
 
 void RunawayEngine::present(const Graphics::ManagedSurface &screen) {
 	_system->copyRectToScreen(screen.getPixels(), screen.pitch, 0, 0, screen.w, screen.h);
+	drawHotspots();
 	_system->updateScreen();
 }
 
+void RunawayEngine::getHotspotPositions(Common::Array<Graphics::HotspotInfo> &hotspots) {
+	if (_gameStarted && !_inPresentation && _scene && _ui && !sceneBusy() && !_scene->speaking() &&
+			!_ui->busy() && !_ui->inventoryOpen()) {
+		_scene->getHotspotPositions(hotspots, Common::Rect(0, kRunawayViewportTop,
+			kRunawayScreenWidth, kRunawayViewportTop + kRunawayViewportHeight));
+	}
+}
+
+Graphics::HotspotRenderer *RunawayEngine::createHotspotRenderer() {
+	return createHollywoodHotspotRenderer();
+}
+
+void RunawayEngine::updateSoundListener() {
+	// Full-screen films have their own coordinates; room sounds use the
+	// same horizontal camera position as the original DirectSound listener.
+	_audio.setListenerPosition((_scene->playingVideo() ? 0 : _scene->cameraX()) + kRunawayScreenWidth / 2);
+}
+
+Common::Point RunawayEngine::updateUI(uint32 now) {
+	const bool presentation = _scene->playingVideo();
+	const Common::Point mouse = _presentationMouse.update(presentation);
+	if (!presentation) {
+		const byte hotspot = _scene->hotspotAt(mouse);
+		_ui->setDialogueChoices(_scene->dialogueChoices());
+		_ui->setInventoryFrame(_scene->inventoryFrame());
+		_ui->setInventorySpeechPose(_scene->inventorySpeechPose());
+		_ui->update(now, mouse, hotspot, sceneBusy(), _scene->speaking(),
+			_scene->inventoryPresentation(), _scene->speechFrame(), _scene->hasVerbControls(),
+			_scene->actionCursor(hotspot), _scene->preferLook(hotspot), _scene->isWalkHotspot(hotspot), _scene->alternateVerb(hotspot));
+	}
+	return mouse;
+}
+
 bool RunawayEngine::canSaveGameStateCurrently(Common::U32String *) {
-	return _gameStarted && !_inPresentation && _scene && _ui && _scene->canSave() && !_ui->busy();
+	return _gameStarted && !_inPresentation && !_pendingDoorClose && !_pendingExitClick && _scene && _ui && _scene->canSave() && !_ui->busy();
 }
 
 bool RunawayEngine::canLoadGameStateCurrently(Common::U32String *) {
@@ -116,8 +147,9 @@ bool RunawayEngine::canLoadGameStateCurrently(Common::U32String *) {
 Common::Error RunawayEngine::saveGameStream(Common::WriteStream *stream, bool) {
 	if (!canSaveGameStateCurrently())
 		return Common::kWritingFailed;
-	RunawaySaveState state;
+	RunawaySaveState state = _state;
 	_scene->captureState(state);
+	_inventory->captureState(state);
 	_ui->captureState(state);
 	state.playTime = getTotalPlayTime();
 	return state.write(*stream) ? Common::kNoError : Common::kWritingFailed;
@@ -127,19 +159,92 @@ Common::Error RunawayEngine::loadGameStream(Common::SeekableReadStream *stream) 
 	if (!canLoadGameStateCurrently())
 		return Common::kReadingFailed;
 	RunawaySaveState state;
-	if (!state.read(*stream))
+	if (!state.read(*stream) || state.game != _game)
 		return Common::Error(Common::kReadingFailed, "Invalid or unsupported Runaway save");
 	// Build and validate replacement resources before touching the live scene.
 	// Failed reads leave the current puzzle, inventory, audio and UI intact.
-	Common::ScopedPtr<RunawayScene5030> scene(new RunawayScene5030(_mixer, *_inventory, _strings));
-	if (!scene->load() || !scene->restoreState(state, state.playTime))
+	Common::ScopedPtr<RunawayScene> scene(createScene(state.scene));
+	if (!scene || !scene->load(state.scene) || !scene->restoreState(state, state.playTime))
 		return Common::kReadingFailed;
+	if (state.chapter() != _state.chapter() && !_ui->loadChapter(state.chapter()))
+		return Common::kReadingFailed;
+	_audio.stopMusic();
+	_audio.stopSpeech();
+	_audio.stopEffect();
+	_audio.setChapter(state.chapter());
 	_scene.reset(scene.release());
+	_state = state;
+	_inventory->restoreState(state);
 	_ui->restoreState(state, state.playTime);
 	setTotalPlayTime(state.playTime);
+	_pendingDoorClose = false;
 	_loadedGame = _gameStarted = true;
 	syncSoundSettings();
+	updateSoundListener();
+	_scene->resume();
+	updateSoundListener();
 	_scene->draw();
+	unlockChapter(state.chapter());
+	return Common::kNoError;
+}
+
+RunawayScene *RunawayEngine::createScene(uint16 entryScene) {
+	// Retail scene scripts have their own entry substates. Sharing an archive
+	// with a demo does not make its puzzle initialization interchangeable.
+	const RunawayRoom *room = findRunawayRoom(entryScene);
+	RunawayScene *scene = nullptr;
+	if (room && ((_museum && entryScene / 1000 == 4) ||
+			(_game == kRunawayCabinDemo && _language == Common::FR_FRA && (entryScene == 5021 || entryScene == 5140)) ||
+			(_game == kRunawayFullGame && (entryScene / 1000 == 2 || entryScene / 1000 == 4 || entryScene / 1000 == 5 || entryScene / 1000 == 6 || entryScene / 1000 == 7 || entryScene / 1000 == 8 || entryScene / 1000 == 9)))) {
+		scene = createRunawayRoomScene(*room, _audio, *_inventory, _strings, _game);
+	} else if ((_game == kRunawayCabinDemo && entryScene == 5030) ||
+			(_game == kRunawayFullGame && entryScene >= 5030 && entryScene <= 5032)) {
+		scene = new Runaway::Scene5030(_mixer, _audio, *_inventory, _strings, _game);
+	}
+	if (scene) {
+		scene->setRestoredContent(_restoredContent);
+	}
+	return scene;
+}
+
+bool RunawayEngine::sceneBusy() const {
+	return _pendingDoorClose || _pendingExitClick || _scene->busy();
+}
+
+Common::Error RunawayEngine::changeScene() {
+	const RunawayScene::Transition transition = _scene->transition();
+	RunawaySaveState state = _state;
+	_scene->captureState(state);
+	_inventory->captureState(state);
+	state.scene = transition.scene;
+	state.x = transition.position.x;
+	state.y = transition.position.y;
+	state.facing = transition.facing;
+	state.camera = state.scene >= 2020 && state.scene <= 2023 ? 156 : 0;
+	state.cameraY = 0;
+	Common::ScopedPtr<RunawayScene> scene(createScene(state.scene));
+	if (!scene)
+		return Common::Error(Common::kUnsupportedGameidError,
+			Common::String::format("Runaway scene %u is not implemented", state.scene));
+	if (!scene->load(state.scene) || !scene->restoreState(state, getTotalPlayTime(), true))
+		return Common::Error(Common::kReadingFailed,
+			Common::String::format("Cannot load Runaway scene %u", state.scene));
+	if (state.chapter() != _state.chapter() && !_ui->loadChapter(state.chapter()))
+		return Common::Error(Common::kReadingFailed, "Cannot load Runaway chapter graphics");
+	_audio.stopSpeech();
+	_audio.stopEffect();
+	_audio.setChapter(state.chapter());
+	_state = state;
+	_inventory->setChapter(state.chapter());
+	_scene.reset(scene.release());
+	syncSoundSettings();
+	updateSoundListener();
+	_scene->resume();
+	updateSoundListener();
+	_pendingDoorClose = transition.door;
+	if (transition.door) {
+		_audio.playEffect(58);
+	}
 	return Common::kNoError;
 }
 
@@ -166,10 +271,15 @@ void RunawayEngine::initializePath(const Common::FSNode &gamePath) {
 	SearchMan.addSubDirectoryMatching(gamePath.getParent(), "Dataa");
 	SearchMan.addSubDirectoryMatching(gamePath.getParent(), "Datav");
 	SearchMan.addSubDirectoryMatching(gamePath.getParent(), "Screenshots");
+	if (_game == kRunawayFullGame && !SearchMan.hasFile("RESOURCE.000")) {
+		Common::Archive *installer = makeRunawayInstallerArchive(gamePath);
+		if (installer)
+			SearchMan.add("runaway-installer", installer);
+	}
 }
 
 bool RunawayEngine::hasFeature(EngineFeature feature) const {
-	return feature == kSupportsReturnToLauncher || feature == kSupportsSubtitleOptions ||
+	return feature == kSupportsReturnToLauncher || (feature == kSupportsSubtitleOptions && !_museum) ||
 		feature == kSupportsSavingDuringRuntime || feature == kSupportsLoadingDuringRuntime;
 }
 
@@ -185,27 +295,22 @@ void RunawayEngine::syncSoundSettings() {
 		_ui->setPointerSound(settings.pointerSound);
 }
 
-Common::Error RunawayEngine::playIntro(RunawayMenu &menu) {
+Common::Error RunawayEngine::playIntro(RunawayMenu &menu, byte chapter, RunawayIntro::Mode mode) {
 	_inPresentation = true;
 	_loadedGame = false;
-	RunawayIntro intro(_mixer);
-	if (!intro.load())
-		return Common::Error(Common::kReadingFailed, "Cannot load the Runaway demo logo or story card");
-	const bool cursorWasVisible = CursorMan.showMouse(false);
+	RunawayIntro intro(_mixer, _strings.codePage());
+	if (!intro.load(_game == kRunawayFullGame, chapter, mode, _language)) {
+		_inPresentation = false;
+		return Common::Error(Common::kReadingFailed, "Cannot load the Runaway opening resources");
+	}
+	_presentationMouse.update(true);
 	intro.start(getTotalPlayTime());
 	intro.draw();
 	while (!shouldQuit() && !intro.finished() && !_loadedGame) {
-		bool skip = false, openMenu = false;
+		bool openMenu = false;
 		Common::Event event;
 		while (!openMenu && _eventMan->pollEvent(event)) {
-			if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_RBUTTONDOWN) {
-				skip = true;
-			} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START) {
-				if (event.customType == kSkip || event.customType == kCancelAction)
-					skip = true;
-				else if (event.customType == kPauseMenu)
-					openMenu = true;
-			}
+			openMenu = intro.handlePresentationEvent(event);
 		}
 		if (shouldQuit() || _loadedGame)
 			break;
@@ -214,89 +319,250 @@ Common::Error RunawayEngine::playIntro(RunawayMenu &menu) {
 			continue;
 		}
 		const uint32 now = getTotalPlayTime();
+		intro.processPresentationInput(now);
 		intro.update(now);
-		if (skip)
-			intro.skip(now);
 		intro.draw();
+		_presentationMouse.update(true);
+		if (!ConfMan.hasKey("subtitles") || ConfMan.getBool("subtitles") || ConfMan.getBool("speech_mute"))
+			_ui->drawSubtitle(intro.screen(), intro.subtitle(), intro.subtitleColor());
 		const Graphics::ManagedSurface &screen = intro.screen();
 		present(screen);
 		_system->delayMillis(10);
 	}
-	CursorMan.showMouse(cursorWasVisible);
+	_presentationMouse.update(false);
 	_inPresentation = false;
+	if (intro.failed())
+		return Common::Error(Common::kReadingFailed, "Cannot play the Runaway opening sequence");
+	return Common::kNoError;
+}
+
+Common::Error RunawayEngine::startChapter(RunawayMenu &menu, byte chapter, bool continuing) {
+	assert(chapter <= 6);
+	const bool fromBeginning = chapter == 0;
+	chapter = MAX<byte>(1, chapter);
+	const uint16 entries[] = {2020, 4010, 5030, 6350, 7010, 8100};
+	const uint16 entry = entries[chapter - 1];
+	Common::ScopedPtr<RunawayScene> scene(createScene(entry));
+	if (!scene || !scene->load(entry) || !_ui->loadChapter(chapter))
+		return Common::Error(Common::kReadingFailed, "Cannot load Runaway chapter resources");
+	RunawaySaveState state;
+	state.game = _game;
+	state.scene = entry;
+	if (continuing && chapter >= 5) {
+		RunawaySaveState previous = _state;
+		_scene->captureState(previous);
+		scene->captureState(state);
+		// The restored pickup must stay absent when Douglasville is revisited.
+		state.town.wateringCanTaken = previous.town.wateringCanTaken;
+		if (!scene->restoreState(state, getTotalPlayTime(), true))
+			return Common::Error(Common::kReadingFailed, "Cannot prepare Runaway chapter state");
+	}
+	_audio.stopSpeech();
+	_audio.stopEffect();
+	_audio.stopMusic();
+	_audio.setChapter(chapter);
+	_state = state;
+	_inventory->startChapter(chapter);
+	_ui->restoreState(_state, getTotalPlayTime());
+	_scene.reset(scene.release());
+	_pendingDoorClose = false;
+	syncSoundSettings();
+	const Common::Error result = playIntro(menu, fromBeginning ? 0 : chapter, RunawayIntro::kOpeningOnly);
+	if (result.getCode() == Common::kNoError && !_loadedGame && !shouldQuit()) {
+		updateSoundListener();
+		_scene->start(getTotalPlayTime());
+		_gameStarted = true;
+		unlockChapter(chapter);
+	}
+	_loadedGame = false;
+	return result;
+}
+
+byte RunawayEngine::unlockedChapter() const {
+	return CLIP(ConfMan.getInt("runaway_last_chapter", _targetName), 0, 6);
+}
+
+void RunawayEngine::unlockChapter(byte chapter) {
+	if (_game == kRunawayFullGame && chapter > unlockedChapter() && chapter <= 6) {
+		// The original updates RESOURCE.000; keep progress in the target configuration.
+		ConfMan.setInt("runaway_last_chapter", chapter, _targetName);
+		ConfMan.flushToDisk();
+	}
+}
+
+Common::Error RunawayEngine::selectChapter(RunawayMenu &menu) {
+	_inPresentation = true;
+	_audio.stopMusic();
+	_audio.stopSpeech();
+	_audio.stopEffect();
+	const int chapter = pauseMenu(menu, _scene->screen(), MAX<byte>(1, unlockedChapter()));
+	_inPresentation = false;
+	if (chapter >= 0 && !_loadedGame && !shouldQuit()) {
+		return startChapter(menu, chapter);
+	}
 	return Common::kNoError;
 }
 
 Common::Error RunawayEngine::run() {
+	if (!_strings.load()) {
+		return Common::Error(Common::kReadingFailed, "Cannot load Runaway text. Please use the matching hollywood.dat file.");
+	}
+	_inventory.reset(new RunawayInventory(_strings, _game));
+	const bool hasBootParam = ConfMan.hasKey("boot_param");
+	const int bootParam = hasBootParam ? ConfMan.getInt("boot_param") : 0;
+	if (_museum && bootParam / 1000 == 4 && (bootParam == 4000 || findRunawayRoom(bootParam))) {
+		_state.scene = bootParam == 4000 ? 4010 : bootParam;
+	}
+	if (_game == kRunawayFullGame && hasBootParam) {
+		if (bootParam == 4000) {
+			_state.scene = 4010;
+		} else if (bootParam == 6000) {
+			_state.scene = 6350;
+		} else if (bootParam == 7000) {
+			_state.scene = 7010;
+		} else if (bootParam == 8000) {
+			_state.scene = 8100;
+		} else if (bootParam == 5030 || findRunawayRoom(bootParam)) {
+			_state.scene = bootParam;
+		}
+	}
+	_inventory->setChapter(_state.chapter());
+	_audio.setChapter(_state.chapter());
+	_scene.reset(createScene(_state.scene));
+	if (!_scene)
+		return Common::Error(Common::kUnsupportedGameidError,
+			Common::String::format("Runaway scene %u is not implemented yet", _state.scene));
 	const Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
 	initGraphics(kRunawayScreenWidth, kRunawayScreenHeight, &format);
 	if (_system->getScreenFormat() != format)
 		return Common::kUnsupportedColorMode;
-	setDebugger(new GUI::Debugger());
+	setDebugger(new RunawayConsole(this));
 	syncSoundSettings();
 	RunawayMenu menu(_mixer, _strings);
-	if (!menu.load())
-		return Common::Error(Common::kReadingFailed, "Cannot load the Runaway demo menu");
-	_inventory.reset(new RunawayInventory(_strings));
-	_scene.reset(new RunawayScene5030(_mixer, *_inventory, _strings));
+	if (!menu.load(_game))
+		return Common::Error(Common::kReadingFailed, "Cannot load the Runaway menu");
 	_ui.reset(new RunawayUI(_mixer, *_inventory, _strings));
-	if (!_scene->load() || !_ui->load())
-		return Common::Error(Common::kReadingFailed, "Cannot load the Runaway demo room, opening movie or interface data");
+	if (!_scene->load(_state.scene) || !_ui->load(_game, _state.chapter()))
+		return Common::Error(Common::kReadingFailed, "Cannot load the Runaway resources");
 	syncSoundSettings();
-	if (ConfMan.hasKey("save_slot") && ConfMan.getInt("save_slot") >= 0) {
-		const Common::Error result = loadGameState(ConfMan.getInt("save_slot"));
+	const int startupLoadSlot = ConfMan.hasKey("save_slot") ? ConfMan.getInt("save_slot") : -1;
+	if (startupLoadSlot >= 0) {
+		const Common::Error result = loadGameState(startupLoadSlot);
 		if (result.getCode() != Common::kNoError)
 			return result;
-	} else {
+	} else if (_game == kRunawayFullGame &&
+			((!hasBootParam && unlockedChapter()) || bootParam == 1000)) {
+		Common::Error result = playIntro(menu, 0, RunawayIntro::kLogoOnly);
+		if (result.getCode() == Common::kNoError && !_loadedGame && !shouldQuit()) {
+			result = selectChapter(menu);
+		}
+		if (result.getCode() != Common::kNoError || shouldQuit()) {
+			return result;
+		}
+	} else if (_game == kRunawayCabinDemo || (_game == kRunawayFullGame && _state.chapter() == 1)) {
 		const Common::Error result = playIntro(menu);
 		if (result.getCode() != Common::kNoError || shouldQuit())
 			return result;
+	} else if (_game == kRunawayFullGame && (_state.scene == 4010 || _state.scene == 6350 ||
+			_state.scene == 7010 || _state.scene == 8100)) {
+		const Common::Error result = playIntro(menu, _state.chapter());
+		if (result.getCode() != Common::kNoError || shouldQuit())
+			return result;
 	}
-	if (!_loadedGame)
+	if (!_gameStarted) {
+		updateSoundListener();
 		_scene->start(getTotalPlayTime());
+		unlockChapter(_state.chapter());
+	}
 	_gameStarted = true;
 	_loadedGame = false;
 	_scene->draw();
 	CursorMan.showMouse(true);
-	_system->warpMouse(RunawayScene5030::kScreenWidth / 2, RunawayScene5030::kRoomTop + RunawayScene5030::kRoomHeight / 2);
+	_system->warpMouse(kRunawayScreenWidth / 2, kRunawayViewportTop + kRunawayViewportHeight / 2);
 
 	bool leftPressed = false, rightPressed = false;
+	RunawayUI::Command exitClick;
+	uint32 exitClickStarted = 0;
+	const uint doubleClickDelay = 500;
 	while (!shouldQuit()) {
 		const uint32 now = getTotalPlayTime();
-		Common::Point mouse = _eventMan->getMousePos();
-		_ui->update(now, mouse, _scene->hotspotAt(mouse), _scene->busy(), _scene->speaking(), _scene->inventoryPresentation(), _scene->speechFrame());
+		if (_loadedGame)
+			_pendingExitClick = false;
+		if (_pendingExitClick) {
+			// Keep action timestamps current while the native click delay freezes the room.
+			_scene->waitForExitClick(now);
+			if (now - exitClickStarted >= doubleClickDelay) {
+				_pendingExitClick = false;
+				_scene->click(exitClick.mouse, exitClick.verb, 0);
+			}
+		}
+		// Museum doors close once the opening sound finishes, across the room change.
+		if (_pendingDoorClose && !_audio.effectPlaying()) {
+			_pendingDoorClose = false;
+			_audio.playEffect(59);
+		}
+		updateUI(now);
+		if (_scene->playingVideo()) {
+			leftPressed = rightPressed = false;
+		}
 		bool openMenu = false;
 		Common::Event event;
 		while (!openMenu && _eventMan->pollEvent(event)) {
 			if (_loadedGame)
 				break;
+			if (_scene->playingVideo()) {
+				openMenu = _scene->handlePresentationEvent(event);
+				continue;
+			}
 			if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_RBUTTONDOWN) {
-				_ui->update(now, event.mouse, _scene->hotspotAt(event.mouse), _scene->busy(), _scene->speaking(), _scene->inventoryPresentation(), _scene->speechFrame());
+				if (_pendingExitClick) {
+					_pendingExitClick = false;
+					if (event.type == Common::EVENT_LBUTTONDOWN &&
+							ABS(event.mouse.x - exitClick.mouse.x) <= 4 && ABS(event.mouse.y - exitClick.mouse.y) <= 4 &&
+							_scene->hotspotAt(event.mouse) == exitClick.target && _scene->canSkipExit(exitClick.target)) {
+						_scene->skipExit(exitClick.target);
+						continue;
+					}
+					_scene->click(exitClick.mouse, exitClick.verb, 0);
+				}
+				updateUI(now);
 				const RunawayUI::Command command = _ui->click(event.type == Common::EVENT_RBUTTONDOWN);
 				switch (command.type) {
 				case RunawayUI::Command::kOpenMenu:
 					openMenu = true;
 					break;
+				case RunawayUI::Command::kChooseDialogue:
+					_scene->chooseDialogue(command.target);
+					break;
 				case RunawayUI::Command::kRoom:
-					_scene->click(command.mouse, command.verb, command.item);
+					if (!command.item && command.verb == kVerbExit && _scene->canSkipExit(command.target)) {
+						// Native 0x434310 waits two quarter-second ticks for a double-click.
+						exitClick = command;
+						exitClickStarted = now;
+						_pendingExitClick = true;
+					} else {
+						_scene->click(command.mouse, command.verb, command.item);
+					}
 					break;
 				case RunawayUI::Command::kExamineItem:
-					_scene->sayInventory(_inventory->examine(command.target));
+					_scene->captureState(_state);
+					_scene->sayInventory(_inventory->examine(command.target, _state));
+					break;
+				case RunawayUI::Command::kUseItem:
+					_scene->sayInventory(_inventory->use(command.target));
 					break;
 				case RunawayUI::Command::kCombine:
-					_scene->sayInventory(_inventory->combine(command.item, command.target));
+					_scene->captureState(_state);
+					_scene->sayInventory(_inventory->combine(command.item, command.target, _state.town));
 					break;
 				case RunawayUI::Command::kSkipSpeech:
 					_scene->skipSpeech();
 					break;
 				default:
-					if (_scene->playingVideo())
-						_scene->skipVideo();
 					break;
 				}
 			} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START || event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_END) {
-				mouse = _eventMan->getMousePos();
-				_ui->update(now, mouse, _scene->hotspotAt(mouse), _scene->busy(), _scene->speaking(), _scene->inventoryPresentation(), _scene->speechFrame());
+				updateUI(now);
 				const bool pressed = event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START;
 				switch (event.customType) {
 				case kPauseMenu:
@@ -309,18 +575,16 @@ Common::Error RunawayEngine::run() {
 					rightPressed = pressed;
 					break;
 				case kScrollStart:
-					if (pressed && !_ui->inventoryOpen() && !_scene->busy())
+					if (pressed && !_ui->inventoryOpen() && !sceneBusy())
 						_scene->setCameraX(0);
 					break;
 				case kScrollEnd:
-					if (pressed && !_ui->inventoryOpen() && !_scene->busy())
-						_scene->setCameraX(RunawayScene5030::kRoomWidth - RunawayScene5030::kScreenWidth);
+					if (pressed && !_ui->inventoryOpen() && !sceneBusy())
+						_scene->setCameraX(_scene->roomWidth() - kRunawayScreenWidth);
 					break;
 				case kCancelAction:
 					if (pressed) {
-						if (_scene->playingVideo())
-							_scene->skipVideo();
-						else if (_scene->speaking())
+						if (_scene->speaking())
 							_scene->skipSpeech();
 						else if (!_ui->cancel())
 							openMenu = true;
@@ -336,10 +600,7 @@ Common::Error RunawayEngine::run() {
 					break;
 				case kSkip:
 					if (pressed) {
-						if (_scene->playingVideo())
-							_scene->skipVideo();
-						else
-							_scene->skipSpeech();
+						_scene->skipSpeech();
 					}
 					break;
 				}
@@ -348,11 +609,16 @@ Common::Error RunawayEngine::run() {
 		if (shouldQuit())
 			break;
 		if (_loadedGame) {
+			_pendingExitClick = false;
 			_loadedGame = false;
 			leftPressed = rightPressed = false;
 			continue;
 		}
 		if (openMenu) {
+			if (_pendingExitClick) {
+				_pendingExitClick = false;
+				_scene->click(exitClick.mouse, exitClick.verb, 0);
+			}
 			pauseMenu(menu, _scene->screen());
 			_loadedGame = false;
 			leftPressed = rightPressed = false;
@@ -360,20 +626,42 @@ Common::Error RunawayEngine::run() {
 			// The input which closed the menu must not reach a room action.
 			continue;
 		}
+		if (_scene->playingVideo()) {
+			_scene->processPresentationInput(now);
+		}
 		int direction = (int)rightPressed - (int)leftPressed;
-		mouse = _eventMan->getMousePos();
-		if (!direction && mouse.y >= RunawayScene5030::kRoomTop && mouse.y < RunawayScene5030::kRoomTop + RunawayScene5030::kRoomHeight) {
+		Common::Point mouse = _presentationMouse.update(_scene->playingVideo());
+		if (!direction && mouse.y >= kRunawayViewportTop && mouse.y < kRunawayViewportTop + kRunawayViewportHeight) {
 			if (mouse.x < 24)
 				direction = -1;
-			else if (mouse.x >= RunawayScene5030::kScreenWidth - 24)
+			else if (mouse.x >= kRunawayScreenWidth - 24)
 				direction = 1;
 		}
 		// The engine clock excludes time spent in ScummVM dialogs, keeping
 		// animation frames and subtitle deadlines in sync with paused audio.
-		_scene->update(now, _ui->inventoryOpen() || _scene->busy() ? 0 : direction, _ui->inventoryOpen());
-		// The extended French demo's later rooms are not implemented yet;
-		// all three releases currently finish at the shared shack escape.
+		updateSoundListener();
+		if (!_pendingExitClick)
+			_scene->update(now, _ui->inventoryOpen() || sceneBusy() ? 0 : direction, _ui->inventoryOpen());
+		updateSoundListener();
+		if (_scene->transition().scene) {
+			// Brian brings Gina to Oscar before the chapter-six narration (8000).
+			const Common::Error result = _state.scene == 8092 ? startChapter(menu, 6, true) : changeScene();
+			if (result.getCode() != Common::kNoError)
+				return result;
+			leftPressed = rightPressed = false;
+			continue;
+		}
 		if (_scene->escaped()) {
+			if (_game == kRunawayFullGame) {
+				const Common::Error result = _state.chapter() == 6 ?
+					selectChapter(menu) : startChapter(menu, _state.chapter() + 1, true);
+				if (result.getCode() != Common::kNoError || shouldQuit())
+					return result;
+				_loadedGame = false;
+				leftPressed = rightPressed = false;
+				continue;
+			}
+			// Each demo follows its final playable scene with its own presentation.
 			const Common::Error result = playEnding(menu);
 			if (!_loadedGame || result.getCode() != Common::kNoError || shouldQuit())
 				return result;
@@ -381,12 +669,23 @@ Common::Error RunawayEngine::run() {
 			leftPressed = rightPressed = false;
 			continue;
 		}
-		_ui->update(now, mouse, _scene->hotspotAt(mouse), _scene->busy(), _scene->speaking(), _scene->inventoryPresentation(), _scene->speechFrame());
+		mouse = updateUI(now);
+		if (isPaused()) {
+			// Movie preparation freezes the clock and audio, but still accepts input.
+			_system->delayMillis(1);
+			continue;
+		}
 		_scene->draw();
 		Graphics::ManagedSurface &screen = _scene->screen();
-		const bool subtitles = !ConfMan.hasKey("subtitles") || ConfMan.getBool("subtitles") || ConfMan.getBool("speech_mute");
-		_ui->draw(screen, _scene->actionCaption(_scene->hotspotAt(mouse), _ui->verb(), _inventory->selected()),
-			_scene->committedCaption(), _scene->subtitle(), subtitles);
+		const bool subtitles = _museum || !ConfMan.hasKey("subtitles") || ConfMan.getBool("subtitles") || ConfMan.getBool("speech_mute");
+		if (_scene->playingVideo()) {
+			if (subtitles) {
+				_ui->drawSubtitle(screen, _scene->subtitle(), _scene->subtitleColor());
+			}
+		} else {
+			_ui->draw(screen, _scene->actionCaption(_scene->hotspotAt(mouse), _ui->verb(), _inventory->selected()),
+				_scene->committedCaption(), _scene->subtitle(), _scene->subtitleColor(), subtitles);
+		}
 		present(screen);
 		_system->delayMillis(16);
 	}
@@ -397,24 +696,17 @@ Common::Error RunawayEngine::playEnding(RunawayMenu &menu) {
 	_inPresentation = true;
 	_loadedGame = false;
 	RunawayEnding ending(_mixer, _language);
-	if (!ending.load())
+	if (!ending.load(_museum))
 		return Common::Error(Common::kReadingFailed, "Cannot load the Runaway demo ending");
 	Graphics::ManagedSurface screen(kRunawayScreenWidth, kRunawayScreenHeight, _system->getScreenFormat());
-	const bool cursorWasVisible = CursorMan.showMouse(false);
+	_presentationMouse.update(true);
 	ending.start(getTotalPlayTime());
 	ending.draw(screen);
 	while (!shouldQuit() && !ending.finished() && !_loadedGame) {
-		bool skip = false, openMenu = false;
+		bool openMenu = false;
 		Common::Event event;
 		while (!openMenu && _eventMan->pollEvent(event)) {
-			if (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_RBUTTONDOWN)
-				skip = true;
-			else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START) {
-				if (event.customType == kSkip || event.customType == kCancelAction)
-					skip = true;
-				else if (event.customType == kPauseMenu)
-					openMenu = true;
-			}
+			openMenu = ending.handlePresentationEvent(event);
 		}
 		if (shouldQuit() || _loadedGame)
 			break;
@@ -423,24 +715,24 @@ Common::Error RunawayEngine::playEnding(RunawayMenu &menu) {
 			continue;
 		}
 		const uint32 now = getTotalPlayTime();
+		ending.processPresentationInput(now);
 		ending.update(now);
-		if (skip)
-			ending.skip(now);
 		ending.draw(screen);
+		_presentationMouse.update(true);
 		present(screen);
 		_system->delayMillis(16);
 	}
-	CursorMan.showMouse(cursorWasVisible);
+	_presentationMouse.update(false);
 	_inPresentation = false;
 	return Common::kNoError;
 }
 
-void RunawayEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &screen) {
+int RunawayEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &screen, byte chapters) {
 	// Existing gameplay channels and clocks stay paused; new menu preview
 	// music is owned separately and stopped before gameplay resumes.
 	PauseToken pauseToken = pauseEngine();
 	RunawayMenu::Settings settings = readSettings();
-	menu.open(screen, settings, canSaveGameStateCurrently(), canLoadGameStateCurrently());
+	menu.open(screen, settings, canSaveGameStateCurrently(), canLoadGameStateCurrently(), chapters, _ui && _ui->inventoryOpen());
 	menu.update(_eventMan->getMousePos());
 	// Never draw options into the scene: its image is also the save thumbnail.
 	Graphics::ManagedSurface menuScreen(screen.w, screen.h, screen.format);
@@ -450,7 +742,11 @@ void RunawayEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &scree
 		_system->getFeatureState(OSystem::kFeatureVirtualKeyboard);
 	bool enteringName = false;
 	bool finished = false, changed = false;
+	int chapter = -1;
 	while (!shouldQuit() && !finished) {
+		if (chapters) {
+			menu.setChapterCount(MAX<byte>(1, unlockedChapter()));
+		}
 		menu.tick(_system->getMillis());
 		Common::Event event;
 		while (!finished && _eventMan->pollEvent(event)) {
@@ -477,6 +773,7 @@ void RunawayEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &scree
 				case kScrollRight: command = menu.key(Common::KeyState(Common::KEYCODE_RIGHT)); break;
 				case kScrollStart: command = menu.key(Common::KeyState(Common::KEYCODE_HOME)); break;
 				case kScrollEnd: command = menu.key(Common::KeyState(Common::KEYCODE_END)); break;
+				case kToggleInventory: command = menu.key(Common::KeyState(Common::KEYCODE_i, 'i')); break;
 				default: break;
 				}
 			} else if (event.type == Common::EVENT_KEYDOWN) {
@@ -519,9 +816,15 @@ void RunawayEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &scree
 				menu.operationDone(success);
 				if (!success)
 					menu.showMessage(_strings.text(RunawayStrings::kDeleteFailed));
+			} else if (command == RunawayMenu::kStartChapter) {
+				chapter = menu.selectedChapter();
+				finished = true;
 			} else if (command == RunawayMenu::kSaveSettings) {
 				ConfMan.flushToDisk();
-				menu.showMessage(_strings.text(RunawayStrings::kSettingsSaved));
+				menu.showMessage(_strings.menuText(RunawayStrings::kSettingsSaved, _game == kRunawayFullGame));
+			} else if (command == RunawayMenu::kInventory) {
+				_ui->toggleInventory();
+				finished = true;
 			} else if (command == RunawayMenu::kResume || command == RunawayMenu::kQuit) {
 				if (command == RunawayMenu::kQuit)
 					quitGame();
@@ -537,8 +840,9 @@ void RunawayEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &scree
 					_system->setFeatureState(OSystem::kFeatureVirtualKeyboard, enteringName || virtualKeyboard);
 			}
 		}
-		if (finished || shouldQuit())
+		if (finished || shouldQuit() || _loadedGame) {
 			break;
+		}
 		menu.draw(menuScreen);
 		present(menuScreen);
 		_system->delayMillis(16);
@@ -550,6 +854,7 @@ void RunawayEngine::pauseMenu(RunawayMenu &menu, Graphics::ManagedSurface &scree
 		_system->setFeatureState(OSystem::kFeatureVirtualKeyboard, virtualKeyboard);
 	if (changed)
 		ConfMan.flushToDisk();
+	return chapter;
 }
 
 Common::Array<Common::Keymap *> RunawayEngine::initKeymaps() {
@@ -595,7 +900,7 @@ Common::Array<Common::Keymap *> RunawayEngine::initKeymaps() {
 	action->addDefaultInputMapping("JOY_START");
 	keymap->addAction(action);
 
-	action = new Action("CANCEL_ACTION", _("Cancel action / Menu"));
+	action = new Action("CANCEL_ACTION", _("Skip cutscene / Cancel action / Menu"));
 	action->setCustomEngineActionEvent(kCancelAction);
 	action->addDefaultInputMapping("ESCAPE");
 	keymap->addAction(action);
@@ -611,7 +916,7 @@ Common::Array<Common::Keymap *> RunawayEngine::initKeymaps() {
 	action->addDefaultInputMapping("TAB");
 	keymap->addAction(action);
 
-	action = new Action(kStandardActionSkip, _("Skip intro / Skip line"));
+	action = new Action(kStandardActionSkip, _("Skip line"));
 	action->setCustomEngineActionEvent(kSkip);
 	action->addDefaultInputMapping("SPACE");
 	action->addDefaultInputMapping("RETURN");

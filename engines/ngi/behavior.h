@@ -22,14 +22,29 @@
 #ifndef NGI_BEHAVIOR_H
 #define NGI_BEHAVIOR_H
 
+#include "ngi/utils.h"
+
 namespace NGI {
 
-struct BehaviorMove {
-	MessageQueue *_messageQueue;
-	int _delay;
-	uint32 _percent;
-	int _flags;
+class AniObject;
+class GameVar;
+class MessageQueue;
+class Scene;
 
+struct BehaviorMove {
+	MessageQueue *_messageQueue = nullptr;
+	int _delay = 0;
+	uint32 _percent = 0;
+	int _flags = 0;
+	int16 _movementId = 0;
+	int16 _queueId = 0;
+	bool _mirror = false;
+
+	bool canStart(uint32 elapsed, uint32 randomMax) const;
+	/** +24 of CBehaviorQueue (EnableMove): bit 1 of _flags, set when the queue is disabled */
+	bool isEnabled() const { return !(_flags & 1); }
+	void setEnabled(bool enabled) { if (enabled) _flags &= ~1; else _flags |= 1; }
+	BehaviorMove() = default;
 	BehaviorMove(GameVar *subvar, Scene *sc, int *delay);
 };
 
@@ -39,11 +54,11 @@ struct BehaviorAnim {
 	Common::Array<BehaviorMove> _behaviorMoves;
 
 	BehaviorAnim();
-	BehaviorAnim(GameVar *var, Scene *sc, StaticANIObject *ani, int *minDelay);
+	BehaviorAnim(GameVar *var, Scene *sc, AniObject *ani, int *minDelay);
 };
 
-struct BehaviorInfo {
-	StaticANIObject *_ani;
+struct BehaviorAni {
+	AniObject *_ani;
 	int _staticsId;
 	int _counter;
 	int _counterMax;
@@ -51,36 +66,72 @@ struct BehaviorInfo {
 	int _subIndex;
 	int _animsCount;
 	Common::Array<BehaviorAnim> _behaviorAnims;
+	int16 _objectId = 0;
+	int16 _sourceSceneId = 0;
+	uint32 _elapsed = 0;
+	const BehaviorMove *_activeMove = nullptr;
 
-	BehaviorInfo() { clear(); }
+	BehaviorAni() { clear(); }
 
 	void clear();
+	BehaviorMove &addMove(int16 staticsId);
+	bool update(uint32 elapsed, Scene *scene);
+	/** CBehaviorAni::Stop(scene, flag) (F2F08) */
+	void stop(Scene *scene, bool stopQueues);
 	void initAmbientBehavior(GameVar *var, Scene *sc);
-	void initObjectBehavior(GameVar *var, Scene *sc, StaticANIObject *ani);
+	void initObjectBehavior(GameVar *var, Scene *sc, AniObject *ani);
 };
 
-class BehaviorManager : public CObject {
-	Common::Array<BehaviorInfo> _behaviors;
+// A scene can schedule the same shared sound with different delays and chances.
+struct BehaviorSound {
+	uint16 _soundId;
+	uint32 _delay;
+	uint32 _percent;
+	uint32 _elapsed;
+	bool _loop;
+	bool _enabled;
+
+	bool update(uint32 elapsed);
+};
+
+class BehaviorController : public CObject {
+	Common::Array<BehaviorAni> _behaviors;
+	Common::Array<BehaviorSound> _sounds;
+	Common::Array<BehaviorSound> _music;
 	Scene *_scene;
 	bool _isActive;
+	void updateSounds(uint32 elapsed);
 
   public:
-	BehaviorManager();
-	~BehaviorManager() override;
+	BehaviorController();
+	~BehaviorController() override;
 
 	void clear();
 
 	void initBehavior(Scene *scene, GameVar *var);
 
-	void updateBehaviors();
-	void updateBehavior(BehaviorInfo &behaviorInfo, BehaviorAnim &entry);
-	void updateStaticAniBehavior(StaticANIObject &ani, int delay, const BehaviorAnim &beh);
+	void addSound(const BehaviorSound &sound, bool music);
+	void enableAllMusic();
+	/** CBehaviorController::DisableAllMusic: stops the tracks and switches them off */
+	void disableAllMusic();
+	BehaviorAni &addAni(int16 objectId, int16 sceneId, int flags);
+	void onShow(Scene &scene);
+	bool update(uint32 elapsed = 1);
+	/** CBehaviorController::OnSetQueue (F3774) and OnStartQueue (F3564) */
+	void onSetQueue(int aniId);
+	void onStartQueue();
+	void updateBehavior(BehaviorAni &behaviorInfo, BehaviorAnim &entry);
+	void updateStaticAniBehavior(AniObject &ani, int delay, const BehaviorAnim &beh);
 
-	bool setBehaviorEnabled(StaticANIObject *obj, int aniId, int quId, int flag);
+	bool enableAni(AniObject *obj, int aniId, int quId, int flag);
+	/** CBehaviorController::EnableAni -> CBehaviorAni::EnableMove */
+	void enableMoves(AniObject *ani, int queueId, bool enable);
 
-	void setFlagByStaticAniObject(StaticANIObject *ani, int flag);
+	void enableAllQueuesForAni(AniObject *ani, int flag);
 
-	BehaviorMove *getBehaviorMoveByMessageQueueDataId(StaticANIObject *ani, int id1, int id2);
+	BehaviorMove *getAniQueue(AniObject *ani, int id1, int id2);
+	/** CBehaviorController::GetAniQueue (F362C) */
+	BehaviorMove *getAniQueue(int aniId, int queueId);
 };
 
 } // End of namespace NGI

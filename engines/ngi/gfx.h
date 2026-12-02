@@ -31,7 +31,7 @@ namespace Graphics {
 
 namespace NGI {
 
-class DynamicPhase;
+class Phase;
 class Movement;
 struct PicAniInfo;
 
@@ -80,36 +80,73 @@ private:
 	Bitmap operator=(const Bitmap &);
 };
 
-class Picture : public MemoryObject {
+/** CVisibleObject drawing state (+60 rot, +64 mirror, +52/+56 scale, +80..+92 window) */
+struct RenderParams {
+	bool mirror = false;
+	float rotation = 0.0f; // radians, as the XML attribute rot
+	float scaleX = 1.0f;
+	float scaleY = 1.0f;
+	// the part of the texture that is drawn, 0..1 (CGuiProgressBar draws a bar with it)
+	float left = 0.0f;
+	float top = 0.0f;
+	float right = 1.0f;
+	float bottom = 1.0f;
+
+	bool isDefault() const {
+		return !mirror && rotation == 0.0f && scaleX == 1.0f && scaleY == 1.0f && left == 0.0f && top == 0.0f && right == 1.0f && bottom == 1.0f;
+	}
+};
+
+class Texture : public MemoryObject {
 public:
-	Picture();
-	~Picture() override;
+	Texture();
+	~Texture() override;
 
 	void freePicture();
-	void freePixelData();
+	void unload();
 
 	bool load(MfcArchive &file) override;
+	void loadPNG(const Common::Path &path, const Dims &sizeHint);
+	/** file and size of the texture of an XML project, the pixels are read by loadTexture */
+	void setPNG(const Common::Path &path, const Dims &size);
+	/** CRender::LoadTexture: reads the pixels if needed, returns the memory size at count 1 */
+	uint loadTexture();
+	/** CRender::UnloadTexture: frees the pixels when the load count reaches 0 */
+	uint unloadTexture();
+	/** CTexture::GetSizeInMemory: 4 bytes of every pixel */
+	uint getSizeInMemory() const { return 4 * _width * _height; }
+	/** The pixels are there (CPhase::IsTextureLoaded / CPictureObject::IsTextureLoaded) */
+	bool isTextureLoaded() const { return _bitmap != nullptr; }
+	/** CVisibleObject::Render: a texture that is not loaded is loaded before it is drawn */
+	void loadIfNeeded();
+	void blitTo(Graphics::ManagedSurface &target, const Common::Point &position, bool mirror = false, int angle = 0) const;
+	/** CTexture::Render / RenderRotate */
+	void blitTo(Graphics::ManagedSurface &target, const Common::Point &position, const struct RenderParams &params) const;
+	void blitTo(Graphics::ManagedSurface &target, const Common::Rect &source, const Common::Point &position) const;
 	void setAOIDs();
 	virtual void init();
 	void getDibInfo();
 	const Bitmap *getPixelData();
-	virtual void draw(int x, int y, int style, int angle);
-	void drawRotated(int x, int y, int angle);
+	virtual void render(int x, int y, int style, int angle);
+	void renderRotate(int x, int y, int angle);
 
 	byte getAlpha() { return (byte)_alpha; }
 	void setAlpha(byte alpha) { _alpha = alpha; }
 
 	Dims getDimensions() const { return Dims(_width, _height); }
+	/** a texture without pixels that only has a size (CGridObject) */
+	void setDimensions(const Dims &size) { _width = size.x; _height = size.y; }
 	bool isPointInside(int x, int y);
-	bool isPixelHitAtPos(int x, int y);
-	int getPixelAtPos(int x, int y);
+	/** minAlpha: XML projects (CTexture::Hit) hit a pixel from this alpha on, 0 = any visible */
+	bool hit(int x, int y, int minAlpha = 0);
+	int getColor(int x, int y);
 	int getPixelAtPosEx(int x, int y);
 
 	const Bitmap *getConvertedBitmap() const { return _convertedBitmap.get(); }
 	const Palette &getPaletteData() const { return _paletteData; }
 	void setPaletteData(const Palette &pal);
 
-	void copyMemoryObject2(Picture &src);
+	void copyMemoryObject2(Texture &src);
 
 	int _x, _y;
 
@@ -120,7 +157,9 @@ protected:
 	int _width;
 	int _height;
 	Common::ScopedPtr<Bitmap> _bitmap;
-	int _field_54;
+	int _loadCount = 0; // CTexture +28
+	bool _fileMissing = false; // the file of an XML texture is not there: it is not asked for again
+	int _hasMirroredBitmap;
 	Common::ScopedPtr<MemoryObject2> _memoryObject2;
 	int _alpha;
 	Palette _paletteData;
@@ -128,26 +167,37 @@ protected:
 	void displayPicture();
 };
 
-class BigPicture : public Picture {
+class BigPicture : public Texture {
   public:
 	BigPicture() {}
 	~BigPicture() override {}
 
 	bool load(MfcArchive &file) override;
-	void draw(int x, int y, int style, int angle) override;
+	void render(int x, int y, int style, int angle) override;
 };
 
 class GameObject : public CObject {
   public:
-	int16 _odelay;
-	int _field_8;
+	int16 _copyId;
+	int _objectFlags;
 	int16 _flags;
 	int16 _id;
-	Common::String _objectName;
-	int _ox;
-	int _oy;
-	int _priority;
+	Common::String _title;
+	int _x;
+	int _y;
+	int _z;
 	int _field_20;
+
+	// Android CVisibleObject drawing state (CTexture::Render parameters), see RenderParams
+	float _rotation = 0.0f; // radians; XML rot, MoveToRotate, CExit::SetAngle
+	float _scaleX = 1.0f;
+	float _scaleY = 1.0f;
+	float _windowLeft = 0.0f;
+	float _windowTop = 0.0f;
+	float _windowRight = 1.0f;
+	float _windowBottom = 1.0f;
+	int _hitAlpha = 128; // XML hitAlpha: the alpha above which a pixel counts as hit
+	int _filter = 0; // XML filter (0 nearest, 2 linear), no meaning for the software renderer
 
   public:
 	GameObject();
@@ -155,12 +205,27 @@ class GameObject : public CObject {
 
 	virtual Common::String toXML();
 	bool load(MfcArchive &file) override;
-	void setOXY(int x, int y);
-	void renumPictures(Common::Array<StaticANIObject *> *lst);
-	void renumPictures(Common::Array<PictureObject *> *lst);
+	virtual void setPos(int x, int y); // CVisibleObject::SetPos (vtable slot 80)
+	void assignCopyId(Common::Array<AniObject *> *lst);
+	void assignCopyId(Common::Array<PictureObject *> *lst);
 	void setFlags(int16 flags) { _flags = flags; }
 	void clearFlags() { _flags = 0; }
-	Common::String getName() { return _objectName; }
+	Common::String getName() { return _title; }
+	/** The Android drawing parameters of this object. */
+	RenderParams getRenderParams(bool mirror = false) const;
+	/** CVisibleObject::GetPosition / SetPos: the texture's top left (_x, _y are a pivot) */
+	Common::Point getPosition() const;
+	void setPosition(Common::Point topLeft);
+	/** CVisibleObject::GetSize: the size of the drawn part of the texture, scale not applied */
+	Common::Point getSize() const;
+	/** CVisibleObject::GetCenter / SetCenter: the center of the texture window */
+	Common::Point getCenter() const;
+	void setCenter(Common::Point center);
+	/** CVisibleObject::IsOnScreenEntirely (127682) / IsOnScreen (12755E) */
+	bool isOnScreenEntirely(const Scene *scene) const;
+	bool isOnScreen(const Scene *scene) const;
+	/** the quad of the texture as drawn (CVisibleObject::GetRect without the rotation) */
+	Common::Rect getBounds() const;
 
 	bool getPicAniInfo(PicAniInfo &info);
 	bool setPicAniInfo(const PicAniInfo &info);
@@ -175,28 +240,40 @@ public:
 
 	virtual bool load(MfcArchive &file, bool bigPicture);
 	bool load(MfcArchive &file) override { assert(0); return false; } // Disable base class
+	/** CPictureObject::Load / Unload (Android): the result is the size loaded / freed */
+	uint load();
+	uint unload();
+	bool isTextureLoaded() const { return _picture && _picture->isTextureLoaded(); }
 
-	Dims getDimensions() const { return _picture->getDimensions(); }
-	void draw();
-	void drawAt(int x, int y);
+	Dims getFullSize() const { return _picture->getDimensions(); }
+	void render(Common::Point scroll = Common::Point());
+	void renderAtPos(int x, int y);
 
 	bool setPicAniInfo(const PicAniInfo &picAniInfo);
+	Common::Rect _hitRegion; // XML region in picture coordinates.
 	bool isPointInside(int x, int y);
-	bool isPixelHitAtPos(int x, int y);
+	bool hit(int x, int y);
 	void setOXY2();
 
-	Picture *_picture;
+	Texture *_picture;
 
 private:
+	bool _ownsTexture = true;
 	Common::Array<GameObject> _pictureObject2List;
 	int _ox2;
 	int _oy2;
 };
 
+/** CGridObject (XML GRIDOBJECT): an invisible hit rectangle, found by id (GD_SC3_LIFT, ...) */
+class GridObject : public PictureObject {
+public:
+	GridObject(int width, int height);
+};
+
 class Background : public CObject {
 public:
 	/** list items are owned */
-	Common::Array<PictureObject *> _picObjList;
+	Common::Array<PictureObject *> _pictureObjects;
 
 	Common::String _bgname;
 	int _x;
@@ -213,7 +290,7 @@ public:
 	~Background() override;
 
 	bool load(MfcArchive &file) override;
-	void addPictureObject(PictureObject *pct);
+	void addPicture(PictureObject *pct);
 
 	BigPicture *getBigPicture(int x, int y) { return _bigPictureArray[y * _bigPictureXDim + x]; }
 };
@@ -221,7 +298,7 @@ public:
 struct ShadowsItem {
 	int width;
 	int height;
-	DynamicPhase *dynPhase;
+	Phase *dynPhase;
 };
 
 typedef Common::Array<ShadowsItem> ShadowsItemArray;
@@ -237,8 +314,8 @@ class Shadows : public CObject {
 	bool load(MfcArchive &file) override;
 	void init();
 
-	void initMovement(Movement *mov);
-	DynamicPhase *findSize(int width, int height);
+	void fillData(Movement *mov);
+	Phase *findSize(int width, int height);
 };
 
 } // End of namespace NGI

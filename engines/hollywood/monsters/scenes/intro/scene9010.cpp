@@ -52,7 +52,7 @@ const byte kPopupSequence[] = {
 Scene9010::Scene9010(HollywoodEngine *vm) :
 		PresentationScene(vm, "intro scene 9010", kSceneFramebufferSize, 0),
 		_music(),
-		_speech(vm->getLanguage(), vm->hasSpeechData()),
+		_speech(vm->getLanguage(), vm->hasSpeechData(), vm->positionalAudioEnabled()),
 		_text(vm->textTranslation()),
 		_i02FramePayloadFormat(kI02FramePayloadUnknown),
 		_i02SingleFrameOnly(false),
@@ -252,7 +252,7 @@ bool Scene9010::playSpeechExchange(byte descriptorIndex) {
 		beginSubtitle(popup, segmentIndex);
 		presentFrame();
 
-		const bool started = sampleId != 0 && _speech.playSample(sampleId, 100);
+		const bool started = sampleId != 0 && _speech.playSampleAt(sampleId, getCurrentSpeechTextStyle().centerX);
 		const uint32 duration = started ? MAX<uint32>(_speech.lastSampleDurationMillis(), 750) : 1000;
 		uint32 elapsed = 0;
 

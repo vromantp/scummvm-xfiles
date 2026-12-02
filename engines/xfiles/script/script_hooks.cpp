@@ -712,6 +712,15 @@ void Script::addStateHooks() {
 			s._viewLayouts.push_back(c.args[0]);
 		return true;
 	});
+	t.add("RelocateIFacID", [](Script &s, const HookCall &c) {
+		// 0x4be110 -> 0x41c940: hide the item, set its rectangle (+0x198) to left, top, right, bottom, show it again. The
+		// ref run (desk-letter) moves item 57087 from 284,289,380,317 to 294,300,390,328, the same size: the origin is
+		// applied to the item's rectangle by Interface::syncItemTexts
+		if (!c.has(5))
+			return false;
+		s.setItemOrigin(c.args[4], Common::Point(c.args[0], c.args[1]));
+		return true;
+	});
 	t.add("ClearLBoxTint", [](Script &s, const HookCall &c) {
 		s._tint = 0;
 		return true;

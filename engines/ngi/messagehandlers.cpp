@@ -28,19 +28,19 @@
 #include "ngi/motion.h"
 #include "ngi/input.h"
 
-#include "ngi/constants.h"
+#include "ngi/fullpipe/constants.h"
 
 namespace NGI {
 
 void global_messageHandler_KickStucco() {
-	Movement *mov = g_nmi->_aniMan->getMovementById(MV_MAN_HMRKICK);
-	int end = mov->_currMovement ? mov->_currMovement->_dynamicPhases.size() : mov->_dynamicPhases.size();
+	Movement *mov = g_ngi->_aniMan->getMovement(MV_MAN_HMRKICK);
+	int end = mov->_currMovement ? mov->_currMovement->_phases.size() : mov->_phases.size();
 	bool flip = false;
 
 	for (int i = 0; i < end; i++) {
-		ExCommand *ex = mov->getDynamicPhaseByIndex(i)->getExCommand();
+		Command *ex = mov->getPhase(i)->getCommand();
 
-		if (ex && ex->_messageKind == 35 && ex->_messageNum == SND_CMN_015) {
+		if (ex && ex->_cmd == kCmdSound && ex->_messageNum == SND_CMN_015) {
 			if (flip) {
 				ex->_messageNum = SND_CMN_055;
 			} else {
@@ -50,14 +50,14 @@ void global_messageHandler_KickStucco() {
 		}
 	}
 
-	mov = g_nmi->_aniMan->getMovementById(MV_MAN_HMRKICK_COINLESS);
-	end = mov->_currMovement ? mov->_currMovement->_dynamicPhases.size() : mov->_dynamicPhases.size();
+	mov = g_ngi->_aniMan->getMovement(MV_MAN_HMRKICK_COINLESS);
+	end = mov->_currMovement ? mov->_currMovement->_phases.size() : mov->_phases.size();
 	flip = false;
 
 	for (int i = 0; i < end; i++) {
-		ExCommand *ex = mov->getDynamicPhaseByIndex(i)->getExCommand();
+		Command *ex = mov->getPhase(i)->getCommand();
 
-		if (ex && ex->_messageKind == 35 && ex->_messageNum == SND_CMN_015) {
+		if (ex && ex->_cmd == kCmdSound && ex->_messageNum == SND_CMN_015) {
 			if (flip) {
 				ex->_messageNum = SND_CMN_055;
 			} else {
@@ -69,33 +69,33 @@ void global_messageHandler_KickStucco() {
 }
 
 void global_messageHandler_KickMetal() {
-	Movement *mov = g_nmi->_aniMan->getMovementById(MV_MAN_HMRKICK);
-	int end = mov->_currMovement ? mov->_currMovement->_dynamicPhases.size() : mov->_dynamicPhases.size();
+	Movement *mov = g_ngi->_aniMan->getMovement(MV_MAN_HMRKICK);
+	int end = mov->_currMovement ? mov->_currMovement->_phases.size() : mov->_phases.size();
 
 	for (int i = 0; i < end; i++) {
-		ExCommand *ex = mov->getDynamicPhaseByIndex(i)->getExCommand();
+		Command *ex = mov->getPhase(i)->getCommand();
 
-		if (ex && ex->_messageKind == 35) {
+		if (ex && ex->_cmd == kCmdSound) {
 			if (ex->_messageNum == SND_CMN_054 || ex->_messageNum == SND_CMN_055)
 				ex->_messageNum = SND_CMN_015;
 		}
 	}
 
-	mov = g_nmi->_aniMan->getMovementById(MV_MAN_HMRKICK_COINLESS);
-	end = mov->_currMovement ? mov->_currMovement->_dynamicPhases.size() : mov->_dynamicPhases.size();
+	mov = g_ngi->_aniMan->getMovement(MV_MAN_HMRKICK_COINLESS);
+	end = mov->_currMovement ? mov->_currMovement->_phases.size() : mov->_phases.size();
 
 	for (int i = 0; i < end; i++) {
-		ExCommand *ex = mov->getDynamicPhaseByIndex(i)->getExCommand();
+		Command *ex = mov->getPhase(i)->getCommand();
 
-		if (ex && ex->_messageKind == 35) {
+		if (ex && ex->_cmd == kCmdSound) {
 			if (ex->_messageNum == SND_CMN_054 || ex->_messageNum == SND_CMN_055)
 				ex->_messageNum = SND_CMN_015;
 		}
 	}
 }
 
-int global_messageHandler1(ExCommand *cmd) {
-	debugC(5, kDebugEvents, "global_messageHandler1: %d %d", cmd->_messageKind, cmd->_messageNum);
+int global_messageHandler1(Command *cmd) {
+	debugC(5, kDebugEvents, "global_messageHandler1: %d %d", cmd->_cmd, cmd->_messageNum);
 
 	if (cmd->_excFlags & 0x10000) {
 		if (cmd->_messageNum == MV_MAN_TOLADDER)
@@ -108,69 +108,69 @@ int global_messageHandler1(ExCommand *cmd) {
 			cmd->_messageNum = MV_MAN_STOPLADDER2;
 	}
 
-	if (g_nmi->_inputDisabled) {
-		if (cmd->_messageKind == 17) {
+	if (g_ngi->_inputDisabled) {
+		if (cmd->_cmd == kCmdMessage) {
 			switch (cmd->_messageNum) {
-			case 29:
-			case 30:
-			case 36:
+			case kMsgLButtonDown:
+			case kMsgLButtonUp:
+			case kMsgKeyDown:
 			case 106:
-				cmd->_messageKind = 0;
+				cmd->_cmd = kCmdNone;
 				break;
 			default:
 				break;
 			}
 		}
-	} else if (cmd->_messageKind == 17) {
+	} else if (cmd->_cmd == kCmdMessage) {
 		switch (cmd->_messageNum) {
 		case MSG_MANSHADOWSON:
-			g_nmi->_aniMan->_shadowsOn = 1;
+			g_ngi->_aniMan->_shadowsOn = 1;
 			break;
 		case MSG_HMRKICK_STUCCO:
 			global_messageHandler_KickStucco();
 			break;
 		case MSG_MANSHADOWSOFF:
-			g_nmi->_aniMan->_shadowsOn = 0;
+			g_ngi->_aniMan->_shadowsOn = 0;
 			break;
 		case MSG_DISABLESAVES:
-			g_nmi->disableSaves(cmd);
+			g_ngi->disableSaves(cmd);
 			break;
 		case MSG_ENABLESAVES:
-			g_nmi->enableSaves();
+			g_ngi->enableSaves();
 			break;
 		case MSG_HMRKICK_METAL:
 			global_messageHandler_KickMetal();
 			break;
-		case 29: // left mouse
-			if (g_nmi->_inventoryScene) {
-				if (getGameLoaderInventory()->handleLeftClick(cmd))
-					cmd->_messageKind = 0;
+		case kMsgLButtonDown: // left mouse
+			if (g_ngi->_inventoryScene) {
+				if (getGameLoaderInventory()->onMouseLKeyDown(cmd))
+					cmd->_cmd = kCmdNone;
 			}
 			break;
-		case 107: // right mouse
+		case kMsgRButtonDown: // right mouse
 			if (getGameLoaderInventory()->getSelectedItemId()) {
 				getGameLoaderInventory()->unselectItem(0);
-				cmd->_messageKind = 0;
+				cmd->_cmd = kCmdNone;
 			}
 			break;
-		case 36: // keydown
-			g_nmi->defHandleKeyDown(cmd->_param);
+		case kMsgKeyDown: // keydown
+			g_ngi->defHandleKeyDown(cmd->_param);
 
 			switch (cmd->_param) {
 			case kActionPause: 
-				if (g_nmi->_currentScene) {
+				if (g_ngi->_currentScene) {
 					getGameLoaderInventory()->unselectItem(0);
-					g_nmi->openMainMenu();
-					cmd->_messageKind = 0;
+					g_ngi->openMainMenu();
+					cmd->_cmd = kCmdNone;
 				}
 				break;
 			case kActionStopSounds:
-				g_nmi->stopAllSounds();
-				cmd->_messageKind = 0;
+				g_ngi->stopAllSounds();
+				cmd->_cmd = kCmdNone;
 				break;
 			case kActionToggleMute:
-				g_nmi->toggleMute();
-				cmd->_messageKind = 0;
+				g_ngi->toggleMute();
+				cmd->_cmd = kCmdNone;
 				break;
 			case kActionInventory:
 				if (getGameLoaderInventory()->getIsLocked()) {
@@ -183,21 +183,21 @@ int global_messageHandler1(ExCommand *cmd) {
 				}
 				break;
 			case kActionMapOpen:
-				if (g_nmi->_flgCanOpenMap)
-					g_nmi->openMap();
-				cmd->_messageKind = 0;
+				if (g_ngi->_flgCanOpenMap)
+					g_ngi->openMap();
+				cmd->_cmd = kCmdNone;
 				break;
 			case kActionHelp:
-				if (g_nmi->_flgCanOpenMap)
-					g_nmi->openHelp();
-				cmd->_messageKind = 0;
+				if (g_ngi->_flgCanOpenMap)
+					g_ngi->openHelp();
+				cmd->_cmd = kCmdNone;
 				break;
 			case Common::KEYCODE_8:
 				{
 					int num = 32;
-					for (uint i = 0; i < g_nmi->_gameLoader->_sc2array[num]._picAniInfos.size(); i++) {
+					for (uint i = 0; i < g_ngi->_gameLoader->_sc2array[num]._picAniInfos.size(); i++) {
 						debug("pic %d, %d:", num, i);
-						g_nmi->_gameLoader->_sc2array[num]._picAniInfos[i].print();
+						g_ngi->_gameLoader->_sc2array[num]._picAniInfos[i].print();
 					}
 				}
 				break;
@@ -205,66 +205,66 @@ int global_messageHandler1(ExCommand *cmd) {
 				break;
 			}
 			break;
-		case 33:
-			if (!g_nmi->_inventoryScene)
+		case kMsgUpdate:
+			if (!g_ngi->_inventoryScene)
 				break;
 
 			int invItem;
 
-			if (g_nmi->_updateFlag && (invItem = g_nmi->_inventory->getHoveredItem(&g_nmi->_mouseScreenPos))) {
-				g_nmi->_cursorId = PIC_CSR_ITN;
-				if (!g_nmi->_currSelectedInventoryItemId && !g_nmi->_aniMan->_movement &&
-					!(g_nmi->_aniMan->_flags & 0x100) && g_nmi->_aniMan->isIdle()) {
-					int st = g_nmi->_aniMan->_statics->_staticsId;
-					ExCommand *newex = nullptr;
+			if (g_ngi->_updateFlag && (invItem = g_ngi->_inventory2->getItemAtPos(&g_ngi->_mouseScreenPos))) {
+				g_ngi->_cursorId = PIC_CSR_ITN;
+				if (!g_ngi->_currSelectedInventoryItemId && !g_ngi->_aniMan->_movement &&
+					!(g_ngi->_aniMan->_flags & 0x100) && g_ngi->_aniMan->isIdle()) {
+					int st = g_ngi->_aniMan->_statics->_staticsId;
+					Command *newex = nullptr;
 
 					if (st == ST_MAN_RIGHT) {
-						newex = new ExCommand(g_nmi->_aniMan->_id, 1, rMV_MAN_LOOKUP, 0, 0, 0, 1, 0, 0, 0);
+						newex = new Command(g_ngi->_aniMan->_id, kCmdStartMovement, rMV_MAN_LOOKUP, 0, 0, 0, 1, 0, 0, 0);
 					} else if (st == (0x4000 | ST_MAN_RIGHT)) {
-						newex = new ExCommand(g_nmi->_aniMan->_id, 1, MV_MAN_LOOKUP, 0, 0, 0, 1, 0, 0, 0);
+						newex = new Command(g_ngi->_aniMan->_id, kCmdStartMovement, MV_MAN_LOOKUP, 0, 0, 0, 1, 0, 0, 0);
 					}
 
 					if (newex) {
-						newex->_param = g_nmi->_aniMan->_odelay;
+						newex->_param = g_ngi->_aniMan->_copyId;
 						newex->_excFlags |= 3;
 						newex->postMessage();
 					}
 				}
 
-				if (g_nmi->_currSelectedInventoryItemId != invItem)
-					g_nmi->playSound(SND_CMN_070, 0);
+				if (g_ngi->_currSelectedInventoryItemId != invItem)
+					g_ngi->playSound(SND_CMN_070, 0);
 
-				g_nmi->_currSelectedInventoryItemId = invItem;
-				g_nmi->setCursor(g_nmi->_cursorId);
+				g_ngi->_currSelectedInventoryItemId = invItem;
+				g_ngi->setCursor(g_ngi->_cursorId);
 				break;
 			}
-			if (g_nmi->_updateCursorCallback)
-				g_nmi->_updateCursorCallback();
+			if (g_ngi->_updateCursorCallback)
+				g_ngi->_updateCursorCallback();
 
-			g_nmi->_currSelectedInventoryItemId = 0;
-			g_nmi->setCursor(g_nmi->_cursorId);
+			g_ngi->_currSelectedInventoryItemId = 0;
+			g_ngi->setCursor(g_ngi->_cursorId);
 			break;
-		case 65: // open map
-			if (cmd->_field_2C == 11 && cmd->_z == ANI_INV_MAP && g_nmi->_flgCanOpenMap)
-				g_nmi->openMap();
+		case kMsgInventory: // open map
+			if (cmd->_auxParam == 11 && cmd->_z == ANI_INV_MAP && g_ngi->_flgCanOpenMap)
+				g_ngi->openMap();
 			break;
 		default:
 			break;
 		}
 	}
 
-	if (cmd->_messageKind == 56) {
-		getGameLoaderInventory()->rebuildItemRects();
+	if (cmd->_cmd == kCmdAddInvItem) {
+		getGameLoaderInventory()->recalcItemPos();
 
-		ExCommand *newex = new ExCommand(0, 35, SND_CMN_031, 0, 0, 0, 1, 0, 0, 0);
+		Command *newex = new Command(0, kCmdSound, SND_CMN_031, 0, 0, 0, 1, 0, 0, 0);
 
 		newex->_z = 1;
 		newex->_excFlags |= 3;
 		newex->postMessage();
 
 		return 1;
-	} else if (cmd->_messageKind == 57) {
-		getGameLoaderInventory()->rebuildItemRects();
+	} else if (cmd->_cmd == kCmdRemoveInvItem) {
+		getGameLoaderInventory()->recalcItemPos();
 
 		return 1;
 	}
@@ -276,12 +276,12 @@ void staticANIObjectCallback(int *arg) {
 	(*arg)--;
 }
 
-int global_messageHandler2(ExCommand *cmd) {
-	if (cmd->_messageKind != 17)
+int global_messageHandler2(Command *cmd) {
+	if (cmd->_cmd != kCmdMessage)
 		return 0;
 
 	int res = 0;
-	StaticANIObject *ani;
+	AniObject *ani;
 
 	switch (cmd->_messageNum) {
 	case 0x44c8:
@@ -289,14 +289,14 @@ int global_messageHandler2(ExCommand *cmd) {
 		// Unk3_sub_4477A0(&unk3, _parentId, _z != 0);
 		break;
 
-	case 28:
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+	case kMsgSetAniZ:
+		ani = g_ngi->_currentScene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (ani)
-			ani->_priority = cmd->_z;
+			ani->_z = cmd->_z;
 		break;
 
-	case 25:
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+	case kMsgSetAniCallback:
+		ani = g_ngi->_currentScene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (ani) {
 			if (cmd->_z) {
 				ani->setFlags40(true);
@@ -308,32 +308,32 @@ int global_messageHandler2(ExCommand *cmd) {
 		}
 		break;
 
-	case 26:
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+	case kMsgClearPhaseMessage:
+		ani = g_ngi->_currentScene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (ani) {
 			Movement *mov = ani->_movement;
 			if (mov)
-				mov->_currDynamicPhase->_field_68 = 0;
+				mov->_curPhase->_messageNum = 0;
 		}
 		break;
 
 	default:
 #if 0
 		// We never put anything into _defMsgArray
-		while (::iterator it = g_nmi->_defMsgArray.begin(); it != g_nmi->_defMsgArray.end(); ++it)
-			if (((ExCommand *)*it)->_field_24 == _messageNum) {
-				((ExCommand *)*it)->firef34(v13);
+		while (::iterator it = g_ngi->_defMsgArray.begin(); it != g_ngi->_defMsgArray.end(); ++it)
+			if (((Command *)*it)->_wait == _messageNum) {
+				((Command *)*it)->firef34(v13);
 				res = 1;
 			}
 #endif
 
 		//debug_msg(_messageNum);
 
-		if (!g_nmi->_soundEnabled || cmd->_messageNum != 33 || g_nmi->_currSoundListCount <= 0)
+		if (!g_ngi->_soundEnabled || cmd->_messageNum != kMsgUpdate || g_ngi->_currSoundListCount <= 0)
 			return res;
 
-		for (int snd = 0; snd < g_nmi->_currSoundListCount; snd++) {
-			SoundList *s = g_nmi->_currSoundList1[snd];
+		for (int snd = 0; snd < g_ngi->_currSoundListCount; snd++) {
+			SoundList *s = g_ngi->_currSoundList1[snd];
 			int ms = s->getCount();
 			for (int i = 0; i < ms; i++) {
 				s->getSoundByIndex(i).setPanAndVolumeByStaticAni();
@@ -344,65 +344,65 @@ int global_messageHandler2(ExCommand *cmd) {
 	return res;
 }
 
-int global_messageHandler3(ExCommand *cmd) {
+int global_messageHandler3(Command *cmd) {
 	int result = 0;
 
-	if (cmd->_messageKind == 17) {
+	if (cmd->_cmd == kCmdMessage) {
 		switch (cmd->_messageNum) {
-		case 29:
-		case 30:
-		case 31:
+		case kMsgLButtonDown:
+		case kMsgLButtonUp:
+		case kMsgMouseMove:
 		case 32:
-		case 36:
-			if (g_nmi->_inputDisabled)
-				cmd->_messageKind = 0;
+		case kMsgKeyDown:
+			if (g_ngi->_inputDisabled)
+				cmd->_cmd = kCmdNone;
 			break;
 		default:
 			break;
 		}
 	}
 
-	StaticANIObject *ani, *ani2;
+	AniObject *ani, *ani2;
 
-	switch (cmd->_messageKind) {
-	case 17:
+	switch (cmd->_cmd) {
+	case kCmdMessage:
 		switch (cmd->_messageNum) {
-		case 61:
+		case kMsgPreloadScene:
 			debugC(0, kDebugEvents, "preload: { %d, %d },", cmd->_parentId, cmd->_param);
-			return g_nmi->_gameLoader->preloadScene(cmd->_parentId, cmd->_param);
-		case 62:
-			return g_nmi->_gameLoader->gotoScene(cmd->_parentId, cmd->_param);
-		case 64:
-			if (g_nmi->_currentScene && g_nmi->_msgObjectId2
-					&& (!(cmd->_param & 4) || g_nmi->_msgObjectId2 != cmd->_z || g_nmi->_msgId != cmd->_invId)) {
-				ani = g_nmi->_currentScene->getStaticANIObject1ById(g_nmi->_msgObjectId2, g_nmi->_msgId);
+			return g_ngi->_gameLoader->preloadScene(cmd->_parentId, cmd->_param);
+		case kMsgSetScene:
+			return g_ngi->_gameLoader->setScene(cmd->_parentId, cmd->_param);
+		case kMsgResetDest:
+			if (g_ngi->_currentScene && g_ngi->_msgObjectId2
+					&& (!(cmd->_param & 4) || g_ngi->_msgObjectId2 != cmd->_z || g_ngi->_msgId != cmd->_invId)) {
+				ani = g_ngi->_currentScene->findAniObjectById(g_ngi->_msgObjectId2, g_ngi->_msgId);
 				if (ani) {
 					ani->_flags &= 0xFF7F;
 					ani->_flags &= 0xFEFF;
-					ani->deleteFromGlobalMessageQueue();
+					ani->stopQueue();
 				}
 			}
-			g_nmi->_msgX = 0;
-			g_nmi->_msgY = 0;
-			g_nmi->_msgObjectId2 = 0;
-			g_nmi->_msgId = 0;
+			g_ngi->_msgX = 0;
+			g_ngi->_msgY = 0;
+			g_ngi->_msgObjectId2 = 0;
+			g_ngi->_msgId = 0;
 			if ((cmd->_param & 1) || (cmd->_param & 2)) {
-				g_nmi->_msgX = cmd->_x;
-				g_nmi->_msgY = cmd->_y;
+				g_ngi->_msgX = cmd->_x;
+				g_ngi->_msgY = cmd->_y;
 			}
 			if (cmd->_param & 4) {
-				g_nmi->_msgObjectId2 = cmd->_z;
-				g_nmi->_msgId = cmd->_invId;
+				g_ngi->_msgObjectId2 = cmd->_z;
+				g_ngi->_msgId = cmd->_invId;
 			}
 			return result;
-		case 29:
-			if (g_nmi->_gameLoader->_interactionController->_flag24 && g_nmi->_currentScene) {
-				ani = g_nmi->_currentScene->getStaticANIObjectAtPos(cmd->_sceneClickX, cmd->_sceneClickY);
-				ani2 = g_nmi->_currentScene->getStaticANIObject1ById(g_nmi->_gameLoader->_field_FA, -1);
+		case kMsgLButtonDown:
+			if (g_ngi->_gameLoader->_interactionController->_enabled && g_ngi->_currentScene) {
+				ani = g_ngi->_currentScene->findAniObjectAtPos(cmd->_sceneClickX, cmd->_sceneClickY);
+				ani2 = g_ngi->_currentScene->findAniObjectById(g_ngi->_gameLoader->_heroId, -1);
 
 				if (ani) {
-					if (g_nmi->_msgObjectId2 == ani->_id && g_nmi->_msgId == ani->_odelay) {
-						cmd->_messageKind = 0;
+					if (g_ngi->_msgObjectId2 == ani->_id && g_ngi->_msgId == ani->_copyId) {
+						cmd->_cmd = kCmdNone;
 						return result;
 					}
 					if (canInteractAny(ani2, ani, cmd->_param)) {
@@ -410,11 +410,11 @@ int global_messageHandler3(ExCommand *cmd) {
 						return 1;
 					}
 				} else {
-					int id = g_nmi->_currentScene->getPictureObjectIdAtPos(cmd->_sceneClickX, cmd->_sceneClickY);
-					PictureObject *pic = g_nmi->_currentScene->getPictureObjectById(id, 0);
+					int id = g_ngi->_currentScene->getPictureObjectIdAtPos(cmd->_sceneClickX, cmd->_sceneClickY);
+					PictureObject *pic = g_ngi->_currentScene->findPictureObjectById(id, 0);
 					if (pic) {
-						if (g_nmi->_msgObjectId2 == pic->_id && g_nmi->_msgId == pic->_odelay) {
-							cmd->_messageKind = 0;
+						if (g_ngi->_msgObjectId2 == pic->_id && g_ngi->_msgId == pic->_copyId) {
+							cmd->_cmd = kCmdNone;
 							return result;
 						}
 						if (!ani2 || canInteractAny(ani2, pic, cmd->_param)) {
@@ -425,14 +425,14 @@ int global_messageHandler3(ExCommand *cmd) {
 					}
 				}
 			}
-			if (getSc2MctlCompoundBySceneId(g_nmi->_currentScene->_sceneId)->_isEnabled && cmd->_param <= 0) {
-				if (g_nmi->_msgX != cmd->_sceneClickX || g_nmi->_msgY != cmd->_sceneClickY) {
-					ani = g_nmi->_currentScene->getStaticANIObject1ById(g_nmi->_gameLoader->_field_FA, -1);
+			if (getSc2MctlCompoundBySceneId(g_ngi->_currentScene->_sceneId)->_isEnabled && cmd->_param <= 0) {
+				if (g_ngi->_msgX != cmd->_sceneClickX || g_ngi->_msgY != cmd->_sceneClickY) {
+					ani = g_ngi->_currentScene->findAniObjectById(g_ngi->_gameLoader->_heroId, -1);
 					if (!ani || (ani->isIdle() && !(ani->_flags & 0x80) && !(ani->_flags & 0x100))) {
 						debugC(0, kDebugPathfinding, "WWW 1");
-						result = startWalkTo(g_nmi->_gameLoader->_field_FA, -1, cmd->_sceneClickX, cmd->_sceneClickY, 0);
+						result = startWalkTo(g_ngi->_gameLoader->_heroId, -1, cmd->_sceneClickX, cmd->_sceneClickY, 0);
 						if (result) {
-							ExCommand *ex = new ExCommand(g_nmi->_gameLoader->_field_FA, 17, 64, 0, 0, 0, 1, 0, 0, 0);
+							Command *ex = new Command(g_ngi->_gameLoader->_heroId, kCmdMessage, kMsgResetDest, 0, 0, 0, 1, 0, 0, 0);
 
 							ex->_param = 1;
 							ex->_excFlags |= 3;
@@ -442,25 +442,25 @@ int global_messageHandler3(ExCommand *cmd) {
 						}
 					}
 				} else {
-					cmd->_messageKind = 0;
+					cmd->_cmd = kCmdNone;
 				}
 			}
 			return result;
 		default:
 			return result;
 		}
-	case 58:
-		g_nmi->setCursor(cmd->_param);
+	case kCmdSetCursor:
+		g_ngi->setCursor(cmd->_param);
 		return result;
-	case 59:
+	case kCmdDisableInput:
 		setInputDisabled(1);
 		return result;
-	case 60:
+	case kCmdEnableInput:
 		setInputDisabled(0);
 		return result;
-	case 56:
-		if (cmd->_field_2C) {
-			ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+	case kCmdAddInvItem:
+		if (cmd->_auxParam) {
+			ani = g_ngi->_currentScene->findAniObjectById(cmd->_parentId, cmd->_param);
 			if (ani) {
 				getGameLoaderInventory()->addItem2(ani);
 				result = 1;
@@ -469,48 +469,48 @@ int global_messageHandler3(ExCommand *cmd) {
 			result = 1;
 			getGameLoaderInventory()->addItem(cmd->_parentId, 1);
 		}
-		getGameLoaderInventory()->rebuildItemRects();
+		getGameLoaderInventory()->recalcItemPos();
 		return result;
-	case 57:
-		if (cmd->_field_2C) {
+	case kCmdRemoveInvItem:
+		if (cmd->_auxParam) {
 			if (!cmd->_invId) {
-				getGameLoaderInventory()->removeItem2(g_nmi->_currentScene, cmd->_parentId, cmd->_x, cmd->_y, cmd->_z);
-				getGameLoaderInventory()->rebuildItemRects();
+				getGameLoaderInventory()->removeItem2(g_ngi->_currentScene, cmd->_parentId, cmd->_x, cmd->_y, cmd->_z);
+				getGameLoaderInventory()->recalcItemPos();
 				return 1;
 			}
-			ani = g_nmi->_currentScene->getStaticANIObject1ById(g_nmi->_gameLoader->_field_FA, -1);
+			ani = g_ngi->_currentScene->findAniObjectById(g_ngi->_gameLoader->_heroId, -1);
 			if (ani) {
-				getGameLoaderInventory()->removeItem2(g_nmi->_currentScene, cmd->_parentId, ani->_ox + cmd->_x, ani->_oy + cmd->_y, ani->_priority + cmd->_z);
-				getGameLoaderInventory()->rebuildItemRects();
+				getGameLoaderInventory()->removeItem2(g_ngi->_currentScene, cmd->_parentId, ani->_x + cmd->_x, ani->_y + cmd->_y, ani->_z + cmd->_z);
+				getGameLoaderInventory()->recalcItemPos();
 				return 1;
 			}
 		} else {
 			getGameLoaderInventory()->removeItem(cmd->_parentId, 1);
 		}
-		getGameLoaderInventory()->rebuildItemRects();
+		getGameLoaderInventory()->recalcItemPos();
 		return 1;
-	case 55:
-		if (g_nmi->_currentScene) {
+	case kCmdObjectInteraction:
+		if (g_ngi->_currentScene) {
 			GameObject *obj;
 			if (cmd->_z)
-				obj = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_x, cmd->_y);
+				obj = g_ngi->_currentScene->findAniObjectById(cmd->_x, cmd->_y);
 			else
-				obj = g_nmi->_currentScene->getPictureObjectById(cmd->_x, cmd->_y);
-			handleObjectInteraction(g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param), obj, cmd->_invId);
+				obj = g_ngi->_currentScene->findPictureObjectById(cmd->_x, cmd->_y);
+			handleObjectInteraction(g_ngi->_currentScene->findAniObjectById(cmd->_parentId, cmd->_param), obj, cmd->_invId);
 			result = 1;
 		}
 		return result;
-	case 51:
+	case kCmdStartWalkTo:
 		return startWalkTo(cmd->_parentId, cmd->_param, cmd->_x, cmd->_y, cmd->_invId);
-	case 52:
+	case kCmdDoSomeAnimation:
 		return doSomeAnimation(cmd->_parentId, cmd->_param, cmd->_invId);
-	case 53:
+	case kCmdDoSomeAnimation2:
 		return doSomeAnimation2(cmd->_parentId, cmd->_param);
-	case 63:
+	case kCmdUser:
 		if (cmd->_objtype == kObjTypeObjstateCommand) {
 			ObjstateCommand *c = static_cast<ObjstateCommand *>(cmd);
 			result = 1;
-			g_nmi->setObjectState(c->_objCommandName.c_str(), c->_value);
+			g_ngi->setState(c->_objCommandName.c_str(), c->_value);
 		}
 		return result;
 	default:
@@ -518,37 +518,63 @@ int global_messageHandler3(ExCommand *cmd) {
 	}
 }
 
-int global_messageHandler4(ExCommand *cmd) {
-	StaticANIObject *ani = nullptr;
+// Android dialogs run queues of their own scenes over the scene below; Windows queues have none
+static Scene *queueScene(const Command *cmd) {
+	if (g_ngi->_gameVersion >= 201509 && cmd->_parId) {
+		const MessageQueue *queue = g_ngi->_globalMessageQueueList->getMessageQueueById(cmd->_parId);
+		if (queue && queue->_scene)
+			return queue->_scene;
+	}
+	return g_ngi->_currentScene;
+}
 
-	switch (cmd->_messageKind) {
-	case 18: {
-		MessageQueue *mq = new MessageQueue(g_nmi->_currentScene->getMessageQueueById(cmd->_messageNum), cmd->_parId, 0);
+int global_messageHandler4(Command *cmd) {
+	AniObject *ani = nullptr;
+	Scene *scene = queueScene(cmd);
+
+	switch (cmd->_cmd) {
+	case kCmdQueue: {
+		if (g_ngi->_gameVersion >= 201509) {
+			// CScene::RunQueue; the queue of this command polls it (UpdateCmdQueue) while the command waits
+			MessageQueue::executeCmdQueue(cmd, scene);
+			break;
+		}
+		MessageQueue *source = scene ? scene->findMessageQueue(cmd->_messageNum) : nullptr;
+		if (!source) {
+			warning("Could not find message queue %d", cmd->_messageNum);
+			if (!(cmd->_excFlags & 1))
+				updateGlobalMessageQueue(cmd->_parId, 0);
+			break;
+		}
+		int parent = cmd->_parId;
+		if (g_ngi->_gameVersion >= 201509 && !cmd->_wait)
+			parent = 0;
+		MessageQueue *mq = new MessageQueue(source, parent, 0);
 
 		if (cmd->_excFlags & 1)
 			mq->_flag1 = 1;
 		else
 			mq->_flag1 = 0;
 
-		mq->sendNextCommand();
+		mq->next();
 		break;
 	}
-	case 2:
-		if (!g_nmi->_currentScene)
+	case kCmdSetAniQueue:
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
 		ani->trySetMessageQueue(cmd->_messageNum, cmd->_parId);
 		break;
 
-	case 1: {
-		if (!g_nmi->_currentScene)
+	case kCmdStartMovement: {
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
@@ -556,29 +582,29 @@ int global_messageHandler4(ExCommand *cmd) {
 		if (flags <= 0)
 			flags = -1;
 
-		if (cmd->_excFlags & 1)
-			ani->startAnim(cmd->_messageNum, 0, flags);
-		else
-			ani->startAnim(cmd->_messageNum, cmd->_parId, flags);
+		const Common::String cycled = cmd->_args.getValOrDefault("cycled");
+		const Common::String startFrame = cmd->_args.getValOrDefault("startFrame");
+		ani->startMovement(cmd->_messageNum, (cmd->_excFlags & 1) ? 0 : cmd->_parId, flags, cmd->_mirror, cycled == "1" || cycled.equalsIgnoreCase("true"), cmd->_reverse,
+			startFrame.empty() ? -1 : atoi(startFrame.c_str()));
 
 		break;
 	}
-	case 8:
-		if (!g_nmi->_currentScene)
+	case kCmdStartAnimEx:
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
 		ani->startAnimEx(cmd->_messageNum, cmd->_parId, -1, -1);
 		break;
 
-	case 20: {
-		if (!g_nmi->_currentScene)
+	case kCmdStartSliding: {
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
@@ -590,141 +616,163 @@ int global_messageHandler4(ExCommand *cmd) {
 			ExCommand2 *cmd2 = static_cast<ExCommand2 *>(cmd);
 
 			if (cmd->_excFlags & 1) {
-				ani->startAnimSteps(cmd->_messageNum, 0, cmd->_x, cmd->_y, cmd2->_points, flags);
+				ani->startSliding(cmd->_messageNum, 0, cmd->_x, cmd->_y, cmd2->_points, flags, cmd->_mirror);
 			} else {
-				ani->startAnimSteps(cmd->_messageNum, cmd->_parId, cmd->_x, cmd->_y, cmd2->_points, flags);
+				ani->startSliding(cmd->_messageNum, cmd->_parId, cmd->_x, cmd->_y, cmd2->_points, flags, cmd->_mirror);
 			}
 		}
 		break;
 	}
-	case 21:
-		if (!g_nmi->_currentScene)
+	case kCmdPlayIdle:
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
-		ani->queueMessageQueue(nullptr);
+		ani->setQueue(nullptr);
 		ani->playIdle();
 		break;
-	case 9:
+	case kCmdUnused9:
 		// Nop in original
 		break;
-	case 3:
-		g_nmi->_currentScene->_y = cmd->_messageNum - cmd->_messageNum % g_nmi->_scrollSpeed;
+	case kCmdSetSceneY:
+		scene->_y = cmd->_messageNum - cmd->_messageNum % g_ngi->_scrollSpeed;
 		break;
 
-	case 4:
-		g_nmi->_currentScene->_x = cmd->_messageNum - cmd->_messageNum % g_nmi->_scrollSpeed;
+	case kCmdSetSceneX:
+		scene->_x = cmd->_messageNum - cmd->_messageNum % g_ngi->_scrollSpeed;
 		break;
 
-	case 19: {
-		if (!g_nmi->_currentScene)
+	case kCmdMoveToStatic: {
+		if (!scene)
 			break;
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
+		if (g_ngi->_gameVersion >= 201509) {
+			// CFPController::ExecCmdToStatic (14917C)
+			debugC(1, kDebugInfo, "INFO t %u MOVE_TO_STATIC %d: the object %d is in the statics %d, goes to %d", g_system->getMillis(), cmd->_messageNum, ani->_id, ani->_statics ? ani->_statics->_staticsId : 0, cmd->_messageNum);
+			if (cmd->_messageNum)
+				ani->moveToStaticChain(cmd->_messageNum);
+			debugC(1, kDebugInfo, "INFO t %u MOVE_TO_STATIC: the object %d is now in the statics %d (movement %d)", g_system->getMillis(), ani->_id, ani->_statics ? ani->_statics->_staticsId : 0, ani->_movement ? ani->_movement->_id : 0);
+			if (cmd->_auxParam)
+				ani->_flags |= 4;
+			break;
+		}
+		if (g_ngi->usesXMLProject()) {
+			if (cmd->_auxParam)
+				ani->_flags |= 4;
+			if (!cmd->_messageNum)
+				break;
+		}
 		MessageQueue *mq = ani->getMessageQueue();
-		MessageQueue *mq2 = ani->changeStatics1(cmd->_messageNum);
+		MessageQueue *mq2 = ani->moveToStatic(cmd->_messageNum);
 
-		if (!mq2 || !mq2->getExCommandByIndex(0) || !mq)
+		if (!mq2 || !mq2->getCommandByIndex(0) || !mq)
 			break;
 
 		mq2->_parId = mq->_id;
-		mq2->_flag1 = (cmd->_field_24 == 0);
+		mq2->_flag1 = (cmd->_wait == 0);
 		break;
 	}
-	case 22:
-		if (!g_nmi->_currentScene)
+	case kCmdSetStatic:
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
 		ani->_flags |= 4;
-		ani->changeStatics2(cmd->_messageNum);
+		ani->setStatic(cmd->_messageNum);
 		break;
 
-	case 6:
-		if (!g_nmi->_currentScene)
+	case kCmdHide:
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
 		ani->hide();
 		break;
 
-	case 27:
-		if (!g_nmi->_currentScene || g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param) == nullptr) {
-			ani = g_nmi->accessScene(cmd->_invId)->getStaticANIObject1ById(cmd->_parentId, -1);
+	case kCmdShowFromScene:
+		if (!scene || scene->findAniObjectById(cmd->_parentId, cmd->_param) == nullptr) {
+			ani = g_ngi->findScene(cmd->_invId)->findAniObjectById(cmd->_parentId, -1);
 			if (ani) {
-				ani = new StaticANIObject(ani);
-				g_nmi->_currentScene->addStaticANIObject(ani, 1);
+				ani = new AniObject(ani);
+				scene->addAni(ani, 1);
 			}
 		}
 
 		// fall through
-	case 5:
-		if (g_nmi->_currentScene)
-			ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+	case kCmdShow:
+		if (scene)
+			ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 
 		if (!ani)
 			break;
 
 		if (cmd->_z >= 0)
-			ani->_priority = cmd->_z;
+			ani->_z = cmd->_z;
 
-		ani->show1(cmd->_x, cmd->_y, cmd->_messageNum, cmd->_parId);
+		if (g_ngi->_gameVersion >= 201509) {
+			const bool mirror = cmd->_auxParam < 0 ? (ani->_flags & 8) != 0 : cmd->_auxParam != 0;
+			ani->show1(cmd->_x == -1 ? ani->_x : cmd->_x, cmd->_y == -1 ? ani->_y : cmd->_y, cmd->_messageNum, (cmd->_excFlags & 1) ? 0 : cmd->_parId);
+			ani->_flags = (ani->_flags & ~8) | (mirror ? 8 : 0);
+		} else {
+			ani->show1(cmd->_x, cmd->_y, cmd->_messageNum, cmd->_parId);
+		}
 		break;
 
-	case 10:
-		if (!g_nmi->_currentScene)
+	case kCmdShow2:
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
 		if (cmd->_z >= 0)
-			ani->_priority = cmd->_z;
+			ani->_z = cmd->_z;
 
 		ani->show2(cmd->_x, cmd->_y, cmd->_messageNum, cmd->_parId);
 		break;
 
-	case 7: {
-		if (!g_nmi->_currentScene->_picObjList.size())
+	case kCmdScrollScene: {
+		if (!scene->_pictureObjects.size())
 			break;
 
-		int offX = g_nmi->_scrollSpeed * (cmd->_x / g_nmi->_scrollSpeed);
-		int offY = g_nmi->_scrollSpeed * (cmd->_y / g_nmi->_scrollSpeed);
+		int offX = g_ngi->_scrollSpeed * (cmd->_x / g_ngi->_scrollSpeed);
+		int offY = g_ngi->_scrollSpeed * (cmd->_y / g_ngi->_scrollSpeed);
 
 		if (cmd->_messageNum) {
-			g_nmi->_currentScene->_x = offX - g_nmi->_sceneRect.left;
-			g_nmi->_currentScene->_y = offY - g_nmi->_sceneRect.top;
+			scene->_x = offX - g_ngi->_sceneRect.left;
+			scene->_y = offY - g_ngi->_sceneRect.top;
 
-			if (cmd->_field_24) {
-				g_nmi->_currentScene->_messageQueueId = cmd->_parId;
+			if (cmd->_wait) {
+				scene->_messageQueueId = cmd->_parId;
 			}
 		} else {
-			g_nmi->_sceneRect.translate(offX - g_nmi->_sceneRect.left, offY - g_nmi->_sceneRect.top);
+			g_ngi->_sceneRect.translate(offX - g_ngi->_sceneRect.left, offY - g_ngi->_sceneRect.top);
 
-			g_nmi->_currentScene->_x = 0;
-			g_nmi->_currentScene->_y = 0;
+			scene->_x = 0;
+			scene->_y = 0;
 
-			g_nmi->_currentScene->updateScrolling2();
+			scene->updateScrolling2();
 		}
 		break;
 	}
-	case 34:
-		if (!g_nmi->_currentScene)
+	case kCmdSetFlags:
+		if (!scene)
 			break;
 
-		ani = g_nmi->_currentScene->getStaticANIObject1ById(cmd->_parentId, cmd->_param);
+		ani = scene->findAniObjectById(cmd->_parentId, cmd->_param);
 		if (!ani)
 			break;
 
@@ -732,12 +780,39 @@ int global_messageHandler4(ExCommand *cmd) {
 
 		break;
 
-	case 35:
+	case kCmdSound:
 		global_messageHandler_handleSound(cmd);
 		break;
 
-	case 11:
-	case 12:
+	case kCmdSetScene:
+		g_ngi->_gameLoader->preloadScene(cmd->_parentId, cmd->_messageNum);
+		break;
+	case kCmdSetLogic:
+		g_ngi->setState(cmd->_messageName, cmd->_messageNum);
+		break;
+	case kCmdAddInvItem:
+	case kCmdRemoveInvItem:
+		if (!g_ngi->usesXMLProject())
+			return 0;
+		{
+			// the command holds the item id (ANI_INV_*), the original has its name (CInventory::AddItem)
+			const Common::String itemId = g_ngi->_gameProject->_objectIds.findName(cmd->_parentId);
+			if (cmd->_cmd == kCmdAddInvItem)
+				g_ngi->_inventory->addItem(itemId, 1);
+			else if (InventoryItem *item = g_ngi->_inventory->getItemByName(itemId)) {
+				if (item->_counter)
+					g_ngi->_inventory->removeItem(itemId, -1);
+			}
+		}
+		break;
+	case kCmdUser:
+		if (g_ngi->_gameVersion < 201509)
+			return 0;
+		executeUserCommand(cmd, g_ngi->_globalMessageQueueList->getMessageQueueById(cmd->_parId));
+		break;
+
+	case kCmdUnused11:
+	case kCmdUnused12:
 		break;
 	default:
 		return 0;
@@ -747,30 +822,30 @@ int global_messageHandler4(ExCommand *cmd) {
 	return 1;
 }
 
-int MovGraph::messageHandler(ExCommand *cmd) {
-	if (cmd->_messageKind != 17)
+int MovGraph::messageHandler(Command *cmd) {
+	if (cmd->_cmd != kCmdMessage)
 		return 0;
 
-	if (cmd->_messageNum != 33)
+	if (cmd->_messageNum != kMsgUpdate)
 		return 0;
 
-	StaticANIObject *ani = g_nmi->_currentScene->getStaticANIObject1ById(g_nmi->_gameLoader->_field_FA, -1);
+	AniObject *ani = g_ngi->_currentScene->findAniObjectById(g_ngi->_gameLoader->_heroId, -1);
 
-	if (!getSc2MctlCompoundBySceneId(g_nmi->_currentScene->_sceneId))
+	if (!getSc2MctlCompoundBySceneId(g_ngi->_currentScene->_sceneId))
 		return 0;
 
-	if (getSc2MctlCompoundBySceneId(g_nmi->_currentScene->_sceneId)->_objtype != kObjTypeMovGraph || !ani)
+	if (getSc2MctlCompoundBySceneId(g_ngi->_currentScene->_sceneId)->_objtype != kObjTypeMovGraph || !ani)
 		return 0;
 
-	MovGraph *gr = getSc2MovGraphBySceneId(g_nmi->_currentScene->_sceneId);
+	MovGraph *gr = getSc2MovGraphBySceneId(g_ngi->_currentScene->_sceneId);
 
 	MovGraphLink *link = nullptr;
 	double mindistance = 1.0e10;
 	Common::Point point;
 
 	for (LinkList::iterator i = gr->_links.begin(); i != gr->_links.end(); ++i) {
-		point.x = ani->_ox;
-		point.y = ani->_oy;
+		point.x = ani->_x;
+		point.y = ani->_y;
 
 		double dst = gr->putToLink(&point, *i, 0);
 		if (dst >= 0.0 && dst < mindistance) {
@@ -784,17 +859,17 @@ int MovGraph::messageHandler(ExCommand *cmd) {
 	if (link) {
 		MovGraphNode *node = link->_graphSrc;
 
-		double sq = (ani->_oy - node->_y) * (ani->_oy - node->_y) + (ani->_ox - node->_x) * (ani->_ox - node->_x);
+		double sq = (ani->_y - node->_y) * (ani->_y - node->_y) + (ani->_x - node->_x) * (ani->_x - node->_x);
 		int off = (node->_z >> 16) & 0xFF;
 		double off2 = ((link->_graphDst->_z >> 8) & 0xff) - off;
 
 		top = off + (int)(sqrt(sq) * off2 / link->_length);
 	} else {
-		top = (gr->calcOffset(ani->_ox, ani->_oy)->_z >> 8) & 0xff;
+		top = (gr->findNearestNode(ani->_x, ani->_y)->_z >> 8) & 0xff;
 	}
 
 	if (ani->_movement) {
-		ani->_movement->_currDynamicPhase->_rect.top = 255 - top;
+		ani->_movement->_curPhase->_rect.top = 255 - top;
 		return 0;
 	}
 

@@ -26,7 +26,7 @@
 
 namespace NGI {
 
-class ExCommand;
+class Command;
 
 class StepArray : public CObject {
 	int _currPointIndex;
@@ -43,16 +43,17 @@ class StepArray : public CObject {
 	Common::Point getCurrPoint() const;
 	Common::Point getPoint(int index, int offset) const;
 	bool gotoNextPoint();
+	bool isEndOfSteps() const { return _isEos; }
 	void insertPoints(const PointList &points);
 };
 
-class StaticPhase : public Picture {
+class StaticPhase : public Texture {
  public:
-	int16 _initialCountdown;
+	int16 _delay;     // Extra animation ticks in binary projects.
 	int16 _countdown;
-	int16 _field_68;
+	int16 _messageNum;
 	int16 _field_6A;
-	Common::ScopedPtr<ExCommand> _exCommand;
+	Common::ScopedPtr<Command> _command;
 
   public:
 	StaticPhase();
@@ -61,34 +62,40 @@ class StaticPhase : public Picture {
 
 	virtual Common::String toXML();
 
-	ExCommand *getExCommand() { return _exCommand.get(); }
+	Command *getCommand() { return _command.get(); }
 };
 
-class DynamicPhase : public StaticPhase {
+class Phase : public StaticPhase {
  public:
 	int _someX;
 	int _someY;
+	// XML phases can add both milliseconds and multiples of the movement's loop delay.
+	int _delayMs = 0;
+	int _delayRelative = 0;
+	uint16 _soundId = 0;
+	bool _loopSound = false;
 	Common::Rect _rect;
 	int16 _field_7C;
 	int16 _field_7E;
-	int _dynFlags;
+	int _flags;
 
   public:
-	DynamicPhase();
-	DynamicPhase(DynamicPhase *src, bool reverse);
+	Phase();
+	Phase(Phase *src, bool reverse);
+	void enter(int objectId);
 
 	bool load(MfcArchive &file) override;
 
 	Common::String toXML() override;
 
-	int getDynFlags() { return _dynFlags; }
+	int getDynFlags() { return _flags; }
 };
 
-class Statics : public DynamicPhase {
+class Statics : public Phase {
  public:
  	int16 _staticsId;
 	Common::String _staticsName;
-	Picture _picture;
+	Texture _picture;
 
   public:
 	Statics();
@@ -102,7 +109,7 @@ class Statics : public DynamicPhase {
 	Common::Point getCenter() const;
 };
 
-class StaticANIObject;
+class AniObject;
 
 class Movement : public GameObject {
   public:
@@ -110,71 +117,86 @@ class Movement : public GameObject {
 	int _lastFrameSpecialFlag;
 	int _flipFlag;
 	int _updateFlag1;
-	Statics *_staticsObj1;
-	Statics *_staticsObj2;
-	int _mx;
-	int _my;
-	int _m2x;
-	int _m2y;
-	int _field_50;
-	int _counterMax;
+	Statics *_prevStatic;
+	Statics *_nextStatic;
+	bool _mirrorPrev = false;
+	bool _mirrorNext = false;
+	/** CMovement +62, XML "dxt": compressed textures, sizes count a quarter */
+	bool _dxt = false;
+	/** CMovement +60, +61: starts again when over, plays backwards */
+	bool _cycled = false;
+	bool _reverse = false;
+	int _prevStepX;
+	int _prevStepY;
+	int _nextStepX;
+	int _nextStepY;
+	int _link;
+	int _loopDelay;
 	int _counter;
 	/** a confusing mix of owned and unowned items */
-	Common::Array<DynamicPhase *> _dynamicPhases;
+	Common::Array<Phase *> _phases;
 	int _field_78;
 	PointList _framePosOffsets;
 	Movement *_currMovement;
 	int _field_84;
-	DynamicPhase *_currDynamicPhase;
+	Phase *_curPhase;
 	int _field_8C;
-	int _currDynamicPhaseIndex;
+	int _curFrame;
 	int _field_94;
 
   public:
 	Movement();
 	~Movement() override;
 
-	Movement(Movement *src, StaticANIObject *ani);
-	Movement(Movement *src, int *flag1, int flag2, StaticANIObject *ani);
+	Movement(Movement *src, AniObject *ani);
+	Movement(Movement *src, int *flag1, int flag2, AniObject *ani);
 
 	bool load(MfcArchive &file) override;
-	bool load(MfcArchive &file, StaticANIObject *ani);
+	bool load(MfcArchive &file, AniObject *ani);
 
 	Common::Point getCurrDynamicPhaseXY() const;
 	Common::Point getCenter() const;
-	Dims getDimensionsOfPhase(int phaseIndex) const;
+	Dims getPhaseSize(int phaseIndex) const;
 
-	Common::Point calcSomeXY(int idx, int dynidx);
+	Common::Point getMovementSize(int idx, int dynidx);
+	// 2015 (CMovement::GetMovementSize): displacement of the sprite center, used to plan walks
+	Common::Point getCenterMovementSize(int idx, int dynidx);
+	void getCenterDisplacement(float &dx, float &dy) const;
 
-	void initStatics(StaticANIObject *ani);
+	void initStatics(AniObject *ani);
 	void updateCurrDynamicPhase();
 
 	void setAlpha(int alpha);
 
-	void setDynamicPhaseIndex(int index);
-	DynamicPhase *getDynamicPhaseByIndex(int idx);
+	void setCurFrame(int index);
+	Phase *getPhase(int idx);
 
 	int calcDuration();
 	int countPhasesWithFlag(int maxidx, int flag);
 
 	void removeFirstPhase();
-	bool gotoNextFrame(void (*_callback1)(int, Common::Point *point, int, int), void (*callback2)(int *));
-	bool gotoPrevFrame();
+	bool setNext(void (*_callback1)(int, Common::Point *point, int, int), void (*callback2)(int *), bool mirror = false);
+	bool gotoPrevFrame(bool mirror = false);
+	/** CMovement::SetFrame (EF8B8) */
+	void setFrame(int frame, bool mirror);
 	void gotoFirstFrame();
-	void gotoLastFrame();
+	void setLast();
 
-	void loadPixelData();
-	void freePixelData();
+	/** CMovement::Load and Unload (Android): returns the size loaded / freed (a quarter for "dxt") */
+	uint load();
+	uint unload();
+	/** CMovement::IsTextureLoaded: the texture of the current phase is there */
+	bool isTextureLoaded() const;
 
 	void draw(bool flipFlag, int angle);
 };
 
-class StaticANIObject : public GameObject {
+class AniObject : public GameObject {
  public:
 	Movement *_movement;
 	Statics *_statics;
 	int _shadowsOn;
-	int16 _field_30;
+	int16 _encodedRotation;
 	int16 _field_32;
 	int _field_34;
 	int _initialCounter;
@@ -186,29 +208,34 @@ class StaticANIObject : public GameObject {
 	Common::Array<Statics *> _staticsList;
 	StepArray _stepArray;
 	int16 _field_96;
+	/** the Windows queue id; 0 for _gameVersion >= 201509 (see _queue) */
 	int _messageQueueId;
+	/** CVisibleObject +104 (>= 201509): the queue that moves the object, owned by its scene */
+	MessageQueue *_queue = nullptr;
 	int _messageNum;
 	int _animExFlag;
+	/** CAniObject +168 (_gameVersion >= 201509): the movement started last, kept when it stops */
+	int _lastMovementId = 0;
 	int _counter;
-	int _someDynamicPhaseIndex;
+	int _targetFrame;
 
 public:
 	int16 _sceneId;
 
 public:
-	StaticANIObject();
-	~StaticANIObject() override;
-	StaticANIObject(StaticANIObject *src);
+	AniObject();
+	~AniObject() override;
+	AniObject(AniObject *src);
 
 	bool load(MfcArchive &file) override;
 
-	void setOXY(int x, int y);
-	Statics *getStaticsById(int id);
+	void setPos(int x, int y) override;
+	Statics *getStatic(int id);
 	Statics *getStaticsByName(const Common::String &name);
-	Movement *getMovementById(int id);
+	Movement *getMovement(int id);
 	int getMovementIdById(int itemId) const;
 	Movement *getMovementByName(const Common::String &name);
-	Common::Point getCurrDimensions() const;
+	Common::Point getFullSize() const;
 
 	Common::Point getSomeXY() const;
 
@@ -217,33 +244,60 @@ public:
 	bool isIdle();
 	void setAlpha(int alpha);
 
-	void deleteFromGlobalMessageQueue();
-	bool queueMessageQueue(MessageQueue *msg);
+	void stopQueue();
+	/** the Windows scene code writes _messageQueueId = 0 to free the object */
+	void resetQueue() { _messageQueueId = 0; _queue = nullptr; }
+	/** CVisibleObject::SetQueue (126E70) */
+	bool setQueue(MessageQueue *msg);
 	void restartMessageQueue(MessageQueue *msg);
 	MessageQueue *getMessageQueue();
+	/** CFPController::CanInterruptManQueue */
+	bool canInterruptQueue();
+	/** CFPController::InterruptManQueue (the part of the hero's queue) */
+	void interruptQueue();
 	bool trySetMessageQueue(int msgNum, int qId);
 	void startMQIfIdle(int qId, int flag);
 
 	void initMovements();
-	void loadMovementsPixelData();
-	void freeMovementsPixelData();
+	/** CAniObject::LoadMovements and UnloadMovements (Android), Windows: 0 */
+	uint loadMovements();
+	uint unloadMovements();
+	/** CAniObject::LoadMovement and UnloadMovement: one movement by id */
+	uint loadMovement(int movementId);
+	uint unloadMovement(int movementId);
+	/** CAniObject::Load and Unload (Android): all statics, the current movement if not preloaded */
+	uint load();
+	uint unload();
+	/** CAniObject::IsTextureLoaded */
+	bool isTextureLoaded();
+	/** CAniObject::PushToPreload: copies the movements the scene lacks into it, preloads them */
+	void pushToPreload(Scene *scene);
 	void preloadMovements(MovTable *mt);
 
-	void setSomeDynamicPhaseIndex(int val) { _someDynamicPhaseIndex = val; }
+	void setTargetFrame(int val) { _targetFrame = val; }
 	void adjustSomeXY();
+	void stopCutMovement(const Common::Point &pending);
+	/** CAniObject::StopMovementToPrev (F10F4); `exact` is the original way, not the default:
+	 *  it moved the tutorial man by 440 pixels (movement 11015) */
+	void stopMovementToPrev(bool keepSounds, bool exact = false);
 
-	bool startAnim(int movementId, int messageQueueId, int dynPhaseIdx);
+	/** CAniObject::StartMovement (F0D46); cycled, reverse, startFrame are START_MOVEMENT attributes */
+	bool startMovement(int movementId, int messageQueueId, int dynPhaseIdx, bool mirror = false, bool cycled = false, bool reverse = false, int startFrame = -1);
+	void startMovementWithoutPhases(Movement *movement, bool mirror, bool reverse, int startFrame);
 	bool startAnimEx(int movid, int parId, int flag1, int flag2);
-	void startAnimSteps(int movementId, int messageQueueId, int x, int y, const PointList &points, int someDynamicPhaseIndex);
+	void startSliding(int movementId, int messageQueueId, int x, int y, const PointList &points, int someDynamicPhaseIndex, bool mirror);
 
 	void hide();
 	void show1(int x, int y, int movementId, int mqId);
 	void show2(int x, int y, int movementId, int mqId);
 	void playIdle();
-	void update(int counterdiff);
+	/** CAniObject::Update (F2D7C) */
+	bool update(int counterdiff);
+	/** The movement of the object (update without the queue pointer) */
+	bool updateAnimation(int counterdiff);
 
 	Statics *addReverseStatics(Statics *ani);
-	void draw();
+	void render(Common::Point scroll = Common::Point());
 	void draw2();
 
 	/** ownership of returned object is transferred to caller */
@@ -252,14 +306,39 @@ public:
 	void setSpeed(int speed);
 
 	void updateStepPos();
-	void stopAnim_maybe();
+	/** CAniObject::StopMovement(bool) (F0F28); keepSounds skips sounds and phase commands */
+	void stopMovement(bool keepSounds = false);
+	/** CAniObject::IsSlidingEnd (F0EEE); the end point test for cycled movements is not ported */
+	bool isSlidingEnd(float endX, float endY) const;
 	Common::Point *calcNextStep(Common::Point *point);
 
-	MessageQueue *changeStatics1(int msgNum);
-	void changeStatics2(int objId);
+	MessageQueue *moveToStatic(int msgNum);
+	void setStatic(int objId);
+	/** CAniObject::SetStatic(statics, mirror) (F22BC); the overload without mirror keeps it */
+	void setStatic(int objId, bool mirror);
+	void setStatic(int objId, bool mirror, bool useMirror);
+	/** CAniObject +164: the id of the statics (0 without one) */
+	int getStaticsId() const { return _statics ? _statics->_staticsId : 0; }
+	int getLastMovementId() const;
+	/** CAniObject::GetCurFrame (F112C): the frame of the running movement, -1 without one */
+	int getCurFrame() const;
+	/** CAniObject::SetCurFrame (F0C76); not modelled: keepPhaseTimer, commands of skipped phases */
+	void setCurFrame(int frame, bool keepPhaseTimer = false, bool silent = false);
+	/** CAniObject::FastStartMovement (F0CC4) */
+	bool fastStartMovement(int movementId, bool reverse);
+	/** CAniObject::MoveToStatic (F1B0C), Android; moveToStatic(int) is the Windows version */
+	void moveToStaticChain(int staticsId);
+	/** CAniObject::GetLinkedMovements (F1770): a new queue (caller owns it), null while moving */
+	MessageQueue *getLinkedMovements(int fromStaticsId, int toStaticsId);
+	/** CAniObject::IsExistLinkedMovements (F1ED8) */
+	bool isExistLinkedMovements(int fromStaticsId, int toStaticsId);
+	/** the search of GetLinkedMovements, IsExistLinkedMovements and MoveToStatic */
+	bool findLinkedChain(int fromStaticsId, int toStaticsId, Common::Array<Movement *> &chain);
+	/** CAniObject::FindMovementsBeginStatic (F15EC) */
+	Common::Array<Movement *> findMovementsBeginStatic(int excludedMovementId, int fromStaticsId, int toStaticsId, Common::Array<Movement *> visited, bool ignoreLink);
 
 	bool getPixelAtPos(int x, int y, uint32 *pixel, bool hitOnly = false);
-	bool isPixelHitAtPos(int x, int y);
+	bool hit(int x, int y);
 };
 
 } // End of namespace NGI

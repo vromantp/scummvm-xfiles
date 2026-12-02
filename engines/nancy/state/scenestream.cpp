@@ -33,6 +33,7 @@
 
 #include "engines/nancy/ui/viewport.h"
 #include "engines/nancy/ui/ndui/button.h"
+#include "engines/nancy/ui/ndui/manager.h"
 
 #ifdef ENABLE_NANCY_V4
 #include "engines/nancy/script/records.h"
@@ -48,7 +49,7 @@ void StreamFlags::read(Common::SeekableReadStream &stream) {
 	lifetime = stream.readByte();
 	capturesInput = stream.readByte();
 	runsFirst = stream.readByte();
-	stream.skip(1);	// Unknown
+	restartsParent = stream.readByte();
 	zOffset = stream.readSint32LE();
 }
 
@@ -101,7 +102,7 @@ bool SceneStream::loadNextScene() {
 void SceneStream::processRecords() {
 #ifdef ENABLE_NANCY_V4
 	if (_scriptScene) {
-		_scriptScene->run(NancySceneState.getFrameSeconds());
+		_scriptScene->run(NancySceneState.getStreamFrameSeconds(getName()));
 		return;
 	}
 #endif
@@ -227,6 +228,10 @@ void SceneStream::beginScene() {
 	}
 
 	debugC(0, kDebugScene, "Stream %s: loading scene %s, frame %u", _name.c_str(), _sceneName.c_str(), _nextFrameID);
+
+	if (NancySceneState.getNDUI()) {
+		NancySceneState.getNDUI()->requestAutosave();
+	}
 }
 
 void SceneStream::loadBackground(const Common::Path &videoFile) {
@@ -235,6 +240,8 @@ void SceneStream::loadBackground(const Common::Path &videoFile) {
 	_background->setZOrder(_background->getZOrder() + _zOffset);
 #ifdef ENABLE_NANCY_V4
 	if (_scriptScene) {
+		_background->setLayer(Script::RecordGraphic::getScriptLayer(_scriptScene->getZOffset()));
+		_background->setExactZ(Script::RecordGraphic::getBackgroundExactZ());
 		_background->setZOrder(Script::RecordGraphic::getBackgroundZOrder(_scriptScene->getZOffset()));
 	}
 #endif
@@ -499,13 +506,31 @@ SceneStream *SceneStreamManager::find(const Common::String &name) const {
 	return nullptr;
 }
 
+bool SceneStreamManager::hasJustEnded(const Common::String &name) const {
+	for (const SceneStream *stream : _streams) {
+		if (stream && stream->isEnded() && stream->getName().equalsIgnoreCase(name)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 void SceneStreamManager::begin(const Common::String &name, const Common::String &sceneName, uint16 frameID, const StreamFlags &flags) {
 	if (find(name)) {
 		// Already running
 		return;
 	}
 
-	int32 zOffset = flags.zOffset + (_running ? _running->getZOffset() : 0);
+	// Nancy19 to Nancy20 put a stream that doesn't take the input with the main
+	// stream, whichever stream began it
+	const GameType gameType = g_nancy->getGameType();
+	const bool isWithMainStream = gameType >= kGameTypeNancy19 && gameType < kGameTypeNancyDossier2 && !flags.capturesInput;
+	int32 zOffset = flags.zOffset;
+	if (_running && !isWithMainStream) {
+		zOffset += _running->getZOffset();
+	}
+
 	SceneStream *stream = new SceneStream(name, flags, zOffset);
 	stream->changeScene(sceneName, frameID);
 
@@ -528,6 +553,7 @@ void SceneStreamManager::begin(const Common::String &name, const Common::String 
 	SceneStream::Child child;
 	child.name = name;
 	child.lifetime = flags.lifetime;
+	child.restartsParent = flags.restartsParent;
 	if (_running) {
 		_running->_children.push_back(child);
 	} else {
@@ -573,6 +599,58 @@ void SceneStreamManager::endChildren(const Common::Array<SceneStream::Child> &ch
 	}
 }
 
+bool SceneStreamManager::hasSceneChange() const {
+	for (const SceneStream *stream : _streams) {
+		if (stream && !stream->isEnded() && stream->hasNextScene()) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool SceneStreamManager::removeChild(Common::Array<SceneStream::Child> &children, const Common::String &name, bool &restartsParent) {
+	for (uint i = 0; i < children.size(); ++i) {
+		if (children[i].name.equalsIgnoreCase(name)) {
+			restartsParent = children[i].restartsParent;
+			children.remove_at(i);
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void SceneStreamManager::restartParentOf(const Common::String &name) {
+	bool restartsParent = false;
+	Common::String parentName;
+	if (removeChild(_mainStreamChildren, name, restartsParent)) {
+		parentName = getMainStreamName();
+	} else {
+		for (SceneStream *stream : _streams) {
+			if (stream && !stream->isEnded() && removeChild(stream->_children, name, restartsParent)) {
+				parentName = stream->getName();
+				break;
+			}
+		}
+	}
+
+	if (!restartsParent || parentName.empty()) {
+		return;
+	}
+
+	// The scenes of Nancy17 and Nancy18 go by number
+	if (g_nancy->getGameType() < kGameTypeNancy19) {
+		SceneStream *parent = find(parentName);
+		SceneChangeDescription scene = parent ? parent->getSceneInfo() : NancySceneState.getSceneInfo();
+		scene.continueSceneSound = kContinueSceneSound;
+		changeScene(parentName, scene);
+		return;
+	}
+
+	changeScene(parentName, getSceneName(parentName), (uint16)MAX(getSceneFrame(parentName), 0));
+}
+
 void SceneStreamManager::changeScene(const Common::String &name, const SceneChangeDescription &sceneDescription) {
 	SceneStream *stream = name.empty() ? _running : find(name);
 	if (stream) {
@@ -585,7 +663,7 @@ void SceneStreamManager::changeScene(const Common::String &name, const SceneChan
 		_running = nullptr;
 		NancySceneState.changeScene(sceneDescription);
 		_running = running;
-	} else {
+	} else if (!hasJustEnded(name)) {
 		warning("Tried to change the scene of stream %s, which is not running", name.c_str());
 	}
 }
@@ -602,7 +680,9 @@ void SceneStreamManager::changeScene(const Common::String &name, const Common::S
 		NancySceneState.changeScene(sceneName, frameID);
 		_running = running;
 #endif
-	} else {
+	} else if (!hasJustEnded(name)) {
+		// A stream can end itself and change its scene in the same frame, like
+		// Dossier1 scene 1003 when its phone message is done
 		warning("Tried to change the scene of stream %s, which is not running", name.c_str());
 	}
 }
@@ -672,6 +752,14 @@ static void returnViewedItem(const Common::String &streamName) {
 	}
 }
 
+void SceneStreamManager::onPause(bool isPaused) {
+	for (SceneStream *stream : _streams) {
+		if (stream) {
+			stream->onPause(isPaused);
+		}
+	}
+}
+
 void SceneStreamManager::process() {
 	if (_streams.empty()) {
 		NancySceneState.processMainStream();
@@ -707,6 +795,7 @@ void SceneStreamManager::process() {
 
 	for (uint i = 0; i < _streams.size(); ) {
 		if (_streams[i] && _streams[i]->isEnded()) {
+			restartParentOf(_streams[i]->getName());
 			_streams[i]->endScene();
 			returnViewedItem(_streams[i]->getName());
 			delete _streams[i];
@@ -725,19 +814,22 @@ void SceneStreamManager::process() {
 
 // Returns whether a stream kept the input to itself
 bool SceneStreamManager::handleInput(NancyInput &input, bool beforeMainStream) {
-	const Common::Array<SceneStream *> streams = _streams;
+	// The frontmost stream gets the input first, so one that takes it keeps it
+	// from the ones behind: the map of Lights, Camera, Curses from the journal
+	// that opens it. Streams at the same z go in the order they began.
+	Common::Array<SceneStream *> streams;
 	bool isBeforeMainStream = true;
 
-	for (SceneStream *stream : streams) {
+	for (SceneStream *stream : _streams) {
 		if (!stream) {
 			isBeforeMainStream = false;
 			continue;
 		}
 
-		// From Nancy21 on, a stream drawn in front of the main one gets the
-		// mouse before it too, like the phone
+		// From Resorting to Danger on, a stream drawn in front of the main one
+		// gets the mouse before it too, like the phone
 		bool isInFront = isBeforeMainStream;
-		if (g_nancy->getGameType() >= kGameTypeNancy21 && stream->getZOffset() > 0) {
+		if (g_nancy->getGameType() >= kGameTypeNancyDossier2 && stream->getZOffset() > 0) {
 			isInFront = true;
 		}
 
@@ -745,6 +837,15 @@ bool SceneStreamManager::handleInput(NancyInput &input, bool beforeMainStream) {
 			continue;
 		}
 
+		uint i = 0;
+		while (i < streams.size() && streams[i]->getZOffset() >= stream->getZOffset()) {
+			++i;
+		}
+
+		streams.insert_at(i, stream);
+	}
+
+	for (SceneStream *stream : streams) {
 		_running = stream;
 		stream->handleInput(input);
 		_running = nullptr;
@@ -765,6 +866,9 @@ void SceneStreamManager::clear() {
 	_streams.clear();
 	_mainStreamChildren.clear();
 	_environment.clear();
+#ifdef ENABLE_NANCY_V5
+	_isViewportLocked = false;
+#endif
 
 	if (g_nancy->getGameType() >= kGameTypeNancy17) {
 		// The main stream
@@ -911,8 +1015,19 @@ void SceneStreamManager::restore() {
 			continue;
 		}
 
-		// Loading the scene has already started some of them
-		if (find(saved.name) || saved.sceneName.empty()) {
+		// Loading the scene has already started some of them, like the stream of the
+		// environment. The streams that it started before the save still end with it.
+		SceneStream *running = find(saved.name);
+		if (running) {
+			for (const SceneStream::Child &child : saved.children) {
+				bool restartsParent = false;
+				removeChild(running->_children, child.name, restartsParent);
+				running->_children.push_back(child);
+			}
+			continue;
+		}
+
+		if (saved.sceneName.empty()) {
 			continue;
 		}
 

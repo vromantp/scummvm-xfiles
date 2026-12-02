@@ -21,12 +21,12 @@
 
 #include "ngi/ngi.h"
 
-#include "ngi/objectnames.h"
-#include "ngi/constants.h"
+#include "ngi/fullpipe/objectnames.h"
+#include "ngi/fullpipe/constants.h"
 
 #include "ngi/gameloader.h"
 #include "ngi/motion.h"
-#include "ngi/scenes.h"
+#include "ngi/fullpipe/scenes.h"
 #include "ngi/statics.h"
 
 #include "ngi/interaction.h"
@@ -40,67 +40,67 @@ void scene13_whirlgigCallback(int *phase) {
 }
 
 void scene13_initScene(Scene *sc) {
-	g_vars->scene13_whirlgig = sc->getStaticANIObject1ById(ANI_WHIRLGIG_13, -1);
-	g_vars->scene13_guard = sc->getStaticANIObject1ById(ANI_STOROZH, -1);
-	g_vars->scene13_handleR = sc->getStaticANIObject1ById(ANI_HANDLE_R, -1);
-	g_vars->scene13_handleL = sc->getStaticANIObject1ById(ANI_HANDLE_L, -1);
-	g_vars->scene13_bridge = sc->getStaticANIObject1ById(ANI_BRIDGE, -1);
+	g_vars->scene13_whirlgig = sc->findAniObjectById(ANI_WHIRLGIG_13, -1);
+	g_vars->scene13_guard = sc->findAniObjectById(ANI_STOROZH, -1);
+	g_vars->scene13_handleR = sc->findAniObjectById(ANI_HANDLE_R, -1);
+	g_vars->scene13_handleL = sc->findAniObjectById(ANI_HANDLE_L, -1);
+	g_vars->scene13_bridge = sc->findAniObjectById(ANI_BRIDGE, -1);
 	g_vars->scene13_guardDirection = true;
 
-	MovGraphLink *lnk = getSc2MctlCompoundBySceneId(sc->_sceneId)->getLinkByName(sO_Bridge);
-	Scene *oldsc = g_nmi->_currentScene;
+	MovGraphLink *lnk = getSc2MctlCompoundBySceneId(sc->_sceneId)->getGraphLink(sO_Bridge);
+	Scene *oldsc = g_ngi->_currentScene;
 
-	g_nmi->_currentScene = sc;
+	g_ngi->_currentScene = sc;
 
-	if (g_nmi->getObjectState(sO_Bridge) == g_nmi->getObjectEnumState(sO_Bridge, sO_Convoluted)) {
-		g_vars->scene13_bridge->changeStatics2(ST_BDG_CLOSED);
+	if (g_ngi->getStateId(sO_Bridge) == g_ngi->getStateValue(sO_Bridge, sO_Convoluted)) {
+		g_vars->scene13_bridge->setStatic(ST_BDG_CLOSED);
 
 		lnk->_flags |= 0x20000000u;
 
-		g_nmi->playSound(SND_13_018, 1);
+		g_ngi->playSound(SND_13_018, 1);
 
 		g_vars->scene13_whirlgig->_callback2 = nullptr; // Really NULL
 	} else {
-		g_vars->scene13_bridge->changeStatics2(ST_BDG_OPEN2);
+		g_vars->scene13_bridge->setStatic(ST_BDG_OPEN2);
 
 		lnk->_flags &= 0xDFFFFFFF;
 
-		g_vars->scene13_whirlgig->stopAnim_maybe();
+		g_vars->scene13_whirlgig->stopMovement();
 		g_vars->scene13_whirlgig->_callback2 = scene13_whirlgigCallback;
-		g_vars->scene13_whirlgig->startAnim(MV_WHR13_SPIN, 0, -1);
+		g_vars->scene13_whirlgig->startMovement(MV_WHR13_SPIN, 0, -1);
 
 		if (g_vars->scene13_whirlgig->_movement)
-			g_vars->scene13_whirlgig->_movement->setDynamicPhaseIndex(30);
+			g_vars->scene13_whirlgig->_movement->setCurFrame(30);
 
-		g_nmi->playSound(SND_13_037, 1);
+		g_ngi->playSound(SND_13_037, 1);
 	}
 
 	g_vars->scene13_bridge->_flags &= 0xFFFD;
 
-	g_nmi->_currentScene = oldsc;
+	g_ngi->_currentScene = oldsc;
 
-	g_nmi->initArcadeKeys("SC_13");
+	g_ngi->initArcadeKeys("SC_13");
 }
 
 void sceneHandler13_openBridge() {
 	Movement *mov = g_vars->scene13_bridge->_movement;
-	g_nmi->setObjectState(sO_Bridge, g_nmi->getObjectEnumState(sO_Bridge, sO_IsFree));
+	g_ngi->setState(sO_Bridge, g_ngi->getStateValue(sO_Bridge, sO_IsFree));
 
 	if (mov && mov->_id == MV_BDG_CLOSE) {
 		int sz;
 
 		if (mov->_currMovement)
-			sz = mov->_currMovement->_dynamicPhases.size();
+			sz = mov->_currMovement->_phases.size();
 		else
-			sz = mov->_dynamicPhases.size();
+			sz = mov->_phases.size();
 
-		g_vars->scene13_bridge->changeStatics2(ST_BDG_CLOSED);
-		g_vars->scene13_bridge->startAnim(MV_BDG_OPEN, 0, -1);
+		g_vars->scene13_bridge->setStatic(ST_BDG_CLOSED);
+		g_vars->scene13_bridge->startMovement(MV_BDG_OPEN, 0, -1);
 
-		mov->setDynamicPhaseIndex(sz - mov->_currDynamicPhaseIndex);
+		mov->setCurFrame(sz - mov->_curFrame);
 	} else {
-		g_vars->scene13_bridge->changeStatics2(ST_BDG_CLOSED);
-		g_vars->scene13_bridge->startAnim(MV_BDG_OPEN, 0, -1);
+		g_vars->scene13_bridge->setStatic(ST_BDG_CLOSED);
+		g_vars->scene13_bridge->startMovement(MV_BDG_OPEN, 0, -1);
 	}
 }
 
@@ -108,25 +108,25 @@ void sceneHandler13_testClose() {
 	int id = g_vars->scene13_handleL->_statics->_staticsId;
 
 	if (id == ST_HDLL_UP)
-		chainQueue(QU_SC13_CLOSEFAIL, 1);
+		runQueue(QU_SC13_CLOSEFAIL, 1);
 	else if (id == ST_HDLL_FIRECAN || id == ST_HDLL_HAMMER)
-		chainQueue(QU_SC13_CLOSESUCCESS, 1);
+		runQueue(QU_SC13_CLOSESUCCESS, 1);
 }
 
 void sceneHandler13_testOpen() {
 	switch (g_vars->scene13_handleR->_statics->_staticsId) {
 	case ST_HDLR_DOWN:
-		chainQueue(QU_SC13_OPENFAIL, 1);
+		runQueue(QU_SC13_OPENFAIL, 1);
 		break;
 
 	case ST_HDLR_DOWN_GUM:
-		chainQueue(QU_SC13_OPENSUCCESS, 1);
+		runQueue(QU_SC13_OPENSUCCESS, 1);
 		break;
 
 	case ST_HDLR_GUM:
-		g_vars->scene13_handleR->changeStatics2(ST_HDLR_DOWN_GUM);
+		g_vars->scene13_handleR->setStatic(ST_HDLR_DOWN_GUM);
 
-		chainQueue(QU_SC13_OPENSUCCESS, 1);
+		runQueue(QU_SC13_OPENSUCCESS, 1);
 		break;
 
 	default:
@@ -141,58 +141,58 @@ void sceneHandler13_closeBridge() {
 		int sz;
 
 		if (mov->_currMovement)
-			sz = mov->_currMovement->_dynamicPhases.size();
+			sz = mov->_currMovement->_phases.size();
 		else
-			sz = mov->_dynamicPhases.size();
+			sz = mov->_phases.size();
 
-		g_vars->scene13_bridge->changeStatics2(ST_BDG_OPEN2);
-		g_vars->scene13_bridge->startAnim(MV_BDG_CLOSE, 0, -1);
+		g_vars->scene13_bridge->setStatic(ST_BDG_OPEN2);
+		g_vars->scene13_bridge->startMovement(MV_BDG_CLOSE, 0, -1);
 
-		mov->setDynamicPhaseIndex(sz - mov->_currDynamicPhaseIndex);
+		mov->setCurFrame(sz - mov->_curFrame);
 	} else {
-		g_vars->scene13_bridge->changeStatics2(ST_BDG_OPEN2);
-		g_vars->scene13_bridge->startAnim(MV_BDG_CLOSE, 0, -1);
+		g_vars->scene13_bridge->setStatic(ST_BDG_OPEN2);
+		g_vars->scene13_bridge->startMovement(MV_BDG_CLOSE, 0, -1);
 	}
 }
 
 void sceneHandler13_closeFast() {
-	g_vars->scene13_bridge->changeStatics2(ST_BDG_OPEN2);
-	g_vars->scene13_bridge->startAnim(MV_BDG_CLOSE, 0, -1);
-	g_vars->scene13_bridge->_movement->setDynamicPhaseIndex(21);
+	g_vars->scene13_bridge->setStatic(ST_BDG_OPEN2);
+	g_vars->scene13_bridge->startMovement(MV_BDG_CLOSE, 0, -1);
+	g_vars->scene13_bridge->_movement->setCurFrame(21);
 }
 
 void sceneHandler13_stopWhirlgig() {
 	g_vars->scene13_whirlgig->_callback2 = scene13_whirlgigCallback;
 
-	g_nmi->stopAllSoundInstances(SND_13_018);
-	g_nmi->playSound(SND_13_033, 0);
-	g_nmi->playSound(SND_13_037, 1);
+	g_ngi->stopAllSoundInstances(SND_13_018);
+	g_ngi->playSound(SND_13_033, 0);
+	g_ngi->playSound(SND_13_037, 1);
 }
 
 void sceneHandler13_startWhirlgig() {
 	g_vars->scene13_whirlgig->_callback2 = nullptr; // Really NULL
 
-	g_nmi->playSound(SND_13_018, 1);
-	g_nmi->playSound(SND_13_034, 0);
+	g_ngi->playSound(SND_13_018, 1);
+	g_ngi->playSound(SND_13_034, 0);
 
-	g_nmi->stopAllSoundInstances(SND_13_037);
+	g_ngi->stopAllSoundInstances(SND_13_037);
 }
 
 void sceneHandler13_openFast() {
-	g_vars->scene13_bridge->changeStatics2(ST_BDG_CLOSED);
-	g_vars->scene13_bridge->startAnim(MV_BDG_OPEN, 0, -1);
-	g_vars->scene13_bridge->_movement->setDynamicPhaseIndex(15);
+	g_vars->scene13_bridge->setStatic(ST_BDG_CLOSED);
+	g_vars->scene13_bridge->startMovement(MV_BDG_OPEN, 0, -1);
+	g_vars->scene13_bridge->_movement->setCurFrame(15);
 }
 
 void sceneHandler13_uneatGum() {
-	BehaviorMove *beh = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(g_vars->scene13_guard, ST_STR_RIGHT, QU_STR_CHEW);
+	BehaviorMove *beh = g_ngi->_behaviorManager->getAniQueue(g_vars->scene13_guard, ST_STR_RIGHT, QU_STR_CHEW);
 
 	if (beh) {
 		beh->_percent = 0;
 		beh->_delay = 36;
 	}
 
-	beh = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(g_vars->scene13_guard, ST_STR_RIGHT, QU_STR_PLUU);
+	beh = g_ngi->_behaviorManager->getAniQueue(g_vars->scene13_guard, ST_STR_RIGHT, QU_STR_PLUU);
 	if (beh) {
 		beh->_percent = 0;
 		beh->_delay = 36;
@@ -200,7 +200,7 @@ void sceneHandler13_uneatGum() {
 }
 
 void sceneHandler13_eatGum() {
-	BehaviorMove *beh = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(g_vars->scene13_guard, ST_STR_RIGHT, QU_STR_CHEW);
+	BehaviorMove *beh = g_ngi->_behaviorManager->getAniQueue(g_vars->scene13_guard, ST_STR_RIGHT, QU_STR_CHEW);
 
 	if (beh) {
 		beh->_percent = 10922;
@@ -209,10 +209,10 @@ void sceneHandler13_eatGum() {
 }
 
 void sceneHandler13_updateBridge() {
-	MovGraphLink *lnk = getCurrSceneSc2MotionController()->getLinkByName(sO_Bridge);
+	MovGraphLink *lnk = getCurrSceneSc2MotionController()->getGraphLink(sO_Bridge);
 
 	if (lnk) {
-		if (g_nmi->getObjectState(sO_Bridge) == g_nmi->getObjectEnumState(sO_Bridge, sO_Convoluted))
+		if (g_ngi->getStateId(sO_Bridge) == g_ngi->getStateValue(sO_Bridge, sO_Convoluted))
 			lnk->_flags |= 0x20000000;
 		else
 			lnk->_flags &= 0xDFFFFFFF;
@@ -220,7 +220,7 @@ void sceneHandler13_updateBridge() {
 }
 
 void sceneHandler13_showGum() {
-	chainQueue(QU_SC13_SHOWGUM, 0);
+	runQueue(QU_SC13_SHOWGUM, 0);
 }
 
 void sceneHandler13_setBehFlag(BehaviorMove *beh, bool flag) {
@@ -236,11 +236,11 @@ void sceneHandler13_setBehFlag(BehaviorMove *beh, bool flag) {
 }
 
 void sceneHandler13_walkForward(bool flag) {
-	BehaviorMove *beh = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(g_vars->scene13_guard, ST_STR_RIGHT, QU_STR_RTOL);
+	BehaviorMove *beh = g_ngi->_behaviorManager->getAniQueue(g_vars->scene13_guard, ST_STR_RIGHT, QU_STR_RTOL);
 
 	sceneHandler13_setBehFlag(beh, flag);
 
-	beh = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(g_vars->scene13_guard, ST_STR_LEFT, QU_STR_TURNR);
+	beh = g_ngi->_behaviorManager->getAniQueue(g_vars->scene13_guard, ST_STR_LEFT, QU_STR_TURNR);
 
 	sceneHandler13_setBehFlag(beh, flag);
 
@@ -248,19 +248,19 @@ void sceneHandler13_walkForward(bool flag) {
 }
 
 void sceneHandler13_walkBackward(bool flag) {
-	BehaviorMove *beh = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(g_vars->scene13_guard, ST_STR_RIGHT|0x4000, QU_STR_LTOR);
+	BehaviorMove *beh = g_ngi->_behaviorManager->getAniQueue(g_vars->scene13_guard, ST_STR_RIGHT|0x4000, QU_STR_LTOR);
 
 	sceneHandler13_setBehFlag(beh, flag);
 
-	beh = g_nmi->_behaviorManager->getBehaviorMoveByMessageQueueDataId(g_vars->scene13_guard, ST_STR_LEFT|0x4000, QU_STR_TURNR_L);
+	beh = g_ngi->_behaviorManager->getAniQueue(g_vars->scene13_guard, ST_STR_LEFT|0x4000, QU_STR_TURNR_L);
 
 	sceneHandler13_setBehFlag(beh, flag);
 
 	beh->_flags &= 0xFE;
 }
 
-int sceneHandler13(ExCommand *cmd) {
-	if (cmd->_messageKind != 17)
+int sceneHandler13(Command *cmd) {
+	if (cmd->_cmd != kCmdMessage)
 		return 0;
 
 	switch(cmd->_messageNum) {
@@ -316,43 +316,43 @@ int sceneHandler13(ExCommand *cmd) {
 		sceneHandler13_showGum();
 		break;
 
-	case 29:
+	case kMsgLButtonDown:
 		{
-			StaticANIObject *ani = g_nmi->_currentScene->getStaticANIObjectAtPos(cmd->_sceneClickX, cmd->_sceneClickY);
+			AniObject *ani = g_ngi->_currentScene->findAniObjectAtPos(cmd->_sceneClickX, cmd->_sceneClickY);
 
-			if (!ani || !canInteractAny(g_nmi->_aniMan, ani, cmd->_param)) {
-				int picId = g_nmi->_currentScene->getPictureObjectIdAtPos(cmd->_sceneClickX, cmd->_sceneClickY);
-				PictureObject *pic = g_nmi->_currentScene->getPictureObjectById(picId, 0);
+			if (!ani || !canInteractAny(g_ngi->_aniMan, ani, cmd->_param)) {
+				int picId = g_ngi->_currentScene->getPictureObjectIdAtPos(cmd->_sceneClickX, cmd->_sceneClickY);
+				PictureObject *pic = g_ngi->_currentScene->findPictureObjectById(picId, 0);
 
-				if (!pic || !canInteractAny(g_nmi->_aniMan, pic, cmd->_param)) {
-					if ((g_nmi->_sceneRect.right - cmd->_sceneClickX < 47
-						 && g_nmi->_sceneRect.right < g_nmi->_sceneWidth - 1)
-						|| (cmd->_sceneClickX - g_nmi->_sceneRect.left < 47 && g_nmi->_sceneRect.left > 0)) {
-						g_nmi->processArcade(cmd);
+				if (!pic || !canInteractAny(g_ngi->_aniMan, pic, cmd->_param)) {
+					if ((g_ngi->_sceneRect.right - cmd->_sceneClickX < 47
+						 && g_ngi->_sceneRect.right < g_ngi->_sceneWidth - 1)
+						|| (cmd->_sceneClickX - g_ngi->_sceneRect.left < 47 && g_ngi->_sceneRect.left > 0)) {
+						g_ngi->processArcade(cmd);
 					}
 				}
 			}
 		}
 		break;
 
-	case 33:
+	case kMsgUpdate:
 		{
 			int res = 0;
 			int x;
 
-			if (g_nmi->_aniMan2) {
-				x = g_nmi->_aniMan2->_ox;
+			if (g_ngi->_aniMan2) {
+				x = g_ngi->_aniMan2->_x;
 				g_vars->scene13_dudeX = x;
 
-				if (x < g_nmi->_sceneRect.left + 200)
-					g_nmi->_currentScene->_x = x - g_nmi->_sceneRect.left - 300;
+				if (x < g_ngi->_sceneRect.left + 200)
+					g_ngi->_currentScene->_x = x - g_ngi->_sceneRect.left - 300;
 
-				if (x > g_nmi->_sceneRect.right - 200)
-					g_nmi->_currentScene->_x = x - g_nmi->_sceneRect.right + 300;
+				if (x > g_ngi->_sceneRect.right - 200)
+					g_ngi->_currentScene->_x = x - g_ngi->_sceneRect.right + 300;
 
 				res = 1;
 
-				g_nmi->sceneAutoScrolling();
+				g_ngi->sceneAutoScrolling();
 			} else {
 				x = g_vars->scene13_dudeX;
 			}
@@ -364,8 +364,8 @@ int sceneHandler13(ExCommand *cmd) {
 
 					g_vars->scene13_guardDirection = false;
 
-					g_nmi->_behaviorManager->updateBehaviors();
-					g_nmi->startSceneTrack();
+					g_ngi->_behaviorManager->update();
+					g_ngi->startSceneTrack();
 
 					return res;
 				}
@@ -376,8 +376,8 @@ int sceneHandler13(ExCommand *cmd) {
 				g_vars->scene13_guardDirection = true;
 			}
 
-			g_nmi->_behaviorManager->updateBehaviors();
-			g_nmi->startSceneTrack();
+			g_ngi->_behaviorManager->update();
+			g_ngi->startSceneTrack();
 
 			return res;
 		}

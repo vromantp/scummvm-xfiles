@@ -96,8 +96,7 @@ bool rClearBuffers(char flags) {
 	//bool clearBack = flags & rCLEARBACKBUFFER;
 	bool clearScreen = flags & rCLEARSCREENBUFFER;
 
-	// Picking green to make the clear color easy to spot.
-	glClearColor(0, 1, 0, 1);
+	glClearColor(0, 0, 0, 1);
 	GLbitfield mask = (clearStencil ? GL_STENCIL_BUFFER_BIT : 0) | (clearDepth ? GL_DEPTH_BUFFER_BIT : 0) | (clearScreen ? GL_COLOR_BUFFER_BIT : 0);
 	glClear(mask);
 	return checkGlError("rClearBuffers");
@@ -118,8 +117,29 @@ uint16 rRGBAToTextureFormat(unsigned int r, unsigned int g, unsigned int b, unsi
 }
 
 bool rSetMovieFrame(MaterialPtr mat, uint32 dwCurrFrame) {
-	warning("STUBBED: rSetMovieFrame");
-	return false;
+	if (!mat)
+		return false;
+
+	if (dwCurrFrame == 0xFFFF) {
+		mat->clearFlag(T3D_MATERIAL_MOVIEPAUSED);
+		return true;
+	}
+
+	mat->addProperty(T3D_MATERIAL_MOVIEPAUSED);
+
+	if (!mat->Movie)
+		error("No movie set in Material");
+	mat->Movie->_startTime = 0;
+
+	if (mat->Movie->_numFrames == 0)
+		error("0 sized movie");
+
+	// The original doesn't range check; clamp to avoid reading past the
+	// frame table.
+	if (dwCurrFrame >= mat->Movie->_numFrames)
+		dwCurrFrame = mat->Movie->_numFrames - 1;
+
+	return mat->Movie->setFrame(dwCurrFrame);
 }
 
 int rCreateSurface(unsigned int dimx, unsigned int dimy, unsigned char flags) {
@@ -175,13 +195,15 @@ void rReleaseAllTextures(unsigned int NotFlags) {
 }
 
 void rSetBitmapName(unsigned int id, const char *s) {
-	error("STUBBED: rSetBitmapName");
+	if (_vm && _vm->_renderer && id < MAX_BITMAP_LIST)
+		_vm->_renderer->_bitmapList.bitmaps[id].name = s;
 	return;
 }
 
 uint32 rGetMovieFrame(MaterialPtr mat) {
-	error("STUBBED: rGetMovieFrame");
-	return 0;
+	if (!mat || !mat->Movie)
+		return 0;
+	return mat->Movie->_curFrame;
 }
 
 

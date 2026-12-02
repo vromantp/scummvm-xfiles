@@ -77,6 +77,9 @@ void BoyzEngine::runBeforeArcade(ArcadeShooting *arc) {
 	_currentActor = 0;
 	updateFromScript();
 	_shootsDestroyed.clear();
+	_maxHealth = getHitPoints(getTerritory(_currentLevel)) * 10;
+	if (_previousHealth > _maxHealth)
+		_previousHealth = _maxHealth;
 	_health = _previousHealth;
 	_selectedCorrectBox = 0;
 }
@@ -269,7 +272,16 @@ void BoyzEngine::drawAmmo() {
 
 	Common::Rect ammoBarBox(320 - int(_ammo * w), 0, 320, _ammoBar[_currentActor].h / 2);
 	uint32 c = kHypnoColorGreen; // green
-	_compositeSurface->fillRect(ammoBarBox, c);
+	bool visible = true;
+
+	// Last bullet: red and blinking
+	if (_ammo == 1) {
+		c = kHypnoColorRed;
+		visible = (g_system->getMillis() / 150) % 2 == 0;
+	}
+
+	if (visible)
+		_compositeSurface->fillRect(ammoBarBox, c);
 
 	drawImage(_ammoBar[_currentActor], 320 - _ammoBar[_currentActor].w, 0, true);
 	for (int i = 1; i < _weaponMaxAmmo[_currentWeapon]; i++) {
@@ -613,7 +625,9 @@ bool BoyzEngine::shoot(const Common::Point &mousePos, ArcadeShooting *arc, bool 
 				_background->decoder->pauseVideo(true);
 				MVideo video(_shoots[i].additionalVideo, Common::Point(0, 0), false, true, false);
 				disableCursor();
+				_mixer->setChannelVolume(_musicHandle, Audio::Mixer::kMaxChannelVolume / 3);
 				runIntro(video);
+				_mixer->setChannelVolume(_musicHandle, Audio::Mixer::kMaxChannelVolume);
 				defaultCursor();
 
 				if (_shoots[i].waitForClickAfterInteraction > 0) {

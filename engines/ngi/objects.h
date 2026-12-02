@@ -22,42 +22,42 @@
 #ifndef NGI_OBJECTS_H
 #define NGI_OBJECTS_H
 
+#include "common/hashmap.h"
 #include "common/ptr.h"
 #include "ngi/utils.h"
 
 namespace NGI {
 
 class MessageQueue;
+class Scene;
 class SceneTagList;
 
-class GameProject : public CObject {
- public:
-	int _field_4;
-	Common::String _headerFilename;
-	Common::ScopedPtr<SceneTagList> _sceneTagList;
-	int _field_10;
+class ObjectIdList {
+public:
+	bool load(const Common::Path &path);
+	bool findId(const Common::String &symbol, uint32 &id) const;
+	Common::String findName(uint32 id) const;
 
- public:
-	GameProject();
-	bool load(MfcArchive &file) override;
+private:
+	Common::HashMap<Common::String, uint32> _ids;
 };
 
 struct PicAniInfo {
 	uint32 type;
 	int16 objectId;
-	int16 field_6;
-	int32 field_8;
+	int16 padding6;
+	int32 copyId;
 	int16 sceneId;
-	int16 field_E;
+	int16 paddingE;
 	int32 ox;
 	int32 oy;
 	int32 priority;
 	int16 staticsId;
 	int16 movementId;
-	int16 dynamicPhaseIndex;
+	int16 curFrame;
 	int16 flags;
-	int32 field_24;
-	int32 someDynamicPhaseIndex;
+	int32 objectFlags;
+	int32 targetFrame;
 
 	bool load(MfcArchive &file);
 	void save(MfcArchive &file);
@@ -79,7 +79,7 @@ class GameVar : public CObject {
 	GameVar *_prevVarObj;
 	GameVar *_parentVarObj;
 	GameVar *_subVars;
-	GameVar *_field_14;
+	GameVar *_firstChild;
 	Common::String _varName;
 	VarValue _value;
 	int _varType;
@@ -97,6 +97,27 @@ class GameVar : public CObject {
 	bool addSubVar(GameVar *subvar);
 	int getSubVarsCount();
 	GameVar *getSubVarByIndex(int idx);
+};
+
+class GameProject : public CObject {
+ public:
+	int _field_4;
+	Common::String _headerFilename;
+	Common::ScopedPtr<SceneTagList> _sceneTagList;
+	ObjectIdList _objectIds;
+	GameVar _walkData;
+	Common::HashMap<Common::Path, Common::Point, Common::Path::Hash> _textureSizes;
+	int _field_10;
+	/** PROJECT create_inv (CGame::CreateContent): the inventory scene is made from inventory.xml */
+	bool _createInventory = true;
+	/** create_waitscreen of the project: the scene SC_LDR of sc_waitscreen.xml (the Android build) */
+	bool _createWaitScreen = true;
+
+ public:
+	GameProject();
+	bool load(MfcArchive &file) override;
+	Scene *findScene(int sceneId);
+	Scene *findLoadedScene(int sceneId);
 };
 
 } // End of namespace NGI

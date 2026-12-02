@@ -24,26 +24,28 @@
 
 namespace NGI {
 
-class Picture;
+class Texture;
+class GameObject;
+class Scene;
 
 void setInputDisabled(bool state);
 
-struct CursorInfo {
+struct Cursor {
 	int pictureId;
-	Picture *picture;
-	int hotspotX;
-	int hotspotY;
+	Texture *picture;
+	int ofsX;
+	int ofsY;
 	int itemPictureOffsX;
 	int itemPictureOffsY;
 	int width;
 	int height;
 
-	CursorInfo() { memset(this, 0, sizeof(*this)); }
+	Cursor() { memset(this, 0, sizeof(*this)); }
 };
 
-typedef Common::Array<CursorInfo *> CursorsArray;
+typedef Common::Array<Cursor *> CursorsArray;
 
-class InputController {
+class CursorController {
 	//CObject obj;
 	int _flag;
 	int _inputFlags;
@@ -54,20 +56,72 @@ class InputController {
 	int _cursorIndex;
 	CursorsArray _cursorsArray;
 	Common::Rect _cursorBounds;
-	Picture *_cursorItemPicture;
+	Texture *_cursorItemPicture;
+
+public:
+	// Android CCursorController: the cursor in several spaces and the held object (offsets below)
+	float _sceneX = 0; // +48: the cursor in scene coordinates
+	float _sceneY = 0; // +52
+	float _screenX = 0; // +56: in screen coordinates (the 800 x 600 game area)
+	float _screenY = 0; // +60
+	float _hotScreenX = 0; // +64: the hot spot on screen (center of the held object)
+	float _hotScreenY = 0; // +68
+	float _hotSceneX = 0; // +72: the scene position of the hot spot: where the hit tests are made
+	float _hotSceneY = 0; // +76
+	bool _objectVisible = true; // +84: the object is drawn
+	GameObject *_object = nullptr; // +88: the object that the cursor holds (an inventory item)
+	float _objectOffsetX = 0; // +92
+	float _objectOffsetY = 0; // +96
+	float _scaleX = 1.0f; // +120: CRender scale and offset of the screen (AdjustCursor)
+	float _scaleY = 1.0f; // +124
+	float _offsetX = 0; // +128
+	float _offsetY = 0; // +132
+	Common::Array<GameObject *> _hitObjects; // +12: objects under the cursor, lowest z first
 
  public:
-	InputController();
-	~InputController();
+	CursorController();
+	~CursorController();
 
 	void setInputDisabled(bool state);
-	void addCursor(CursorInfo *cursor);
+	void addCursor(Cursor *cursor);
 	void setCursorMode(bool mode);
 
-	void drawCursor(int x, int y);
+	void render(int x, int y);
+	/** CCursorController::Render: draws the held object (no pointer images, no cursor text) */
+	void render();
 	void setCursor(int id);
 
-	void setCursorItemPicture(Picture *pic) { _cursorItemPicture = pic; }
+	void setObject(Texture *pic) { _cursorItemPicture = pic; }
+
+	// Android methods of CCursorController
+	/** CCursorController::OnMouseMove (F57C0) */
+	void onMouseMove(float x, float y);
+	/** CCursorController::RecalcCursorPos (F5718) */
+	void recalcCursorPos();
+	/** CCursorController::SetCursorPos (F5CA4): the OS pointer is not moved */
+	void setCursorPos(float x, float y);
+	void addCursorPos(float x, float y) { setCursorPos(_screenX + x, _screenY + y); }
+	/** CCursorController::SetObject (F57F4) */
+	void setObject(GameObject *object, float offsetX, float offsetY);
+	GameObject *getObject() const { return _object; }
+	/** CCursorController::GetObjectId (F55CA): the id of the object in the cursor, 0 without one */
+	int getObjectId() const;
+	/** CCursorController::GetObjectPos (F55AA): the position of the object relative to the cursor */
+	Common::Point getObjectPos(const GameObject &object) const;
+	/** CCursorController::AdjustCursor (F56FA) */
+	void adjustCursor(float offsetX, float offsetY, float scaleX, float scaleY);
+	/** CCursorController::RepopulateHitObjects (F5B1C): objects hit at the hot spot, lowest z first */
+	void repopulateHitObjects(Scene *scene);
+	const Common::Array<GameObject *> &getHitObjects(Scene *scene = nullptr);
+	GameObject *getHitObject();
+	/** CCursorController::GetInteractHitObject (F5DFA): the first hit object without flag 8 */
+	GameObject *getInteractHitObject();
+	int getHitObjectId();
+	int getInteractHitObjectId();
+	bool isObjectHit(const GameObject *object);
+	bool isObjectHit(int objectId);
+	/** CCursorController::IsObjectCopyHit (F5ED6): by the copy number */
+	bool isObjectCopyHit(int copyId);
 };
 
 } // End of namespace NGI

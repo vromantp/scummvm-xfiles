@@ -19,35 +19,46 @@
  *
  */
 
+#include "common/algorithm.h"
+
 #include "ngi/ngi.h"
 
 #include "ngi/objects.h"
 #include "ngi/messages.h"
 #include "ngi/modal.h"
+#include "ngi/scene.h"
+#include "ngi/scenecontroller.h"
 #include "ngi/statics.h"
 #include "ngi/gameloader.h"
 
 namespace NGI {
 
-ExCommand::ExCommand() {
+// The queue whose command runs: the scene handlers look it up by id (getMessageQueueById)
+static MessageQueue *s_executingQueue = nullptr;
+
+Command::Command() {
 	_field_3C = 1;
 	_messageNum = 0;
 	_excFlags = 0;
 	_parId = 0;
 }
 
-ExCommand::ExCommand(ExCommand *src) : Message(*src) {
+Command::Command(Command *src) : Message(*src) {
+	_messageName = src->_messageName;
+	_args = src->_args;
+	_mirror = src->_mirror;
+	_reverse = src->_reverse;
 	_field_3C = 1;
 	_messageNum = src->_messageNum;
 	_excFlags = src->_excFlags;
 	_parId = src->_parId;
 }
 
-ExCommand *ExCommand::createClone() {
-	return new ExCommand(this);
+Command *Command::createClone() {
+	return new Command(this);
 }
 
-ExCommand::ExCommand(int16 parentId, int messageKind, int messageNum, int x, int y, int a7, int a8, int sceneClickX, int sceneClickY, int a11) :
+Command::Command(int16 parentId, int messageKind, int messageNum, int x, int y, int a7, int a8, int sceneClickX, int sceneClickY, int a11) :
 	Message(parentId, messageKind, x, y, a7, a8, sceneClickX, sceneClickY, a11) {
 	_field_3C = 1;
 	_messageNum = messageNum;
@@ -59,17 +70,44 @@ struct exDesc {
 	byte num;
 	const char *name;
 } static const exTypes[] = {
-	{ 1,  "START_MOVEMENT" },
-	{ 5,  "SHOW" },
-	{ 17, "MESSAGE" },
-	{ 63, "USER" },
-	{ 0,  "" }
+	{ kCmdStartMovement, "START_MOVEMENT" },
+	{ kCmdSetAniQueue, "SET_ANI_QUEUE" },
+	{ kCmdSetSceneY, "SET_SCENE_Y" },
+	{ kCmdSetSceneX, "SET_SCENE_X" },
+	{ kCmdShow, "SHOW" },
+	{ kCmdHide, "HIDE" },
+	{ kCmdScrollScene, "SCROLL_SCENE" },
+	{ kCmdStartAnimEx, "START_ANIM_EX" },
+	{ kCmdShow2, "SHOW2" },
+	{ kCmdMessage, "MESSAGE" },
+	{ kCmdQueue, "QUEUE" },
+	{ kCmdMoveToStatic, "MOVE_TO_STATIC" },
+	{ kCmdStartSliding, "START_SLIDING" },
+	{ kCmdPlayIdle, "PLAY_IDLE" },
+	{ kCmdSetStatic, "SET_STATIC" },
+	{ kCmdShowFromScene, "SHOW_FROM_SCENE" },
+	{ kCmdSetFlags, "SET_FLAGS" },
+	{ kCmdSound, "SOUND" },
+	{ kCmdStartWalkTo, "START_WALK_TO" },
+	{ kCmdDoSomeAnimation, "DO_SOME_ANIMATION" },
+	{ kCmdDoSomeAnimation2, "DO_SOME_ANIMATION2" },
+	{ kCmdObjectInteraction, "OBJECT_INTERACTION" },
+	{ kCmdAddInvItem, "ADD_INV_ITEM" },
+	{ kCmdRemoveInvItem, "REMOVE_INV_ITEM" },
+	{ kCmdSetCursor, "SET_CURSOR" },
+	{ kCmdDisableInput, "DISABLE_INPUT" },
+	{ kCmdEnableInput, "ENABLE_INPUT" },
+	{ kCmdUser, "USER" },
+	{ kCmdPause, "PAUSE" },
+	{ kCmdSetScene, "SET_SCENE" },
+	{ kCmdSetLogic, "SET_LOGIC" },
+	{ kCmdNone, "" }
 };
 
 static const char *exCommandType2str(int type) {
 	static char buf[10];
 
-	for (int i = 0; exTypes[i].num; i++)
+	for (int i = 0; exTypes[i].num != kCmdNone; i++)
 		if (exTypes[i].num == type)
 			return exTypes[i].name;
 
@@ -78,28 +116,28 @@ static const char *exCommandType2str(int type) {
 	return buf;
 }
 
-bool ExCommand::load(MfcArchive &file) {
-	debugC(5, kDebugLoading, "ExCommand::load()");
+bool Command::load(MfcArchive &file) {
+	debugC(5, kDebugLoading, "Command::load()");
 
 	_parentId = file.readUint16LE();
-	_messageKind = file.readUint32LE();
+	_cmd = file.readUint32LE();
 	_x = file.readSint32LE();
 	_y = file.readSint32LE();
 	_z = file.readUint32LE();
 	_sceneClickX = file.readUint32LE();
 	_sceneClickY = file.readUint32LE();
 	_invId = file.readUint32LE();
-	_field_24 = file.readUint32LE();
+	_wait = file.readUint32LE();
 	_param = file.readUint32LE();
-	_field_2C = file.readUint32LE();
-	_field_30 = file.readUint32LE();
-	_field_34 = file.readUint32LE();
+	_auxParam = file.readUint32LE();
+	_oneShot = file.readUint32LE();
+	_armed = file.readUint32LE();
 
 	_messageNum = file.readUint32LE();
 
 	_field_3C = 0;
 
-	if (g_nmi->_gameProjectVersion >= 12) {
+	if (g_ngi->_gameProjectVersion >= 12) {
 		_excFlags = file.readUint32LE();
 		_parId = file.readUint32LE();
 	}
@@ -107,20 +145,62 @@ bool ExCommand::load(MfcArchive &file) {
 	_objtype = kObjTypeExCommand;
 
 	debugC(6, kDebugXML, "%% <COMMAND parent=%d cmd=%s x=%d y=%d f14=%d sceneX=%d sceneY=%d f20=%d f24=%d param=%d f2c=%d f30=%d f34=%d num=%d flags=%d parId=%d />",
-			_parentId, exCommandType2str(_messageKind), _x, _y, _z, _sceneClickX, _sceneClickY, _invId, _field_24, _param, _field_2C,
-			_field_30, _field_34, _messageNum, _excFlags, _parId);
+			_parentId, exCommandType2str(_cmd), _x, _y, _z, _sceneClickX, _sceneClickY, _invId, _wait, _param, _auxParam,
+			_oneShot, _armed, _messageNum, _excFlags, _parId);
 
 	return true;
 }
 
-bool ExCommand::handleMessage() {
+float Command::getParamFloat(const char *name, float defaultValue) const {
+	if (!_args.contains(name))
+		return defaultValue;
+	return (float)atof(_args.getVal(name).c_str());
+}
+
+void Command::setParamFloat(const char *name, float value) {
+	_args[name] = Common::String::format("%f", value);
+	if (!strcmp(name, "x"))
+		_x = (int)value;
+	else if (!strcmp(name, "y"))
+		_y = (int)value;
+	else if (!strcmp(name, "z"))
+		_z = (int)value;
+}
+
+void Command::setObjectCopy(int copyId) {
+	_args["copy"] = Common::String::format("%d", copyId);
+	_param = copyId;
+}
+
+int Command::dispatch() {
 	int cnt = 0;
-	for (MessageHandler *m = g_nmi->_messageHandlers; m; m = m->nextItem)
+	for (MessageHandler *m = g_ngi->_messageHandlers; m; m = m->nextItem)
 		cnt += m->callback(this);
 
-	if (_messageKind == 17 || (_excFlags & 1)) {
+	// CMessageQueue::ExecuteCmdMsg: goes by name to the "scene" parameter, else to the top scene
+	if (_cmd == kCmdMessage && !_messageName.empty() && g_ngi->_gameVersion >= 201509) {
+		Scene *scene = nullptr;
+		uint32 sceneId = 0;
+		if (_args.contains("scene") && g_ngi->_gameProject->_objectIds.findId(_args["scene"], sceneId))
+			scene = g_ngi->findScene(sceneId);
+		else
+			scene = g_ngi->getCurrentScene();
+		if (scene)
+			scene->message(_messageName, _args.getValOrDefault("param"), g_ngi->_globalMessageQueueList->getMessageQueueById(_parId));
+		else
+			warning("Error during CMD_MESSAGE, scene not found.");
+	}
+
+	return cnt;
+}
+
+bool Command::handleMessage() {
+	const int cnt = dispatch();
+
+	// the queues of the Android build poll their commands, they are not told that one is done
+	if (g_ngi->_gameVersion < 201509 && (_cmd == kCmdMessage || (_excFlags & 1))) {
 		if (_parId) {
-			MessageQueue *mq = g_nmi->_globalMessageQueueList->getMessageQueueById(_parId);
+			MessageQueue *mq = g_ngi->_globalMessageQueueList->getMessageQueueById(_parId);
 			if (mq)
 				mq->update();
 		}
@@ -132,19 +212,19 @@ bool ExCommand::handleMessage() {
 	return (cnt > 0);
 }
 
-void ExCommand::sendMessage() {
-	g_nmi->_exCommandList.push_back(this);
+void Command::sendMessage() {
+	g_ngi->_exCommandList.push_back(this);
 
 	processMessages();
 }
 
-void ExCommand::postMessage() {
-	g_nmi->_exCommandList.push_back(this);
+void Command::postMessage() {
+	g_ngi->_exCommandList.push_back(this);
 }
 
-void ExCommand::handle() {
-	if (g_nmi->_modalObject) {
-		g_nmi->_modalObject->handleMessage(this);
+void Command::handle() {
+	if (g_ngi->_modalObject) {
+		g_ngi->_modalObject->handleMessage(this);
 
 		delete this;
 	} else {
@@ -152,39 +232,39 @@ void ExCommand::handle() {
 	}
 }
 
-void ExCommand::setf3c(int val) {
+void Command::setf3c(int val) {
 	if (val != -1)
 		_field_3C = val;
 
-	_field_34 = 1;
+	_armed = 1;
 }
 
-void ExCommand::firef34() {
-	if (_field_34) {
+void Command::firef34() {
+	if (_armed) {
 		if (_field_3C >= _param) {
-			_field_34 = 0;
+			_armed = 0;
 
 			sendMessage();
 
-			if (!_field_30 )
-				setf3c(_field_2C);
+			if (!_oneShot )
+				setf3c(_auxParam);
 		}
 	}
 }
 
-ExCommand2::ExCommand2(int messageKind, int parentId, const PointList &points) : ExCommand(parentId, messageKind, 0, 0, 0, 0, 1, 0, 0, 0) {
+ExCommand2::ExCommand2(int messageKind, int parentId, const PointList &points) : Command(parentId, messageKind, 0, 0, 0, 0, 1, 0, 0, 0) {
 	_objtype = kObjTypeExCommand2;
 	_points = points;
 }
 
-ExCommand2::ExCommand2(ExCommand2 *src) : ExCommand(src), _points(src->_points) {}
+ExCommand2::ExCommand2(ExCommand2 *src) : Command(src), _points(src->_points) {}
 
 ExCommand2 *ExCommand2::createClone() {
 	return new ExCommand2(this);
 }
 
 Message::Message() {
-	_messageKind = 0;
+	_cmd = kCmdNone;
 	_parentId = 0;
 
 	_x = 0;
@@ -193,27 +273,27 @@ Message::Message() {
 	_sceneClickX = 0;
 	_sceneClickY = 0;
 	_invId = 0;
-	_field_24 = 0;
+	_wait = 0;
 	_param = 0;
-	_field_2C = 0;
-	_field_30 = 0;
-	_field_34 = 0;
+	_auxParam = 0;
+	_oneShot = 0;
+	_armed = 0;
 }
 
 Message::Message(int16 parentId, int messageKind, int x, int y, int z, int a7, int sceneClickX, int sceneClickY, int a10) {
-	_messageKind = messageKind;
+	_cmd = messageKind;
 	_parentId = parentId;
 	_x = x;
 	_y = y;
 	_z = z;
 	_sceneClickX = sceneClickX;
 	_sceneClickY = sceneClickY;
-	_field_24 = a7;
+	_wait = a7;
 	_invId = a10;
 	_param = 0;
-	_field_2C = 0;
-	_field_30 = 0;
-	_field_34 = 0;
+	_auxParam = 0;
+	_oneShot = 0;
+	_armed = 0;
 }
 
 ObjstateCommand::ObjstateCommand() {
@@ -221,7 +301,7 @@ ObjstateCommand::ObjstateCommand() {
 	_objtype = kObjTypeObjstateCommand;
 }
 
-ObjstateCommand::ObjstateCommand(ObjstateCommand *src) : ExCommand(src) {
+ObjstateCommand::ObjstateCommand(ObjstateCommand *src) : Command(src) {
 	_value = src->_value;
 	_objtype = kObjTypeObjstateCommand;
 
@@ -233,7 +313,7 @@ bool ObjstateCommand::load(MfcArchive &file) {
 
 	_objtype = kObjTypeObjstateCommand;
 
-	ExCommand::load(file);
+	Command::load(file);
 
 	_value = file.readUint32LE();
 
@@ -248,11 +328,17 @@ ObjstateCommand *ObjstateCommand::createClone() {
 	return new ObjstateCommand(this);
 }
 
+static int s_lastQueueId = 0;
+
+int newQueueId() {
+	return ++s_lastQueueId;
+}
+
 MessageQueue::MessageQueue() {
 	_field_14 = nullptr;
 	_parId = 0;
-	_dataId = 0;
-	_id = 0;
+	_queueId = 0;
+	_id = g_ngi->_gameVersion >= 201509 ? newQueueId() : 0;
 	_isFinished = 0;
 	_flags = 0;
 	_counter = 0;
@@ -263,8 +349,10 @@ MessageQueue::MessageQueue() {
 MessageQueue::MessageQueue(int dataId) {
 	_field_14 = nullptr;
 	_parId = 0;
-	_dataId = dataId;
-	_id = g_nmi->_globalMessageQueueList->compact();
+	_queueId = dataId;
+	_id = g_ngi->_globalMessageQueueList->compact();
+	// a one-run queue made by the code: the scene deletes it after it stops
+	_deleteAfter = g_ngi->_gameVersion >= 201509;
 	_isFinished = 0;
 	_flags = 0;
 	_counter = 0;
@@ -272,37 +360,69 @@ MessageQueue::MessageQueue(int dataId) {
 	_flag1 = 0;
 }
 
+MessageQueue::MessageQueue(Scene *scene, bool deleteAfter, int interruptState) {
+	_field_14 = nullptr;
+	_parId = 0;
+	_queueId = 0;
+	_id = g_ngi->_globalMessageQueueList->compact();
+	_isFinished = 0;
+	_flags = 0;
+	_counter = 0;
+	_field_38 = 0;
+	_flag1 = 0;
+	_scene = scene;
+	_deleteAfter = deleteAfter;
+	_interruptState = interruptState;
+}
+
 MessageQueue::MessageQueue(MessageQueue *src, int parId, int field_38) {
 	_counter = 0;
+	// CMessageQueue::CMessageQueue(CMessageQueue *) (110108)
+	_scene = src->_scene;
+	_deleteAfter = src->_deleteAfter;
+	_interruptState = src->_interruptState;
 	_field_38 = (field_38 == 0);
 
-	for (Common::List<ExCommand *>::iterator it = src->_exCommands.begin(); it != src->_exCommands.end(); ++it) {
-		ExCommand *ex = (*it)->createClone();
+	for (Common::List<Command *>::iterator it = src->_commands.begin(); it != src->_commands.end(); ++it) {
+		Command *ex = (*it)->createClone();
 		ex->_excFlags |= 2;
 
-		_exCommands.push_back(ex);
+		_commands.push_back(ex);
 	}
 	_field_14 = src->_field_14;
+
+	if (g_ngi->_gameVersion >= 201509) {
+		// state 0, index -1; the copy belongs to no scene yet (CScene::RunQueue / AddQueue)
+		_parId = 0;
+		_id = newQueueId();
+		_queueId = src->_queueId;
+		_flags = src->_flags & ~kInGlobalQueue;
+		_title = src->_title;
+		_interact = src->_interact; // +68 (110108)
+		_isFinished = 0;
+		_flag1 = 0;
+		return;
+	}
 
 	if (parId)
 		_parId = parId;
 	else
 		_parId = src->_parId;
 
-	_id = g_nmi->_globalMessageQueueList->compact();
-	_dataId = src->_dataId;
+	_id = g_ngi->_globalMessageQueueList->compact();
+	_queueId = src->_queueId;
 	_flags = src->_flags & ~kInGlobalQueue;
-	_queueName = "";
+	_title = "";
 
-	g_nmi->_globalMessageQueueList->addMessageQueue(this);
+	g_ngi->_globalMessageQueueList->addMessageQueue(this);
 
 	_isFinished = 0;
 	_flag1 = 0;
 }
 
 MessageQueue::~MessageQueue() {
-	for (Common::List<ExCommand *>::iterator it = _exCommands.begin(); it != _exCommands.end(); ++it) {
-		ExCommand *ex = *it;
+	for (Common::List<Command *>::iterator it = _commands.begin(); it != _commands.end(); ++it) {
+		Command *ex = *it;
 
 		if (ex && ex->_excFlags & 2)
 			delete ex;
@@ -312,8 +432,12 @@ MessageQueue::~MessageQueue() {
 		delete _field_14;
 
 	if (_flags & kInGlobalQueue) {
-		g_nmi->_globalMessageQueueList->removeQueueById(_id);
+		g_ngi->_globalMessageQueueList->removeQueueById(_id);
 	}
+
+	// CScene::RemoveQueue
+	if (_scene && g_ngi->_gameVersion >= 201509)
+		_scene->forgetQueue(this);
 
 	finish();
 }
@@ -321,18 +445,18 @@ MessageQueue::~MessageQueue() {
 bool MessageQueue::load(MfcArchive &file) {
 	debugC(5, kDebugLoading, "MessageQueue::load()");
 
-	_dataId = file.readUint16LE();
+	_queueId = file.readUint16LE();
 
 	int count = file.readUint16LE();
 
-	assert(g_nmi->_gameProjectVersion >= 12);
+	assert(g_ngi->_gameProjectVersion >= 12);
 
-	_queueName = file.readPascalString();
+	_title = file.readPascalString();
 
 	for (int i = 0; i < count; i++) {
-		ExCommand *tmp = file.readClass<ExCommand>();
+		Command *tmp = file.readClass<Command>();
 		tmp->_excFlags |= 2;
-		_exCommands.push_back(tmp);
+		_commands.push_back(tmp);
 	}
 
 	_id = -1;
@@ -343,15 +467,87 @@ bool MessageQueue::load(MfcArchive &file) {
 	return true;
 }
 
-bool MessageQueue::chain(StaticANIObject *ani) {
+// CMessageQueue::Stop (10C838): a2 is "silent", CGame::OnStopQueue is not called
+void MessageQueue::stop(bool silent) {
+	if (g_ngi->_gameVersion >= 201509) {
+		const int index = _curIndex;
+		_state = 0;
+		if (index != -1) {
+			// CMessageQueue::IsCommand(this, 9, 0) of the original has no effect
+			if (isNeedSave() && !silent)
+				g_ngi->onStopQueue();
+			_curIndex = -1;
+			debugC(2, kDebugInfo, "INFO t %u queue %d (%s) stops after the command %d", g_system->getMillis(), _id, _title.c_str(), index);
+			if (_deleteAfter && _scene)
+				_scene->deleteObjAfter(this);
+		}
+		return;
+	}
+
+	static bool reported = false;
+	if (!reported) {
+		reported = true;
+		warning("STUB/untested: CMessageQueue::Stop: the queue is emptied and finished (no current command number, no OnStopQueue, no DeleteObjAfter)");
+	}
+	_flag1 = 0;
+	while (getCount())
+		removeCommand(0, true);
+	_counter = 0;
+	_isFinished = 1;
+}
+
+// CMctrlMessageQueue::Interrupt (1AD848)
+void MctrlMessageQueue::interrupt(bool silent) {
+	if (_scene)
+		_scene->message("MSG_RESETDEST", "", this);
+	MessageQueue::interrupt(silent);
+}
+
+void MessageQueue::setObjectCopyAll(int copyId) {
+	for (uint i = 0; i < getCount(); i++)
+		getCommandByIndex(i)->setObjectCopy(copyId);
+}
+
+bool MessageQueue::canInterrupt() {
+	if (g_ngi->_gameVersion >= 201509) {
+		// CMessageQueue::CanInterrupt (10C7A0)
+		if (_interruptState == 0)
+			return true;
+		if (_interruptState == 1)
+			return !isCommand(kCmdStartMovement, true);
+		return false;
+	}
+	if (_interruptState == 0)
+		return true;
+	if (_interruptState == 1)
+		return getCommandNumByType(kCmdStartMovement) == -1;
+	return false;
+}
+
+bool MessageQueue::run(AniObject *ani) {
+	if (g_ngi->_gameVersion >= 201509) {
+		// CScene::RunQueueWithAni / RunQueue: a queue without a scene takes the scene of the animation
+		Scene *scene = _scene;
+		if (!scene && ani) {
+			for (int i = (int)g_ngi->_sceneStack.size() - 1; i >= 0 && !scene; i--) {
+				const Scene *candidate = g_ngi->_sceneStack[i];
+				if (Common::find(candidate->_renderableAnis.begin(), candidate->_renderableAnis.end(), ani) != candidate->_renderableAnis.end() ||
+						Common::find(candidate->_aniObjects.begin(), candidate->_aniObjects.end(), ani) != candidate->_aniObjects.end())
+					scene = g_ngi->_sceneStack[i];
+			}
+		}
+		if (!scene)
+			scene = g_ngi->getCurrentScene();
+		return scene && scene->runQueueObject(this, ani, 4);
+	}
 	if (checkGlobalExCommandList1() && checkGlobalExCommandList2()) {
 		if (!(getFlags() & kInGlobalQueue)) {
-			g_nmi->_globalMessageQueueList->addMessageQueue(this);
+			g_ngi->_globalMessageQueueList->addMessageQueue(this);
 		}
 		if (ani) {
-			ani->queueMessageQueue(this);
+			ani->setQueue(this);
 		} else {
-			sendNextCommand();
+			next();
 		}
 		return true;
 	}
@@ -359,11 +555,20 @@ bool MessageQueue::chain(StaticANIObject *ani) {
 }
 
 void MessageQueue::update() {
+	if (g_ngi->_gameVersion >= 201509) {
+		// the Android queues poll their commands (update(elapsed))
+		static bool reported = false;
+		if (!reported) {
+			reported = true;
+			warning("STUB/untested: MessageQueue::update() is the event of the Windows queues and does nothing for _gameVersion >= 201509");
+		}
+		return;
+	}
 	if (_counter > 0)
 		_counter--;
 
 	if (getCount()) {
-		sendNextCommand();
+		next();
 	} else if (_counter == 0) {
 		_isFinished = 1;
 		finish();
@@ -371,42 +576,42 @@ void MessageQueue::update() {
 }
 
 void MessageQueue::messageQueueCallback1(int par) {
-	if (g_nmi->_isSaveAllowed && par == 16) {
-		if (g_nmi->_globalMessageQueueList->size() && (*g_nmi->_globalMessageQueueList)[0] != 0) {
-			for (uint i = 0; i < g_nmi->_globalMessageQueueList->size(); i++) {
-				if ((*g_nmi->_globalMessageQueueList)[i]->_flags & 1)
-					if ((*g_nmi->_globalMessageQueueList)[i] != this && !(*g_nmi->_globalMessageQueueList)[i]->_isFinished)
+	if (g_ngi->_isSaveAllowed && par == 16) {
+		if (g_ngi->_globalMessageQueueList->size() && (*g_ngi->_globalMessageQueueList)[0] != 0) {
+			for (uint i = 0; i < g_ngi->_globalMessageQueueList->size(); i++) {
+				if ((*g_ngi->_globalMessageQueueList)[i]->_flags & 1)
+					if ((*g_ngi->_globalMessageQueueList)[i] != this && !(*g_ngi->_globalMessageQueueList)[i]->_isFinished)
 						return;
 			}
 		}
 
-		if (g_nmi->_currentScene)
-			g_nmi->_gameLoader->writeSavegame(g_nmi->_currentScene, "savetmp.sav", "");
+		if (g_ngi->_currentScene)
+			g_ngi->_gameLoader->writeSavegame(g_ngi->_currentScene, "savetmp.sav", "");
 	}
 }
 
-void MessageQueue::addExCommand(ExCommand *ex) {
-	_exCommands.push_front(ex);
+void MessageQueue::addCommandToFront(Command *ex) {
+	_commands.push_front(ex);
 }
 
-void MessageQueue::addExCommandToEnd(ExCommand *ex) {
-	_exCommands.push_back(ex);
+void MessageQueue::addCommandToEnd(Command *ex) {
+	_commands.push_back(ex);
 }
 
-void MessageQueue::insertExCommandAt(int pos, ExCommand *ex) {
-	Common::List<ExCommand *>::iterator it = _exCommands.begin();
+void MessageQueue::addCommand(int pos, Command *ex) {
+	Common::List<Command *>::iterator it = _commands.begin();
 
 	for (int i = pos; i > 0; i--)
 		++it;
 
-	_exCommands.insert(it, ex);
+	_commands.insert(it, ex);
 }
 
-ExCommand *MessageQueue::getExCommandByIndex(uint idx) {
+Command *MessageQueue::getCommandByIndex(uint idx) {
 	if (idx >= getCount())
 		return nullptr;
 
-	Common::List<ExCommand *>::iterator it = _exCommands.begin();
+	Common::List<Command *>::iterator it = _commands.begin();
 
 	while (idx) {
 		++it;
@@ -416,11 +621,21 @@ ExCommand *MessageQueue::getExCommandByIndex(uint idx) {
 	return *it;
 }
 
-void MessageQueue::deleteExCommandByIndex(uint idx, bool doFree) {
+int MessageQueue::getCommandNumByType(int kind) {
+	int index = 0;
+	for (const Command *command : _commands) {
+		if (command->_cmd == kind)
+			return index;
+		++index;
+	}
+	return -1;
+}
+
+void MessageQueue::removeCommand(uint idx, bool doFree) {
 	if (idx >= getCount())
 		return;
 
-	Common::List<ExCommand *>::iterator it = _exCommands.begin();
+	Common::List<Command *>::iterator it = _commands.begin();
 
 	while (idx) {
 		++it;
@@ -430,28 +645,32 @@ void MessageQueue::deleteExCommandByIndex(uint idx, bool doFree) {
 	if (doFree)
 		delete *it;
 
-	_exCommands.erase(it);
+	_commands.erase(it);
 }
 
 void MessageQueue::mergeQueue(MessageQueue *mq) { // Original belongs to AniHandler
-	while (mq->_exCommands.size()) {
-		_exCommands.push_back(mq->_exCommands.front());
-		mq->_exCommands.pop_front();
+	while (mq->_commands.size()) {
+		_commands.push_back(mq->_commands.front());
+		mq->_commands.pop_front();
 	}
 }
 
-void MessageQueue::sendNextCommand() {
+void MessageQueue::next() {
+	if (g_ngi->_gameVersion >= 201509) {
+		nextCommand();
+		return;
+	}
 	if (getCount()) {
 		if (!(_flags & 4) && (_flags & 1)) {
 			messageQueueCallback1(16);
 		}
-		ExCommand *ex = _exCommands.front();
+		Command *ex = _commands.front();
 
-		_exCommands.pop_front();
+		_commands.pop_front();
 
 		_counter++;
 		ex->_parId = _id;
-		ex->_excFlags |= (ex->_field_24 == 0 ? 1 : 0) | (ex->_field_3C != 0 ? 2 : 0);
+		ex->_excFlags |= (ex->_wait == 0 ? 1 : 0) | (ex->_field_3C != 0 ? 2 : 0);
 
 		_flags |= 4;
 		ex->sendMessage();
@@ -461,19 +680,289 @@ void MessageQueue::sendNextCommand() {
 	}
 }
 
+// CMessageQueue::Next (10F690)
+void MessageQueue::nextCommand() {
+	_curIndex++;
+	int index = _curIndex;
+	// the waiting commands, mask 0x282673 of the original
+	for (;; index++) {
+		if (index >= (int)getCount())
+			break;
+		if (_curIndex == -1)
+			return;
+		Command *cmd = getCommandByIndex(index);
+		execute(cmd);
+		if (_curIndex == -1)
+			return;
+		if (cmd->_wait) {
+			switch (cmd->_cmd) {
+			case kCmdStartMovement:
+			case kCmdStartSliding:
+			case kCmdUser:
+			case kCmdPause:
+			case kCmdQueue:
+			case kCmdSound:
+				_state = 2;
+				_curIndex = index;
+				return;
+			default:
+				break;
+			}
+		}
+	}
+	stop(false);
+}
+
+// CMessageQueue::Run (10F6F4)
+void MessageQueue::run(int interruptState) {
+	_state = 1;
+	if (interruptState != 4)
+		_interruptState = interruptState;
+	else if (_interruptState < 0)
+		_interruptState = checkInterruptable(); // CMessageQueue::Init
+	if (isNeedSave())
+		g_ngi->onStartQueue(_queueId, _scene ? _scene->_sceneId : 0);
+	_curIndex = -1;
+	debugC(2, kDebugInfo, "INFO t %u queue %d (%s) runs in scene %d, interrupt state %d, %d commands", g_system->getMillis(), _id, _title.c_str(), _scene ? _scene->_sceneId : 0, _interruptState,
+		(int)getCount());
+	nextCommand();
+}
+
+// CMessageQueue::Execute (10F59C): the queue polls (Update), the handlers do not report back
+void MessageQueue::execute(Command *cmd) {
+	// the Windows scene code finds the queue of a command by this number (getMessageQueueById)
+	cmd->_parId = _id;
+	if (cmd->_cmd == kCmdPause) {
+		executeCmdPause(cmd);
+		return;
+	}
+	MessageQueue *outer = s_executingQueue;
+	s_executingQueue = this;
+	cmd->dispatch();
+	s_executingQueue = outer;
+}
+
+// CMessageQueue::ExecuteCmdPause (10F574)
+void MessageQueue::executeCmdPause(Command *cmd) {
+	cmd->setParamFloat("timer", cmd->getParamFloat("delay", 0.0f));
+}
+
+// The scene of the command: the parameter "scene", else the scene of the queue
+static Scene *commandScene(Scene *queueScene, const Command *cmd) {
+	Scene *scene = queueScene ? queueScene : g_ngi->getCurrentScene();
+	uint32 sceneId = 0;
+	if (cmd->_args.contains("scene") && g_ngi->_gameProject->_objectIds.findId(cmd->_args["scene"], sceneId))
+		scene = g_ngi->findScene(sceneId);
+	return scene;
+}
+
+// CMessageQueue::ExecuteCmdQueue (10E390): "interupt" 0 ... 3, else the queue state (4)
+void MessageQueue::executeCmdQueue(Command *cmd, Scene *queueScene) {
+	Scene *scene = commandScene(queueScene, cmd);
+	const Common::String interrupt = cmd->_args.getValOrDefault("interupt");
+	int state = 4;
+	if (interrupt == "always")
+		state = 0;
+	else if (interrupt == "nomove")
+		state = 1;
+	else if (interrupt == "never")
+		state = 2;
+	else if (interrupt == "background")
+		state = 3;
+	const Common::String setHero = cmd->_args.getValOrDefault("setHero");
+	if (scene)
+		scene->runQueue(cmd->getMovementId(), state, setHero == "1" || setHero.equalsIgnoreCase("true"));
+}
+
+// CMessageQueue::Update (10FD44): only a queue that waits (state 2) polls its current command
+void MessageQueue::update(uint32 elapsed) {
+	if (_state != 2)
+		return;
+	Command *cmd = getCommandByIndex(_curIndex);
+	if (!cmd)
+		return;
+	switch (cmd->_cmd) {
+	case kCmdStartMovement:
+		updateCmdStartMove(cmd);
+		break;
+	case kCmdSound:
+		updateCmdSnd(cmd);
+		break;
+	case kCmdStartSliding:
+		updateCmdStartSliding(cmd);
+		break;
+	case kCmdUser:
+		updateUserCmd(cmd, elapsed);
+		break;
+	case kCmdPause:
+		updateCmdPause(cmd, elapsed);
+		break;
+	case kCmdQueue:
+		updateCmdQueue(cmd);
+		break;
+	default:
+		// TALK, MOVIE, MOVE_TO and FADE have no command kind here: the loader does not make them
+		break;
+	}
+}
+
+// CMessageQueue::UpdateCmdStartMove (10F740): the original crashes on a missing object
+void MessageQueue::updateCmdStartMove(Command *cmd) {
+	Scene *scene = _scene ? _scene : g_ngi->getCurrentScene();
+	if (!scene) {
+		nextCommand();
+		return;
+	}
+	if (cmd->getCopy() == -1) {
+		for (int copy = 0;; copy++) {
+			AniObject *ani = scene->findAniObjectById(cmd->getAniId(), copy);
+			if (!ani)
+				break;
+			if (!ani->_movement) {
+				nextCommand();
+				return;
+			}
+		}
+		return;
+	}
+	AniObject *ani = scene->findAniObjectById(cmd->getAniId(), cmd->getCopy());
+	if (!ani || !ani->_movement)
+		nextCommand();
+}
+
+// CMessageQueue::UpdateCmdStartSliding (10F81C)
+void MessageQueue::updateCmdStartSliding(Command *cmd) {
+	Scene *scene = _scene ? _scene : g_ngi->getCurrentScene();
+	AniObject *ani = scene ? scene->findAniObjectById(cmd->getAniId(), cmd->getCopy()) : nullptr;
+	if (!ani || ani->isSlidingEnd(cmd->getParamFloat("endX", 0.0f), cmd->getParamFloat("endY", 0.0f))) {
+		if (ani)
+			ani->stopMovement();
+		nextCommand();
+	}
+}
+
+// CMessageQueue::UpdateCmdQueue (10FBD8): the queue that the command started is stopped
+void MessageQueue::updateCmdQueue(Command *cmd) {
+	Scene *scene = commandScene(_scene, cmd);
+	MessageQueue *other = scene ? scene->findMessageQueue(cmd->getMovementId()) : nullptr;
+	if (!other || other->_state == 0)
+		nextCommand();
+}
+
+// CMessageQueue::UpdateCmdPause (10FCF8)
+void MessageQueue::updateCmdPause(Command *cmd, uint32 elapsed) {
+	const float timer = cmd->getParamFloat("timer", 0.0f) - (float)elapsed;
+	if (timer <= 0.0f)
+		nextCommand();
+	else
+		cmd->setParamFloat("timer", timer);
+}
+
+// CMessageQueue::UpdateCmdSnd (10F984): CSoundManager::IsPlayed
+void MessageQueue::updateCmdSnd(Command *cmd) {
+	Sound *sound = g_ngi->findSound(cmd->_messageNum);
+	if (!sound || !sound->isPlaying())
+		nextCommand();
+}
+
+// CMessageQueue::UpdateUserCmd (10FA14)
+void MessageQueue::updateUserCmd(Command *cmd, uint32 elapsed) {
+	Scene *scene = getUserCommandScene(cmd, this);
+	if (!scene || !scene->_controller || !scene->_controller->updateUserCmd(cmd, elapsed))
+		nextCommand();
+}
+
+void MessageQueue::pause() {
+	_state = 3;
+}
+
+// CMessageQueue::Resume (10F728): the current command is executed again
+void MessageQueue::resume() {
+	_state = 0;
+	if (_curIndex != -1) {
+		_curIndex--;
+		nextCommand();
+	}
+}
+
+// CMessageQueue::FinishNow (10FCBC): the commands that do not wait run, then the queue stops
+void MessageQueue::finishNow() {
+	if (_state == 0)
+		return;
+	for (int index = _curIndex + 1; index < (int)getCount(); index++) {
+		Command *cmd = getCommandByIndex(index);
+		if (!cmd->_wait)
+			execute(cmd);
+	}
+	stop(false);
+}
+
+// CMessageQueue::TryInterrupt (10FDCA): stopping a TALK (StopCurrent) is not ported
+void MessageQueue::tryInterrupt() {
+	if (_state != 0 && canInterrupt()) {
+		debugC(1, kDebugInfo, "INFO t %u queue %d (scene %d) is interrupted (TryInterrupt, state %d)", g_system->getMillis(), _id, _scene ? _scene->_sceneId : 0, _interruptState);
+		interrupt(false);
+	}
+}
+
+// CMessageQueue::IsNeedSave (10C7C4)
+bool MessageQueue::isNeedSave() {
+	if (_interruptState == 1)
+		return isCommand(kCmdStartMovement, true);
+	if (_interruptState == 3)
+		return false;
+	return _interruptState != 0;
+}
+
+// CMessageQueue::SetIntState (10C88A)
+void MessageQueue::setIntState(int state) {
+	const bool needed = isNeedSave();
+	_interruptState = state;
+	if (_curIndex != -1 && needed != isNeedSave()) {
+		if (needed)
+			g_ngi->onStopQueue();
+		else
+			g_ngi->onStartQueue(_queueId, _scene ? _scene->_sceneId : 0);
+	}
+}
+
+// CMessageQueue::GetCurCommand (164888)
+Command *MessageQueue::getCurCommand() {
+	return _curIndex == -1 ? nullptr : getCommandByIndex(_curIndex);
+}
+
+// CMessageQueue::IsCommand (10C76E)
+bool MessageQueue::isCommand(int kind, bool fromCurrent) {
+	for (int index = fromCurrent ? MAX(_curIndex, 0) : 0; index < (int)getCount(); index++) {
+		if (getCommandByIndex(index)->_cmd == kind)
+			return true;
+	}
+	return false;
+}
+
+// CMessageQueue::CheckInterruptable (10C73A)
+bool MessageQueue::checkInterruptable() {
+	for (uint i = 0; i < getCount(); i++) {
+		const Command *cmd = getCommandByIndex(i);
+		if (cmd->_wait && cmd->_cmd != kCmdSound)
+			return false;
+	}
+	return true;
+}
+
 bool MessageQueue::checkGlobalExCommandList1() {
-	ExCommand *ex, *ex1;
+	Command *ex, *ex1;
 
 	for (uint i = 0; i < getCount(); i++) {
-		ex = getExCommandByIndex(i);
+		ex = getCommandByIndex(i);
 
-		if (ex->_messageKind != 1 && ex->_messageKind != 20 && ex->_messageKind != 5 && ex->_messageKind != 27)
+		if (ex->_cmd != kCmdStartMovement && ex->_cmd != kCmdStartSliding && ex->_cmd != kCmdShow && ex->_cmd != kCmdShowFromScene)
 			continue;
 
-		for (Common::List<ExCommand *>::iterator it = g_nmi->_exCommandList.begin(); it != g_nmi->_exCommandList.end(); it++) {
+		for (Common::List<Command *>::iterator it = g_ngi->_exCommandList.begin(); it != g_ngi->_exCommandList.end(); it++) {
 			ex1 = *it;
 
-			if (ex1->_messageKind != 1 && ex1->_messageKind != 20 && ex1->_messageKind != 5 && ex1->_messageKind != 27)
+			if (ex1->_cmd != kCmdStartMovement && ex1->_cmd != kCmdStartSliding && ex1->_cmd != kCmdShow && ex1->_cmd != kCmdShowFromScene)
 				continue;
 
 			if (ex1->_parentId != ex->_parentId)
@@ -482,7 +971,7 @@ bool MessageQueue::checkGlobalExCommandList1() {
 			if (ex1->_param != ex->_param && ex1->_param != -1 && ex->_param != -1)
 				continue;
 
-			MessageQueue *mq = g_nmi->_globalMessageQueueList->getMessageQueueById(ex1->_parId);
+			MessageQueue *mq = g_ngi->_globalMessageQueueList->getMessageQueueById(ex1->_parId);
 
 			if (mq) {
 				if (mq->getFlags() & 1)
@@ -494,18 +983,18 @@ bool MessageQueue::checkGlobalExCommandList1() {
 }
 
 bool MessageQueue::checkGlobalExCommandList2() {
-	ExCommand *ex, *ex1;
+	Command *ex, *ex1;
 
 	for (uint i = 0; i < getCount(); i++) {
-		ex = getExCommandByIndex(i);
+		ex = getCommandByIndex(i);
 
-		if (ex->_messageKind != 1 && ex->_messageKind != 20 && ex->_messageKind != 5 && ex->_messageKind != 27)
+		if (ex->_cmd != kCmdStartMovement && ex->_cmd != kCmdStartSliding && ex->_cmd != kCmdShow && ex->_cmd != kCmdShowFromScene)
 			continue;
 
-		for (Common::List<ExCommand *>::iterator it = g_nmi->_exCommandList.begin(); it != g_nmi->_exCommandList.end();) {
+		for (Common::List<Command *>::iterator it = g_ngi->_exCommandList.begin(); it != g_ngi->_exCommandList.end();) {
 			ex1 = *it;
 
-			if (ex1->_messageKind != 1 && ex1->_messageKind != 20 && ex1->_messageKind != 5 && ex1->_messageKind != 27) {
+			if (ex1->_cmd != kCmdStartMovement && ex1->_cmd != kCmdStartSliding && ex1->_cmd != kCmdShow && ex1->_cmd != kCmdShowFromScene) {
 				it++;
 				continue;
 			}
@@ -520,7 +1009,7 @@ bool MessageQueue::checkGlobalExCommandList2() {
 				continue;
 			}
 
-			MessageQueue *mq = g_nmi->_globalMessageQueueList->getMessageQueueById(ex1->_parId);
+			MessageQueue *mq = g_ngi->_globalMessageQueueList->getMessageQueueById(ex1->_parId);
 
 			if (mq) {
 				if (mq->getFlags() & 1)
@@ -529,7 +1018,7 @@ bool MessageQueue::checkGlobalExCommandList2() {
 				delete mq;
 			}
 
-			it = g_nmi->_exCommandList.erase(it);
+			it = g_ngi->_exCommandList.erase(it);
 
 			if (ex1->_excFlags & 2) {
 				delete ex1;
@@ -543,7 +1032,7 @@ void MessageQueue::finish() {
 	if (!_parId)
 		return;
 
-	MessageQueue *mq = g_nmi->_globalMessageQueueList->getMessageQueueById(_parId);
+	MessageQueue *mq = g_ngi->_globalMessageQueueList->getMessageQueueById(_parId);
 
 	_parId = 0;
 
@@ -557,30 +1046,30 @@ void MessageQueue::finish() {
 
 	mq->_counter--;
 
-	if (!mq->_counter && !mq->_exCommands.size())
+	if (!mq->_counter && !mq->_commands.size())
 		mq->update();
 }
 
-void MessageQueue::setParamInt(int key1, int key2) {
+void MessageQueue::setObjectCopy(int key1, int key2) {
 	for (uint i = 0; i < getCount(); i++) {
-		ExCommand *ex = getExCommandByIndex(i);
-		int k = ex->_messageKind;
-		if ((k == 1 || k == 20 || k == 5 || k == 6 || k == 2 || k == 18 || k == 19 || k == 22 || k == 55)
+		Command *ex = getCommandByIndex(i);
+		int k = ex->_cmd;
+		if ((k == kCmdStartMovement || k == kCmdStartSliding || k == kCmdShow || k == kCmdHide || k == kCmdSetAniQueue || k == kCmdQueue || k == kCmdMoveToStatic || k == kCmdSetStatic || k == kCmdObjectInteraction)
 					&& ex->_param == key1)
 			ex->_param = key2;
 	}
 }
 
-int MessageQueue::calcDuration(StaticANIObject *obj) {
+int MessageQueue::calcDuration(AniObject *obj) {
 	int res = 0;
-	ExCommand *ex;
+	Command *ex;
 	Movement *mov;
 
 	for (uint i = 0; i < getCount(); i++) {
-		ex = getExCommandByIndex(i);
+		ex = getCommandByIndex(i);
 		if (ex->_parentId == obj->_id) {
-			if (ex->_messageKind == 1 || ex->_messageKind == 20) {
-				if ((mov = obj->getMovementById(ex->_messageNum)) != nullptr) {
+			if (ex->_cmd == kCmdStartMovement || ex->_cmd == kCmdStartSliding) {
+				if ((mov = obj->getMovement(ex->_messageNum)) != nullptr) {
 					if (ex->_z >= 1)
 						res += ex->_z;
 					else
@@ -593,15 +1082,15 @@ int MessageQueue::calcDuration(StaticANIObject *obj) {
 	return res;
 }
 
-void MessageQueue::changeParam28ForObjectId(int objId, int oldParam28, int newParam28) {
+void MessageQueue::setObjectCopyForId(int objId, int oldCopyId, int newCopyId) {
 	for (uint i = 0; i < getCount(); i++) {
-		ExCommand *ex = getExCommandByIndex(i);
-		int k = ex->_messageKind;
+		Command *ex = getCommandByIndex(i);
+		int k = ex->_cmd;
 
-		if ((k == 1 || k == 20 || k == 5 || k == 6 || k == 2 || k == 18 || k == 19 || k == 22 || k == 55)
-			 && ex->_param == oldParam28
+		if ((k == kCmdStartMovement || k == kCmdStartSliding || k == kCmdShow || k == kCmdHide || k == kCmdSetAniQueue || k == kCmdQueue || k == kCmdMoveToStatic || k == kCmdSetStatic || k == kCmdObjectInteraction)
+			 && ex->_param == oldCopyId
 			 && ex->_parentId == objId)
-			ex->_param = newParam28;
+			ex->_param = newCopyId;
 	}
 }
 
@@ -609,10 +1098,10 @@ int MessageQueue::activateExCommandsByKind(int kind) {
 	int res = 0;
 
 	for (uint i = 0; i < getCount(); i++) {
-		ExCommand *ex = getExCommandByIndex(i);
+		Command *ex = getCommandByIndex(i);
 
-		if (ex->_messageKind == kind) {
-			ex->_messageKind = 0;
+		if (ex->_cmd == kind) {
+			ex->_cmd = kCmdNone;
 			ex->_excFlags |= 1;
 
 			res++;
@@ -623,6 +1112,20 @@ int MessageQueue::activateExCommandsByKind(int kind) {
 }
 
 MessageQueue *GlobalMessageQueueList::getMessageQueueById(int id) {
+	if (g_ngi->_gameVersion >= 201509) {
+		// the queues belong to their scenes (CScene +212 / +236), ids are never reused
+		if (s_executingQueue && s_executingQueue->_id == id)
+			return s_executingQueue;
+		if (id <= 0 || !g_ngi->_gameProject || !g_ngi->_gameProject->_sceneTagList)
+			return nullptr;
+		for (SceneTag &tag : *g_ngi->_gameProject->_sceneTagList) {
+			if (tag._scene) {
+				if (MessageQueue *queue = tag._scene->findQueueById(id))
+					return queue;
+			}
+		}
+		return nullptr;
+	}
 	for (Common::Array<MessageQueue *>::iterator s = begin(); s != end(); ++s) {
 		if ((*s)->_id == id)
 			return *s;
@@ -659,6 +1162,9 @@ void GlobalMessageQueueList::disableQueueById(int id) {
 }
 
 int GlobalMessageQueueList::compact() {
+	if (g_ngi->_gameVersion >= 201509)
+		return newQueueId();
+
 	Common::Array<bool> useList(size() + 2);
 
 	for (uint i = 0; i < size();) {
@@ -697,26 +1203,31 @@ void GlobalMessageQueueList::clear() {
 		// queue if it thinks it is in the global queue, which will break the
 		// iteration over the list
 		(*it)->_flags &= ~kInGlobalQueue;
-		delete *it;
+		(*it)->_parId = 0;
 	}
+	Common::for_each(begin(), end(), Common::DefaultDeleter<MessageQueue>());
 	Common::Array<MessageQueue *>::clear();
 }
 
 void clearGlobalMessageQueueList() {
-	g_nmi->_globalMessageQueueList->clear();
+	g_ngi->_globalMessageQueueList->clear();
 }
 
 void clearGlobalMessageQueueList1() {
 	clearMessages();
 
-	g_nmi->_globalMessageQueueList->clear();
+	// 201509: queues stay with their scenes (CGame::DoSetScene); stopAllQueues stops them
+	if (g_ngi->_gameVersion >= 201509)
+		return;
+
+	g_ngi->_globalMessageQueueList->clear();
 }
 
 void clearMessages() {
-	while (g_nmi->_exCommandList.size()) {
-		ExCommand *ex = g_nmi->_exCommandList.front();
+	while (g_ngi->_exCommandList.size()) {
+		Command *ex = g_ngi->_exCommandList.front();
 
-		g_nmi->_exCommandList.pop_front();
+		g_ngi->_exCommandList.pop_front();
 
 		if (ex->_excFlags & 2)
 			delete ex;
@@ -724,8 +1235,8 @@ void clearMessages() {
 }
 
 bool removeMessageHandler(int16 id, int pos) {
-	if (g_nmi->_messageHandlers) {
-		MessageHandler *curItem = g_nmi->_messageHandlers;
+	if (g_ngi->_messageHandlers) {
+		MessageHandler *curItem = g_ngi->_messageHandlers;
 		MessageHandler *prevItem = nullptr;
 		int curPos = 0;
 
@@ -755,17 +1266,17 @@ void updateMessageHandlerIndex(MessageHandler *msg, int offset) {
 		msg->index += offset;
 }
 
-void addMessageHandler(int (*callback)(ExCommand *), int16 id) {
+void addMessageHandler(int (*callback)(Command *), int16 id) {
 	if (getMessageHandlerById(id))
 		return;
 
-	MessageHandler *curItem = g_nmi->_messageHandlers;
+	MessageHandler *curItem = g_ngi->_messageHandlers;
 
 	if (!curItem)
 		return;
 
 	int index = 0;
-	for (MessageHandler *i = g_nmi->_messageHandlers->nextItem; i; i = i->nextItem) {
+	for (MessageHandler *i = g_ngi->_messageHandlers->nextItem; i; i = i->nextItem) {
 		curItem = i;
 		index++;
 	}
@@ -777,7 +1288,7 @@ void addMessageHandler(int (*callback)(ExCommand *), int16 id) {
 }
 
 MessageHandler *getMessageHandlerById(int16 id) {
-	MessageHandler *curItem = g_nmi->_messageHandlers;
+	MessageHandler *curItem = g_ngi->_messageHandlers;
 
 	if (!curItem)
 		return nullptr;
@@ -792,7 +1303,7 @@ MessageHandler *getMessageHandlerById(int16 id) {
 	return curItem;
 }
 
-bool allocMessageHandler(MessageHandler *where, int16 id, int (*callback)(ExCommand *), int index) {
+bool allocMessageHandler(MessageHandler *where, int16 id, int (*callback)(Command *), int index) {
 	MessageHandler *msg = new MessageHandler;
 
 	if (where) {
@@ -807,7 +1318,7 @@ bool allocMessageHandler(MessageHandler *where, int16 id, int (*callback)(ExComm
 		msg->callback = callback;
 		msg->index = 0;
 
-		g_nmi->_messageHandlers = msg;
+		g_ngi->_messageHandlers = msg;
 	}
 
 	return true;
@@ -815,7 +1326,7 @@ bool allocMessageHandler(MessageHandler *where, int16 id, int (*callback)(ExComm
 
 int getMessageHandlersCount() {
 	int result;
-	MessageHandler *curItem = g_nmi->_messageHandlers;
+	MessageHandler *curItem = g_ngi->_messageHandlers;
 
 	for (result = 0; curItem; result++)
 		curItem = curItem->nextItem;
@@ -823,12 +1334,12 @@ int getMessageHandlersCount() {
 	return result;
 }
 
-bool addMessageHandlerByIndex(int (*callback)(ExCommand *), int index, int16 id) {
+bool addMessageHandlerByIndex(int (*callback)(Command *), int index, int16 id) {
 	if (getMessageHandlerById(id))
 		return false;
 
 	if (index) {
-		MessageHandler *curItem = g_nmi->_messageHandlers;
+		MessageHandler *curItem = g_ngi->_messageHandlers;
 
 		for (int i = index - 1; i > 0; i--)
 			if (curItem)
@@ -846,23 +1357,23 @@ bool addMessageHandlerByIndex(int (*callback)(ExCommand *), int index, int16 id)
 	} else {
 		MessageHandler *newItem = new MessageHandler;
 
-		newItem->nextItem = g_nmi->_messageHandlers;
+		newItem->nextItem = g_ngi->_messageHandlers;
 		newItem->id = id;
 		newItem->callback = callback;
 		newItem->index = 0;
 
-		updateMessageHandlerIndex(g_nmi->_messageHandlers, 1);
-		g_nmi->_messageHandlers = newItem;
+		updateMessageHandlerIndex(g_ngi->_messageHandlers, 1);
+		g_ngi->_messageHandlers = newItem;
 
 		return true;
 	}
 }
 
-bool insertMessageHandler(int (*callback)(ExCommand *), int index, int16 id) {
+bool insertMessageHandler(int (*callback)(Command *), int index, int16 id) {
 	if (getMessageHandlerById(id))
 		return false;
 
-	MessageHandler *curItem = g_nmi->_messageHandlers;
+	MessageHandler *curItem = g_ngi->_messageHandlers;
 
 	for (int i = index; i > 0; i--)
 		if (curItem)
@@ -879,7 +1390,7 @@ void clearMessageHandlers() {
 	MessageHandler *curItem;
 	MessageHandler *nextItem;
 
-	curItem = g_nmi->_messageHandlers;
+	curItem = g_ngi->_messageHandlers;
 	if (curItem) {
 		do {
 			nextItem = curItem->nextItem;
@@ -889,32 +1400,37 @@ void clearMessageHandlers() {
 			curItem = nextItem;
 		} while (nextItem);
 
-		g_nmi->_messageHandlers = nullptr;
+		g_ngi->_messageHandlers = nullptr;
 	}
 }
 
 void processMessages() {
-	if (!g_nmi->_isProcessingMessages) {
-		g_nmi->_isProcessingMessages = true;
+	if (!g_ngi->_isProcessingMessages) {
+		g_ngi->_isProcessingMessages = true;
 
-		while (g_nmi->_exCommandList.size()) {
-			ExCommand *ex = g_nmi->_exCommandList.front();
-			g_nmi->_exCommandList.pop_front();
+		while (g_ngi->_exCommandList.size()) {
+			Command *ex = g_ngi->_exCommandList.front();
+			g_ngi->_exCommandList.pop_front();
 			ex->handleMessage();
 		}
-		g_nmi->_isProcessingMessages = false;
+		g_ngi->_isProcessingMessages = false;
 	}
 }
 
 void updateGlobalMessageQueue(int id, int objid) {
-	MessageQueue *m = g_nmi->_globalMessageQueueList->getMessageQueueById(id);
+	MessageQueue *m = g_ngi->_globalMessageQueueList->getMessageQueueById(id);
 	if (m) {
 		m->update();
 	}
 }
 
-bool chainQueue(int queueId, int flags) {
-	MessageQueue *mq = g_nmi->_currentScene->getMessageQueueById(queueId);
+bool runQueue(int queueId, int flags) {
+	if (g_ngi->_gameVersion >= 201509) {
+		// CScene::RunQueue(scene, id, 4, 0): own interrupt state, not the Windows flags
+		return g_ngi->_currentScene && g_ngi->_currentScene->runQueue(queueId, 4);
+	}
+
+	MessageQueue *mq = g_ngi->_currentScene->findMessageQueue(queueId);
 
 	if (!mq)
 		return false;
@@ -923,16 +1439,22 @@ bool chainQueue(int queueId, int flags) {
 
 	nmq->_flags |= flags;
 
-	if (!nmq->chain(nullptr)) {
-		g_nmi->_globalMessageQueueList->deleteQueueById(nmq->_id);
+	if (!nmq->run(nullptr)) {
+		g_ngi->_globalMessageQueueList->deleteQueueById(nmq->_id);
 		return false;
 	}
 
 	return true;
 }
 
-bool chainObjQueue(StaticANIObject *obj, int queueId, int flags) {
-	MessageQueue *mq = g_nmi->_currentScene->getMessageQueueById(queueId);
+bool runQueueByIdWithAni(AniObject *obj, int queueId, int flags, Scene *scene) {
+	if (g_ngi->_gameVersion >= 201509) {
+		// CScene::RunQueueByIdWithAni (12263E): kBehaviorQueue (8) is interrupt state 3
+		Scene *where = scene ? scene : g_ngi->_currentScene;
+		return where && where->runQueueWithAni(queueId, obj, flags == kBehaviorQueue ? 3 : 4);
+	}
+
+	MessageQueue *mq = (scene ? scene : g_ngi->_currentScene)->findMessageQueue(queueId);
 
 	if (!mq)
 		return false;
@@ -941,8 +1463,8 @@ bool chainObjQueue(StaticANIObject *obj, int queueId, int flags) {
 
 	nmq->_flags |= flags;
 
-	if (!nmq->chain(obj)) {
-		g_nmi->_globalMessageQueueList->deleteQueueById(nmq->_id);
+	if (!nmq->run(obj)) {
+		g_ngi->_globalMessageQueueList->deleteQueueById(nmq->_id);
 		return false;
 	}
 
@@ -950,7 +1472,7 @@ bool chainObjQueue(StaticANIObject *obj, int queueId, int flags) {
 }
 
 void postExCommand(int parentId, int keyCode, int x, int y, int f20, int f14) {
-	ExCommand *ex = new ExCommand(parentId, 17, 64, 0, 0, 0, 1, 0, 0, 0);
+	Command *ex = new Command(parentId, kCmdMessage, kMsgResetDest, 0, 0, 0, 1, 0, 0, 0);
 
 	ex->_param = keyCode;
 	ex->_excFlags |= 3;

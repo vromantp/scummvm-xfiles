@@ -26,6 +26,7 @@
 
 #include "common/algorithm.h"
 #include "common/memstream.h"
+#include "common/system.h"
 
 #include "engines/nancy/ui/ndui/panel.h"
 #include "engines/nancy/ui/ndui/control.h"
@@ -44,6 +45,7 @@ namespace NDUI {
 static const int kInvButtonFirstID = 10;
 
 Panel::Panel(Manager *manager, uint16 z, byte kind) : RenderObject(z), _manager(manager), _kind(kind) {
+	_layer = kUILayer;
 	setNativeResolution(true);
 }
 
@@ -252,7 +254,12 @@ void Panel::addItemButton(const INVD::Item &item) {
 	_kind = kObjectInvPanel;
 	_newItem = &item;
 
-	if (!createObject(item.name, "InvButton")) {
+	// The original's Inventory.<name> makes the name upper case, and the scripts
+	// get it that way: Lights, Camera, Curses compares it with string.upper()
+	Common::String name = item.name;
+	name.toUppercase();
+
+	if (!createObject(name, "InvButton")) {
 		warning("Couldn't create the UI button of item %s", item.name.c_str());
 	}
 
@@ -519,6 +526,19 @@ bool Panel::takeAction(const Action &action) {
 	case kActionCycleFocus:
 		cycleFocus();
 		break;
+	case kActionSetLocation: {
+		// The panel goes to the top left corner of the rect; its handlers get
+		// the rect too, even when the panel was there already
+		const Common::Rect location = decodeRect(action.value);
+		if (!_isPlaced) {
+			_background->_bounds.moveTo(location.left, location.top);
+		} else if (location.left != _screenPosition.left || location.top != _screenPosition.top) {
+			moveTo(Common::Point(location.left, location.top));
+		}
+
+		fireEvent(kEventSetLocation, action.value);
+		return true;
+	}
 	default:
 		return false;
 	}
@@ -527,7 +547,7 @@ bool Panel::takeAction(const Action &action) {
 	return true;
 }
 
-// The newest item goes first
+// The newest item goes first, unless the game puts new items last
 void Panel::showItem(int16 itemID, bool show) {
 	for (uint i = 0; i < _arrangeOrder.size(); ++i) {
 		Control *control = _arrangeOrder[i];
@@ -536,8 +556,13 @@ void Panel::showItem(int16 itemID, bool show) {
 		}
 
 		if (show) {
+			const ScriptBootData *boot = (const ScriptBootData *)g_nancy->getEngineData("ScriptBootData");
 			_arrangeOrder.remove_at(i);
-			_arrangeOrder.insert_at(0, control);
+			if (boot && !boot->isInventoryAddedToFront) {
+				_arrangeOrder.push_back(control);
+			} else {
+				_arrangeOrder.insert_at(0, control);
+			}
 		}
 
 		control->setVisible(show);
@@ -574,7 +599,7 @@ void Panel::finishBlending() {
 	_isDirty = true;
 }
 
-// Before Nancy19, every show needs a matching hide before the panel goes away
+// In Nancy16, every show needs a matching hide before the panel goes away
 void Panel::show() {
 	++_showCount;
 	if (_isCollapsed) {
@@ -605,10 +630,10 @@ void Panel::setCollapsed(bool isCollapsed) {
 	}
 }
 
-// Nancy19 and up don't count: a hide always hides, and tells the scripts. Nancy25
-// opens the phone without showing its panel, and closes it by hiding that.
+// Only Nancy16 counts: from Nancy17 on a hide always hides, and tells the scripts.
+// Nancy25 opens the phone without showing its panel, and closes it by hiding that.
 void Panel::hide() {
-	if (g_nancy->getGameType() < kGameTypeNancy19) {
+	if (g_nancy->getGameType() == kGameTypeNancy16) {
 		--_showCount;
 		if (_showCount < 0) {
 			_showCount = 0;
@@ -632,11 +657,11 @@ void Panel::hide() {
 	fireEvent(kEventHide);
 }
 
-void Panel::fireEvent(int32 eventType) {
-	_background->fireEvents(eventType, false, 0, getName());
+void Panel::fireEvent(int32 eventType, double value) {
+	_background->fireEvents(eventType, false, value, getName());
 
 	for (Control *control : _controls) {
-		control->fireEvents(eventType, false, 0, control->getName());
+		control->fireEvents(eventType, false, value, control->getName());
 	}
 }
 
@@ -799,7 +824,8 @@ int Panel::getCheckedRadioIndex(const Common::String &group) const {
 }
 
 void Panel::updateGraphics() {
-	uint32 now = g_nancy->getTotalPlayTime();
+	// Not the play time: up to Nancy20, it stops while a menu pauses the game
+	uint32 now = g_system->getMillis();
 	if (_lastUpdateTime == 0) {
 		_lastUpdateTime = now;
 	}
@@ -815,14 +841,61 @@ void Panel::updateGraphics() {
 		control->fireEvents(kEventUpdate, false, 0, control->getName());
 	}
 
-	bool changed = _background->update(seconds);
+	bool isAllChanged = _background->update(seconds) || _isDirty;
+	Common::Rect changedArea;
 	for (Control *control : _controls) {
-		changed |= control->update(seconds);
+		if (!control->update(seconds)) {
+			continue;
+		}
+
+		if (!control->isDrawnInBounds()) {
+			isAllChanged = true;
+			continue;
+		}
+
+		Common::Rect bounds = control->getDrawBounds();
+		bounds.translate(0, -_scrollOffset);
+		if (changedArea.isEmpty()) {
+			changedArea = bounds;
+		} else {
+			changedArea.extend(bounds);
+		}
 	}
 
-	if (changed || _isDirty) {
+	if (isAllChanged) {
 		redraw();
+	} else if (!changedArea.isEmpty()) {
+		redrawArea(changedArea);
 	}
+}
+
+// A button fading in and out of its hover color only needs its own area drawn
+void Panel::redrawArea(const Common::Rect &area) {
+	const Common::Rect clipped = area.findIntersectingRect(Common::Rect(_drawSurface.w, _drawSurface.h));
+	if (clipped.isEmpty()) {
+		return;
+	}
+
+	Graphics::ManagedSurface target(_drawSurface, clipped);
+	target.clear(0);
+
+	const Common::Point offset(-clipped.left, -clipped.top);
+	if (_backgroundColor >> 24) {
+		Common::Rect background = _background->_bounds;
+		background.translate(offset.x, offset.y);
+		background.clip(Common::Rect(target.w, target.h));
+		if (!background.isEmpty()) {
+			target.fillRect(background, argbToColor(target.format, _backgroundColor));
+		}
+	}
+
+	_background->draw(target, offset);
+	for (Control *control : _controls) {
+		control->draw(target, Common::Point(offset.x, offset.y - _scrollOffset));
+	}
+
+	addChangedArea(clipped);
+	_needsRedraw = true;
 }
 
 void Panel::redraw() {
@@ -905,6 +978,12 @@ bool Panel::handleInput(NancyInput &input, bool canHover, bool &isOverControl) {
 		isOverControl = true;
 		hovered->onMouseHover(pos);
 
+		// Resting the mouse on a control changes nothing by itself, and redrawing
+		// a large panel every frame slows down the game
+		if ((input.input & NancyInput::kLeftMouseButtonDown) || notches) {
+			_isDirty = true;
+		}
+
 		if ((input.input & NancyInput::kLeftMouseButtonDown) && hovered->onMouseDown(pos)) {
 			_capture = hovered;
 		}
@@ -912,8 +991,6 @@ bool Panel::handleInput(NancyInput &input, bool canHover, bool &isOverControl) {
 		if (notches && hovered->onWheel(notches)) {
 			notches = 0;
 		}
-
-		_isDirty = true;
 	} else if (_enabled && (input.input & NancyInput::kLeftMouseButtonUp)) {
 		// A click on the panel itself reports no value
 		_background->fireEvents(kEventClicked, false, -1, getName());
@@ -921,7 +998,7 @@ bool Panel::handleInput(NancyInput &input, bool canHover, bool &isOverControl) {
 
 	// The wheel scrolls a scroll panel by one step
 	if (notches && !_scrollBarName.empty()) {
-		_manager->takeAction(kActionSetValue, _scrollBarName, (double)(notches * _scrollStep));
+		_manager->takeAction(kActionScrollBy, _scrollBarName, (double)(notches * _scrollStep));
 	}
 
 	return true;

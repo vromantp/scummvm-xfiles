@@ -39,17 +39,81 @@ static const DebugChannelDef debugFlagList[] = {
 	{NGI::kDebugSceneLogic, "scenelogic", "Scene Logic"},
 	{NGI::kDebugInteractions, "interactions", "Interactions"},
 	{NGI::kDebugXML, "xml", "XML"},
+	{NGI::kDebugBounds, "bounds", "Outlines of the objects, hit regions and z controller"},
+	{NGI::kDebugInfo, "info", "Log the state of Dude (movement, phase, position) whenever it changes"},
+	{NGI::kDebugFast, "fast", "Six times faster game, for test runs"},
+	{NGI::kDebugSkipIntro, "skipIntro", "Starts without the initial tutorial (the Skip button of it is pressed at the start)"},
+	{NGI::kDebugNoRandom, "noRandom", "Repeatable runs for tests: fixed random seed, fixed update steps, no cursor, --start-movie=freeze=N stops the updates"},
 	DEBUG_CHANNEL_END
 };
 
 static const PlainGameDescriptor ngiGames[] = {
 	{"ngi", 		"Nikita Game Interface game"},
-	{"fullpipe",	"Full Pipe"},
 	{"mdream",		"Magic Dream"},
+
+	{"fullpipe", "Full Pipe"}, // Полная труба
+
+	// qdEngine
+	// "Pilot Brothers. The Other Side of the Earth", // Братья Пилоты. Обратная сторона Земли
+
+	{"pilot7", "Pilot Brothers. The Olympiad"}, // Братья Пилоты. Олимпиада
+	{"popovich", "The Three Bogatyrs: Alesha Popovich and Tugarin the Serpent"}, // 3 богатыря. Алеша Попович и Тугарин Змей
+	{"lostpilots", "Pilot Brothers. The Mystery of Atlantic Herring"}, // Братья Пилоты. Загадка атлантической сельди
+	{"dobrynya", "The Three Bogatyrs: Dobrynia Nikitich and the Serpent Gorynych"}, // 3 богатыря. Добрыня Никитич и Змей Горыныч
+	{"vladimir", "Prince Vladimir"}, // Князь Владимир
+	{"luntik", "Moonzy. Getting Ready for School"}, // Лунтик. Подготовка к школе
+	{"luntik2", "Moonzy. Mathematics for Kids"}, // Лунтик. Математика для малышей
+	{"luntik3", "Moonzy. Russian for Kids"}, // Лунтик. Русский язык для малышей
+	{"luntik4", "Moonzy. English for Kids"}, // Лунтик. Английский язык для малышей
+	{"38_parrots", "38 Parrots. Getting Ready for School"}, // 38 попугаев. Подготовка к школе
+	{"luntik5", "Moonzy. Education Games for Kids"}, // Лунтик. Развивающие задания для малышей
+	{"38_parrots2", "38 Parrots. Mathematics"}, // 38 попугаев. Математика
+	{"fullkatya", "UmaNetto. Hullo There!"}, // UmaNetto. Полный превед!
+	{"muromets", "The Three Bogatyrs: Ilya Muromets and the Nightingale-Robber"}, // 3 богатыря. Илья Муромец и Соловей-разбойник
+	{"luntik6", "Moonzy Learns Letters"}, // Лунтик учит буквы
+	{"luntik7", "Moonzy Learns Numbers"}, // Лунтик учит цифры
+
+	// OGRE engine
+	// "Ranetki", // Ранетки
+
+	// LithTech engine by Monolith Inc.
+	// "Ghosts from Bookland or A Book Adventure", // Привидения из Букленда или книжное приключение
+
+	{"luntik8", "Moonzy Explores the World"}, // Лунтик познает мир
+	{"luntik9", "Moonzy Learns to Draw"}, // Лунтик учится рисовать
+	{"luntik10", "Moonzy Studies Rules"}, // Лунтик учит правила
+	{"masterbook", "The Book Of Masters"}, // Книга мастеров
+	{"38_parrots3", "38 Parrots. Starship Troopers"}, // 38 попугаев. Звездный десант
+	{"luntik11", "Moonzy. Want to Know"}, // Лунтик. Хочу всё знать
+	{"luntik12", "Moonzy. Training Memory and Attention"}, // Лунтик. Тренируем память и внимание
+	{"luntik13", "Moonzy. Geography for Kids"}, // Лунтик. География для малышей
+	{"winx2", "Winx Club 2. Stella's Date"}, // Winx Club. Свидание Стеллы
+	{"masha01", "Masha and The Bear. Getting Ready for School"}, // Маша и медведь. Подготовка к школе
+	{"trybog", "The Three Bogatyrs and the Shamakhan Queen"}, // 3 богатыря и Шамаханская царица
+	{"winx4", "Winx Club 4. Bloom's Birthday"}, // Winx Club. День рождения Блум
+	{"masha02", "Masha and The Bear. Education Activities for Kids"}, // Маша и медведь. Развивающие задания для малышей
+	{"winx_pets", "Winx Club 6. Flora's Pets"}, // Winx Club. Флора и ее питомцы
+	{"winx_turmoil", "Winx Club 7. Turmoil in the Virtuality"}, // Winx Club. Переполох в виртуальности
+	{"winx_party", "Winx Club 8. The Party"}, // Winx Club. Вечеринка
+	{"vasilisa", "Ivan Tsarevich and the Gray Wolf"}, // Иван Царевич и серый волк
+	{"vasilisa2", "Ivan Tsarevich. Vasilisa's Wedding"}, // Иван Царевич. Свадьба Василисы
+	{"barboskins_1", "Barboskiny. First Exposure"}, // Барбоскины. Первое знакомство
+	{"masha03", "Masha and The Bear. Hide-and-seek"}, // Маша и медведь. Прятки
+	{"barboskins_2", "Barboskiny. Burying the Truth"}, // Барбоскины. Заметая следы
+	{"masha04", "Masha and The Bear. Let's Be Friends"}, // Маша и медведь. Давайте дружить
+	{"phineasferb", "Phineas and Ferb. New Inventions"}, // Финес и Ферб. Новые изобретения
+	{"masha05", "Masha and The Bear. Active Games"}, // Маша и Медведь. Активные игры
 	{nullptr, nullptr}
 };
 
 namespace NGI {
+
+// Catalog placeholders until detection signatures are available.
+#define NGI_STUB(id, version) { \
+	{ id, nullptr, AD_ENTRY1s(id "stub.gam", "00000000000000000000000000000000", 0), \
+	  Common::RU_RUS, Common::kPlatformWindows, ADGF_UNSUPPORTED | ADGF_DROPPLATFORM, GUIO1(GUIO_NOMIDI) }, \
+	0, version \
+}
 
 static const NGIGameDescription gameDescriptions[] = {
 
@@ -64,10 +128,12 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_MDREAM
+		GID_MDREAM, 0
 	},
 
 	// Full Pipe Russian version
+	// Полная труба
+	// 2003/11. Pipe Studio
 	{
 		{
 			"fullpipe",
@@ -78,7 +144,7 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
 	// Full Pipe German version
@@ -92,7 +158,7 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
 	// Full Pipe Estonian version
@@ -106,7 +172,7 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
 	// Full Pipe Lithuanian version
@@ -120,7 +186,7 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
 	// Full Pipe English version
@@ -134,7 +200,7 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
 	// Full Pipe English Steam version
@@ -148,7 +214,7 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
 	// Full Pipe Russian Demo version
@@ -162,7 +228,7 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM | ADGF_DEMO,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
 	// Full Pipe Russian 1997 Demo version
@@ -177,7 +243,7 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM | ADGF_DEMO,
 			nullptr
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
 	// Full Pipe German Demo version
@@ -191,11 +257,203 @@ static const NGIGameDescription gameDescriptions[] = {
 			ADGF_DROPPLATFORM | ADGF_DEMO,
 			GUIO1(GUIO_NOMIDI)
 		},
-		GID_FULLPIPE
+		GID_FULLPIPE, 200311
 	},
 
-	{ AD_TABLE_END_MARKER, 0 }
+	// Full Pipe Android version
+	{
+		{
+			"fullpipe",
+			nullptr,
+			AD_ENTRY2s("Full-Pipe-v1-0-0.apk", "71f99c6d83f68169695aa30f055d2bab", 48598381,
+					   "main.7.com.absolutist.fullpipepremium.obb", "e5570f4162cd1bbbe457eadc5875bcf2", 162825463),
+			Common::UNK_LANG,
+			Common::kPlatformAndroid,
+			ADGF_UNSTABLE,
+			GUIO2(GUIO_NOMIDI, GAMEOPTION_WIDESCREEN)
+		},
+		GID_FULLPIPE, 201509
+	},
+
+	// Братья Пилоты. Обратная сторона Земли
+	// 2004/06. Pipe Studio
+	// qdengine:pilots3
+
+	// Братья Пилоты. Олимпиада
+	// 2004/08. Pipe Studio
+	NGI_STUB("pilot7", 200408),
+
+	// 3 богатыря. Алеша Попович и Тугарин Змей
+	// 2005/02. Pipe Studio
+	NGI_STUB("popovich", 200502),
+
+	// Братья Пилоты. Загадка атлантической сельди
+	// 2006/01. Pipe Studio
+	NGI_STUB("lostpilots", 200601),
+
+	// 3 богатыря. Добрыня Никитич и Змей Горыныч
+	// 2006/03. Pipe Studio
+	NGI_STUB("dobrynya", 200603),
+
+	// Князь Владимир
+	// 2006/05. Pipe Studio
+	NGI_STUB("vladimir", 200605),
+
+	// Лунтик. Подготовка к школе
+	// 2006/11. Pipe Studio
+	NGI_STUB("luntik", 200611),
+
+	// Лунтик. Математика для малышей
+	// 2007/03. Pipe Studio
+	NGI_STUB("luntik2", 200703),
+
+	// Лунтик. Русский язык для малышей
+	// 2007/06. Pipe Studio
+	NGI_STUB("luntik3", 200706),
+
+	// Лунтик. Английский язык для малышей
+	// 2007/09. Pipe Studio
+	NGI_STUB("luntik4", 200709),
+
+	// 38 попугаев. Подготовка к школе
+	// 2007/09. Pipe Studio
+	NGI_STUB("38_parrots", 200709),
+
+	// Лунтик. Развивающие задания для малышей
+	// 2007/10. Pipe Studio
+	NGI_STUB("luntik5", 200710),
+
+	// 38 попугаев. Математика
+	// 2007/11. Pipe Studio
+	NGI_STUB("38_parrots2", 200711),
+
+	// UmaNetto. Полный превед!
+	// 2007/12. Pipe Studio
+	NGI_STUB("fullkatya", 200712),
+
+	// 3 богатыря. Илья Муромец и Соловей-разбойник
+	// 2007/12. Pipe Studio
+	NGI_STUB("muromets", 200712),
+
+	// Лунтик учит буквы
+	// 2008/08. Pipe Studio
+	NGI_STUB("luntik6", 200808),
+
+	// Лунтик учит цифры
+	// 2008/10. Pipe Studio
+	NGI_STUB("luntik7", 200810),
+
+	// Ранетки
+	// 2008/11. Pipe Studio
+	// OGRE engine, 3D
+
+	// Привидения из Букленда или книжное приключение
+	// 2008/12. Pipe Studio
+	// LithTech engine by Monolith Inc.
+
+	// Лунтик познает мир
+	// 2009/01. Pipe Studio
+	NGI_STUB("luntik8", 200901),
+
+	// Лунтик учится рисовать
+	// 2009/04. Pipe Studio
+	NGI_STUB("luntik9", 200904),
+
+	// Лунтик учит правила
+	// 2009/08. Pipe Studio
+	NGI_STUB("luntik10", 200908),
+
+	// Книга мастеров
+	// 2009/10. Pipe Studio
+	NGI_STUB("masterbook", 200910),
+
+	// 38 попугаев. Звездный десант
+	// 2009/11. Pipe Studio
+	NGI_STUB("38_parrots3", 200911),
+
+	// Лунтик. Хочу всё знать
+	// 2010/02. Pipe Studio
+	NGI_STUB("luntik11", 201002),
+
+	// Лунтик. Тренируем память и внимание
+	// 2010/04. Pipe Studio
+	NGI_STUB("luntik12", 201004),
+
+	// Лунтик. География для малышей
+	// 2010/08. Pipe Studio
+	NGI_STUB("luntik13", 201008),
+
+	// Winx Club. Свидание Стеллы
+	// 2010/11. Pipe Studio
+	NGI_STUB("winx2", 201011),
+
+	// Маша и медведь. Подготовка к школе
+	// 2010/12. Pipe Studio
+	NGI_STUB("masha01", 201012),
+
+	// 3 богатыря и Шамаханская царица
+	// 2010/12. Pipe Studio
+	NGI_STUB("trybog", 201012),
+
+	// Winx Club. День рождения Блум
+	// 2011/03. Pipe Studio
+	NGI_STUB("winx4", 201103),
+
+	// Маша и медведь. Развивающие задания для малышей
+	// 2011/04. Pipe Studio
+	NGI_STUB("masha02", 201104),
+
+	// Winx Club. Флора и ее питомцы
+	// 2011/08. Pipe Studio
+	// StarForce
+	NGI_STUB("winx_pets", 201108),
+
+	// Winx Club. Переполох в виртуальности
+	// 2011/10. Pipe Studio
+	// StarForce
+	NGI_STUB("winx_turmoil", 201110),
+
+	// Winx Club. Вечеринка
+	// 2011/10. Pipe Studio
+	// StarForce
+	NGI_STUB("winx_party", 201110),
+
+	// Иван Царевич и серый волк
+	// 2011/12. Pipe Studio
+	NGI_STUB("vasilisa", 201112),
+
+	// Иван Царевич. Свадьба Василисы
+	// 2011/12. Pipe Studio
+	NGI_STUB("vasilisa2", 201112),
+
+	// Барбоскины. Первое знакомство
+	// 2012/05. Pipe Studio
+	NGI_STUB("barboskins_1", 201205),
+
+	// Маша и медведь. Прятки
+	// 2012/08. Pipe Studio
+	NGI_STUB("masha03", 201208),
+
+	// Барбоскины. Заметая следы
+	// 2012/10. Pipe Studio
+	NGI_STUB("barboskins_2", 201210),
+
+	// Маша и медведь. Давайте дружить
+	// 2012/12. Pipe Studio
+	NGI_STUB("masha04", 201212),
+
+	// Финес и Ферб. Новые изобретения
+	// 2012/12. Pipe Studio
+	NGI_STUB("phineasferb", 201212),
+
+	// Маша и Медведь. Активные игры
+	// 2013/04. Pipe Studio
+	NGI_STUB("masha05", 201304),
+
+	{ AD_TABLE_END_MARKER, 0, 0 }
 };
+
+#undef NGI_STUB
 
 } // End of namespace NGI
 

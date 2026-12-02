@@ -22,30 +22,50 @@
 #ifndef HOLLYWOOD_RUNAWAY_INTRO_H
 #define HOLLYWOOD_RUNAWAY_INTRO_H
 
+#include "common/language.h"
 #include "hollywood/runaway/audio.h"
 #include "hollywood/runaway/graphics.h"
+#include "hollywood/runaway/presentation.h"
+#include "hollywood/runaway/scene2010.h"
+#include "hollywood/runaway/video.h"
 
 namespace Hollywood {
 
-// The demo's startup sequence: animated Pendulo logo, then the story card.
+// Publisher/Pendulo logos, then the demo story card or retail opening.
 // The engine supplies its pause-aware clock and handles input/presentation.
-class RunawayIntro {
+class RunawayIntro : public RunawayPresentation {
 public:
-	explicit RunawayIntro(Audio::Mixer *mixer) : _audio(mixer) {}
-	bool load();
+	enum Mode { kCompleteIntro, kLogoOnly, kOpeningOnly };
+	RunawayIntro(Audio::Mixer *mixer, Common::CodePage codePage) : _audio(mixer), _opening(_audio, codePage) {}
+	bool load(bool fullGame = false, byte chapter = 0, Mode mode = kCompleteIntro, Common::Language language = Common::EN_ANY);
 	void start(uint32 now);
 	void skip(uint32 now);
+	void skipSpeech(uint32 now);
 	void update(uint32 now);
 	void draw();
 	bool finished() const { return _phase == kFinished; }
+	bool failed() const { return _failed || _opening.failed(); }
+	const Common::U32String &subtitle() const { return _opening.subtitle(); }
+	byte subtitleColor() const { return _opening.subtitleColor(); }
 	Graphics::ManagedSurface &screen() { return _screen; }
 
 private:
-	enum Phase { kLogo, kLogoAudio, kStoryFadeIn, kStory, kStoryFadeOut, kFinished };
+	void skipPresentation(uint32 now) override { skip(now); }
+	void skipPresentationSpeech(uint32 now) override { skipSpeech(now); }
+
+	enum Phase { kPublisherCard, kPublisher, kPublisherFade, kPublisherAudio, kLogo, kLogoAudio, kStoryFadeIn, kStory, kStoryFadeOut, kOpening, kFinished };
+	void startLogo(uint32 now);
 	void startStory(uint32 now);
 
 	RunawayAudio _audio;
+	RunawayOpening _opening;
+	RunawayVideo _publisher;
+	bool _failed = false;
+	bool _fullGame = false;
+	byte _chapter = 0;
+	Mode _mode = kCompleteIntro;
 	RunawayAnimation _logo[3];
+	Common::Array<byte> _publisherCard;
 	Graphics::ManagedSurface _story, _screen;
 	Phase _phase = kFinished;
 	uint32 _phaseStarted = 0;

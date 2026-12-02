@@ -28,21 +28,188 @@
 
 namespace NGI {
 
-BehaviorManager::BehaviorManager() {
+BehaviorController::BehaviorController() {
 	_scene = nullptr;
 	_isActive = true;
 }
 
-BehaviorManager::~BehaviorManager() {
+BehaviorController::~BehaviorController() {
 	clear();
 }
 
-void BehaviorManager::clear() {
+void BehaviorController::clear() {
 	_behaviors.clear();
+	_sounds.clear();
+	_music.clear();
 }
 
-void BehaviorManager::initBehavior(Scene *sc, GameVar *var) {
-	debugC(2, kDebugBehavior, "BehaviorManager::initBehavior(%d, %s)", sc->_sceneId, transCyrillic(var->_varName));
+void BehaviorController::addSound(const BehaviorSound &sound, bool music) {
+	(music ? _music : _sounds).push_back(sound);
+}
+
+void BehaviorController::enableAllMusic() {
+	for (BehaviorSound &track : _music)
+		track._enabled = true;
+}
+
+void BehaviorController::disableAllMusic() {
+	for (BehaviorSound &track : _music) {
+		if (Sound *sound = g_ngi->findSound(track._soundId))
+			sound->stop();
+		track._enabled = false;
+	}
+}
+
+BehaviorAni &BehaviorController::addAni(int16 objectId, int16 sceneId, int flags) {
+	_behaviors.push_back(BehaviorAni());
+	BehaviorAni &behavior = _behaviors.back();
+	behavior._objectId = objectId;
+	behavior._sourceSceneId = sceneId;
+	behavior._flags = flags;
+	return behavior;
+}
+
+BehaviorMove &BehaviorAni::addMove(int16 staticsId) {
+	// Keep XML order, including repeated groups for the same pose.
+	if (_behaviorAnims.empty() || _behaviorAnims.back()._staticsId != staticsId) {
+		_behaviorAnims.push_back(BehaviorAnim());
+		_behaviorAnims.back()._staticsId = staticsId;
+	}
+	Common::Array<BehaviorMove> &moves = _behaviorAnims.back()._behaviorMoves;
+	moves.push_back(BehaviorMove());
+	return moves.back();
+}
+
+void BehaviorController::onShow(Scene &scene) {
+	_scene = &scene;
+	for (BehaviorAni &behavior : _behaviors) {
+		AniObject *ani = scene.findAniObjectById(behavior._objectId, 0);
+		if (ani && ani->_sceneId != behavior._sourceSceneId)
+			ani = nullptr;
+		if (behavior._ani != ani) {
+			behavior._ani = ani;
+			behavior._activeMove = nullptr;
+			behavior._elapsed = 0;
+		}
+	}
+	if (scene._putPrev) // CBehaviorController::OnShow: music only for a replacing scene (+37 == 0)
+		return;
+	for (int i = 0; i < g_ngi->_currSoundListCount; ++i) {
+		SoundList &list = *g_ngi->_currSoundList1[i];
+		for (int j = 0; j < list.getCount(); ++j) {
+			Sound &sound = list.getSoundByIndex(j);
+			if (sound.getFlags() != Sound::kMusic || !sound.isPlaying())
+				continue;
+			for (const BehaviorSound &track : _music)
+				if (track._soundId == sound.getId() && track._enabled)
+					return;
+			sound.stop();
+			return;
+		}
+	}
+}
+
+bool BehaviorMove::canStart(uint32 elapsed, uint32 randomMax) const {
+	return !(_flags & 1) && (_delay <= 0 || elapsed >= (uint32)_delay) && _percent && g_ngi->_rnd.getRandomNumber(randomMax) <= _percent;
+}
+
+// CBehaviorAni::Stop(scene, flag) (F2F08): stops the movement and, if the flag allows, the queue
+void BehaviorAni::stop(Scene *scene, bool stopQueues) {
+	if (!_activeMove)
+		return;
+	if (_activeMove->_movementId) {
+		if (_ani && _ani->_movement && _ani->_movement->_id == _activeMove->_movementId)
+			_ani->stopMovement();
+	} else if (_activeMove->_queueId != 0 && stopQueues) {
+		MessageQueue *queue = scene ? scene->findMessageQueue(_activeMove->_queueId) : nullptr;
+		if (queue)
+			queue->stop(false);
+	} else {
+		return;
+	}
+	_activeMove = nullptr;
+	_elapsed = 0; // CBehaviorAni::ResetTimerForItem
+}
+
+// CBehaviorAni::Update: the move queue runs in the behavior's scene (not the current one)
+bool BehaviorAni::update(uint32 elapsed, Scene *scene) {
+	if (!_ani)
+		return false;
+	if (_activeMove) {
+		if (_activeMove->_movementId) {
+			if (_ani->_movement && _ani->_movement->_id == _activeMove->_movementId)
+				return false;
+		} else {
+			// the queue of the move is a queue of the scene: the move is over when it is stopped
+			const MessageQueue *queue = scene->findMessageQueue(_activeMove->_queueId);
+			if (queue && queue->_state != 0)
+				return false;
+		}
+		_activeMove = nullptr;
+		return false;
+	}
+	// CBehaviorAni::CanMove (F2FC4): standing, visible, no queue; the behavior flags add conditions
+	if (_ani->_movement || !_ani->_statics || !(_ani->_flags & 4) || _ani->_queue)
+		return false;
+	if ((_flags & 1) && scene->isQueuesProcessed(true))
+		return false;
+
+	_elapsed += elapsed;
+	for (const BehaviorAnim &anim : _behaviorAnims) {
+		if (anim._staticsId != _ani->_statics->_staticsId)
+			continue;
+		for (const BehaviorMove &move : anim._behaviorMoves) {
+			if (move._mirror != ((_ani->_flags & 8) != 0) || !move.canStart(_elapsed, 99))
+				continue;
+			const bool started = move._movementId ? _ani->startMovement(move._movementId, 0, -1) :
+					runQueueByIdWithAni(_ani, move._queueId, kBehaviorQueue, scene);
+			if (started) {
+				_elapsed = 0;
+				_activeMove = &move;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool BehaviorSound::update(uint32 elapsed) {
+	Sound *sound = g_ngi->findSound(_soundId);
+	if (!sound)
+		return false;
+	if (sound->isPlaying())
+		return true;
+	_elapsed += elapsed;
+	// The original roll is inclusive, so zero still matches one roll out of 100.
+	if (!_enabled || _elapsed < _delay || g_ngi->_rnd.getRandomNumber(99) > _percent)
+		return false;
+	_elapsed = 0;
+	sound->play(_loop);
+	return sound->isPlaying();
+}
+
+void BehaviorController::updateSounds(uint32 elapsed) {
+	for (BehaviorSound &sound : _sounds)
+		sound.update(elapsed);
+
+	bool musicPlaying = false;
+	for (const BehaviorSound &track : _music) {
+		Sound *sound = g_ngi->findSound(track._soundId);
+		if (sound && sound->isPlaying()) {
+			musicPlaying = true;
+			break;
+		}
+	}
+	for (BehaviorSound &track : _music) {
+		if (musicPlaying)
+			track._elapsed = 0;
+		else
+			musicPlaying = track.update(elapsed);
+	}
+}
+
+void BehaviorController::initBehavior(Scene *sc, GameVar *var) {
+	debugC(2, kDebugBehavior, "BehaviorController::initBehavior(%d, %s)", sc->_sceneId, transCyrillic(var->_varName));
 
 	clear();
 	_scene = sc;
@@ -51,22 +218,22 @@ void BehaviorManager::initBehavior(Scene *sc, GameVar *var) {
 	if (!behvar)
 		return;
 
-	debugC(3, kDebugBehavior, "BehaviorManager::initBehavior. have Variable");
+	debugC(3, kDebugBehavior, "BehaviorController::initBehavior. have Variable");
 
 	for (GameVar *subvar = behvar->_subVars; subvar; subvar = subvar->_nextVarObj) {
-		debugC(3, kDebugBehavior, "BehaviorManager::initBehavior. subVar %s", transCyrillic(subvar->_varName));
+		debugC(3, kDebugBehavior, "BehaviorController::initBehavior. subVar %s", transCyrillic(subvar->_varName));
 		if (subvar->_varName == "AMBIENT") {
-			_behaviors.push_back(BehaviorInfo());
+			_behaviors.push_back(BehaviorAni());
 			_behaviors.back().initAmbientBehavior(subvar, sc);
 		} else {
-			StaticANIObject *ani = sc->getStaticANIObject1ByName(subvar->_varName, -1);
+			AniObject *ani = sc->getStaticANIObject1ByName(subvar->_varName, -1);
 			if (ani) {
-				for (uint i = 0; i < sc->_staticANIObjectList1.size(); i++) {
-					if (sc->_staticANIObjectList1[i]->_id == ani->_id) {
-						_behaviors.push_back(BehaviorInfo());
-						BehaviorInfo &behinfo = _behaviors.back();
+				for (uint i = 0; i < sc->_aniObjects.size(); i++) {
+					if (sc->_aniObjects[i]->_id == ani->_id) {
+						_behaviors.push_back(BehaviorAni());
+						BehaviorAni &behinfo = _behaviors.back();
 						behinfo.initObjectBehavior(subvar, sc, ani);
-						behinfo._ani = sc->_staticANIObjectList1[i];
+						behinfo._ani = sc->_aniObjects[i];
 					}
 				}
 			}
@@ -74,13 +241,34 @@ void BehaviorManager::initBehavior(Scene *sc, GameVar *var) {
 	}
 }
 
-void BehaviorManager::updateBehaviors() {
-	if (!_isActive)
-		return;
+// CBehaviorController::OnSetQueue (F3774): a new queue stops what its behavior started
+void BehaviorController::onSetQueue(int aniId) {
+	for (BehaviorAni &beh : _behaviors) {
+		if (beh._ani && beh._ani->_id == aniId)
+			beh.stop(_scene, true);
+	}
+}
 
-	debugC(6, kDebugBehavior, "BehaviorManager::updateBehaviors()");
-	for (uint i = 0; i < _behaviors.size(); i++) {
-		BehaviorInfo &beh = _behaviors[i];
+// CBehaviorController::OnStartQueue (F3564), CBehaviorAni::OnStartQueue (F305C): flag 1 stops
+void BehaviorController::onStartQueue() {
+	for (BehaviorAni &beh : _behaviors) {
+		if (beh._flags & 1)
+			beh.stop(_scene, true);
+	}
+}
+
+bool BehaviorController::update(uint32 elapsed) {
+	if (!_isActive)
+		return false;
+	const bool timedBehaviors = g_ngi->_gameVersion >= 201509;
+	bool changed = false;
+
+	debugC(6, kDebugBehavior, "BehaviorController::update()");
+	for (BehaviorAni &beh : _behaviors) {
+		if (timedBehaviors) {
+			changed |= beh.update(elapsed, _scene);
+			continue;
+		}
 
 		if (!beh._ani) {
 			beh._counter++;
@@ -116,23 +304,26 @@ void BehaviorManager::updateBehaviors() {
 
 		}
 	}
+	if (timedBehaviors)
+		updateSounds(elapsed);
+	return changed;
 }
 
-void BehaviorManager::updateBehavior(BehaviorInfo &behaviorInfo, BehaviorAnim &entry) {
-	debugC(7, kDebugBehavior, "BehaviorManager::updateBehavior() moves: %d", entry._behaviorMoves.size());
+void BehaviorController::updateBehavior(BehaviorAni &behaviorInfo, BehaviorAnim &entry) {
+	debugC(7, kDebugBehavior, "BehaviorController::updateBehavior() moves: %d", entry._behaviorMoves.size());
 	for (uint i = 0; i < entry._behaviorMoves.size(); i++) {
 		BehaviorMove &bhi = entry._behaviorMoves[i];
 		if (!(bhi._flags & 1)) {
 			if (bhi._flags & 2) {
 				MessageQueue *mq = new MessageQueue(bhi._messageQueue, 0, 1);
 
-				mq->sendNextCommand();
+				mq->next();
 
 				bhi._flags &= 0xFFFFFFFD;
-			} else if (behaviorInfo._counter >= bhi._delay && bhi._percent && g_nmi->_rnd.getRandomNumber(32767) <= entry._behaviorMoves[i]._percent) {
+			} else if (behaviorInfo._counter >= bhi._delay && bhi._percent && g_ngi->_rnd.getRandomNumber(32767) <= entry._behaviorMoves[i]._percent) {
 				MessageQueue *mq = new MessageQueue(bhi._messageQueue, 0, 1);
 
-				mq->sendNextCommand();
+				mq->next();
 
 				behaviorInfo._counter = 0;
 			}
@@ -140,13 +331,13 @@ void BehaviorManager::updateBehavior(BehaviorInfo &behaviorInfo, BehaviorAnim &e
 	}
 }
 
-void BehaviorManager::updateStaticAniBehavior(StaticANIObject &ani, int delay, const BehaviorAnim &beh) {
-	debugC(6, kDebugBehavior, "BehaviorManager::updateStaticAniBehavior(%s)", transCyrillic(ani._objectName));
+void BehaviorController::updateStaticAniBehavior(AniObject &ani, int delay, const BehaviorAnim &beh) {
+	debugC(6, kDebugBehavior, "BehaviorController::updateStaticAniBehavior(%s)", transCyrillic(ani._title));
 
 	MessageQueue *mq = nullptr;
 
 	if (beh._flags & 1) {
-		uint rnd = g_nmi->_rnd.getRandomNumber(32767);
+		uint rnd = g_ngi->_rnd.getRandomNumber(32767);
 		uint runPercent = 0;
 		for (uint i = 0; i < beh._behaviorMoves.size(); i++) {
 			if (!(beh._behaviorMoves[i]._flags & 1) && beh._behaviorMoves[i]._percent) {
@@ -158,28 +349,24 @@ void BehaviorManager::updateStaticAniBehavior(StaticANIObject &ani, int delay, c
 			}
 		}
 	} else {
-		for (uint i = 0; i < beh._behaviorMoves.size(); i++) {
-			if (!(beh._behaviorMoves[i]._flags & 1) && delay >= beh._behaviorMoves[i]._delay) {
-				if (beh._behaviorMoves[i]._percent) {
-					if (g_nmi->_rnd.getRandomNumber(32767) <= beh._behaviorMoves[i]._percent) {
-						mq = new MessageQueue(beh._behaviorMoves[i]._messageQueue, 0, 1);
-						break;
-					}
-				}
+		for (const BehaviorMove &move : beh._behaviorMoves) {
+			if (move.canStart(delay, 32767)) {
+				mq = new MessageQueue(move._messageQueue, 0, 1);
+				break;
 			}
 		}
 	}
 
 	if (mq) {
-		mq->setParamInt(-1, ani._odelay);
-		if (!mq->chain(&ani)) {
-			g_nmi->_globalMessageQueueList->deleteQueueById(mq->_id);
+		mq->setObjectCopy(-1, ani._copyId);
+		if (!mq->run(&ani)) {
+			g_ngi->_globalMessageQueueList->deleteQueueById(mq->_id);
 		}
 	}
 }
 
-bool BehaviorManager::setBehaviorEnabled(StaticANIObject *obj, int aniId, int quId, int flag) {
-	BehaviorMove *entry = getBehaviorMoveByMessageQueueDataId(obj, aniId, quId);
+bool BehaviorController::enableAni(AniObject *obj, int aniId, int quId, int flag) {
+	BehaviorMove *entry = getAniQueue(obj, aniId, quId);
 
 	if (entry) {
 		if (flag)
@@ -192,9 +379,26 @@ bool BehaviorManager::setBehaviorEnabled(StaticANIObject *obj, int aniId, int qu
 	return true;
 }
 
-void BehaviorManager::setFlagByStaticAniObject(StaticANIObject *ani, int flag) {
+void BehaviorController::enableMoves(AniObject *ani, int queueId, bool enable) {
+	for (BehaviorAni &behavior : _behaviors) {
+		if (behavior._ani != ani)
+			continue;
+		for (BehaviorAnim &anim : behavior._behaviorAnims) {
+			for (BehaviorMove &move : anim._behaviorMoves) {
+				if (move._queueId != queueId && move._movementId != queueId)
+					continue;
+				if (enable)
+					move._flags &= 0xFFFFFFFE;
+				else
+					move._flags |= 1;
+			}
+		}
+	}
+}
+
+void BehaviorController::enableAllQueuesForAni(AniObject *ani, int flag) {
 	for (uint i = 0; i < _behaviors.size(); i++) {
-		BehaviorInfo &beh = _behaviors[i];
+		BehaviorAni &beh = _behaviors[i];
 
 		if (ani == beh._ani) {
 			if (flag)
@@ -205,14 +409,15 @@ void BehaviorManager::setFlagByStaticAniObject(StaticANIObject *ani, int flag) {
 	}
 }
 
-BehaviorMove *BehaviorManager::getBehaviorMoveByMessageQueueDataId(StaticANIObject *ani, int id1, int id2) {
+BehaviorMove *BehaviorController::getAniQueue(AniObject *ani, int id1, int id2) {
 	for (uint i = 0; i < _behaviors.size(); i++) {
 		if (_behaviors[i]._ani == ani) {
 			for (uint j = 0; j < _behaviors[i]._behaviorAnims.size(); j++) {
 				if (_behaviors[i]._behaviorAnims[j]._staticsId == id1) {
 					for (uint k = 0; k < _behaviors[i]._behaviorAnims[j]._behaviorMoves.size(); k++) {
-						if (_behaviors[i]._behaviorAnims[j]._behaviorMoves[k]._messageQueue->_dataId == id2)
-							return &_behaviors[i]._behaviorAnims[j]._behaviorMoves[k];
+						BehaviorMove &move = _behaviors[i]._behaviorAnims[j]._behaviorMoves[k];
+						if (move._queueId && move._queueId == id2)
+							return &move;
 					}
 				}
 			}
@@ -222,7 +427,23 @@ BehaviorMove *BehaviorManager::getBehaviorMoveByMessageQueueDataId(StaticANIObje
 	return nullptr;
 }
 
-void BehaviorInfo::clear() {
+BehaviorMove *BehaviorController::getAniQueue(int aniId, int queueId) {
+	for (BehaviorAni &behavior : _behaviors) {
+		if (!behavior._ani || behavior._ani->_id != aniId)
+			continue;
+		for (BehaviorAnim &anim : behavior._behaviorAnims) {
+			for (BehaviorMove &move : anim._behaviorMoves) {
+				if (move._queueId == queueId)
+					return &move;
+			}
+		}
+		return nullptr;
+	}
+
+	return nullptr;
+}
+
+void BehaviorAni::clear() {
 	_ani = nullptr;
 	_staticsId = 0;
 	_counter = 0;
@@ -230,11 +451,13 @@ void BehaviorInfo::clear() {
 	_flags = 0;
 	_subIndex = 0;
 	_animsCount = 0;
+	_elapsed = 0;
+	_activeMove = nullptr;
 	_behaviorAnims.clear();
 }
 
-void BehaviorInfo::initAmbientBehavior(GameVar *var, Scene *sc) {
-	debugC(4, kDebugBehavior, "BehaviorInfo::initAmbientBehavior(%s)", transCyrillic(var->_varName));
+void BehaviorAni::initAmbientBehavior(GameVar *var, Scene *sc) {
+	debugC(4, kDebugBehavior, "BehaviorAni::initAmbientBehavior(%s)", transCyrillic(var->_varName));
 
 	clear();
 	_animsCount = 1;
@@ -255,9 +478,9 @@ void BehaviorInfo::initAmbientBehavior(GameVar *var, Scene *sc) {
 	}
 }
 
-void BehaviorInfo::initObjectBehavior(GameVar *var, Scene *sc, StaticANIObject *ani) {
+void BehaviorAni::initObjectBehavior(GameVar *var, Scene *sc, AniObject *ani) {
 	Common::String s((char *)transCyrillic(var->_varName));
-	debugC(4, kDebugBehavior, "BehaviorInfo::initObjectBehavior(%s, %d, %s)", s.c_str(), sc->_sceneId, transCyrillic(ani->_objectName));
+	debugC(4, kDebugBehavior, "BehaviorAni::initObjectBehavior(%s, %d, %s)", s.c_str(), sc->_sceneId, transCyrillic(ani->_title));
 
 	clear();
 
@@ -268,11 +491,11 @@ void BehaviorInfo::initObjectBehavior(GameVar *var, Scene *sc, StaticANIObject *
 		if (strcmp(var->_value.stringValue, "ROOT"))
 			break;
 
-		GameVar *v1 = g_nmi->getGameLoaderGameVar()->getSubVarByName("BEHAVIOR")->getSubVarByName(ani->getName());
+		GameVar *v1 = g_ngi->getGameLoaderGameVar()->getSubVarByName("BEHAVIOR")->getSubVarByName(ani->getName());
 		if (v1 == var)
 			return;
 
-		sc = g_nmi->accessScene(ani->_sceneId);
+		sc = g_ngi->findScene(ani->_sceneId);
 		clear();
 		var = v1;
 		_animsCount = var->getSubVarsCount();
@@ -294,7 +517,7 @@ BehaviorAnim::BehaviorAnim() {
 	_flags = 0;
 }
 
-BehaviorAnim::BehaviorAnim(GameVar *var, Scene *sc, StaticANIObject *ani, int *minDelay) {
+BehaviorAnim::BehaviorAnim(GameVar *var, Scene *sc, AniObject *ani, int *minDelay) {
 	_staticsId = 0;
 
 	*minDelay = 0xffffffff;
@@ -327,11 +550,9 @@ BehaviorAnim::BehaviorAnim(GameVar *var, Scene *sc, StaticANIObject *ani, int *m
 }
 
 BehaviorMove::BehaviorMove(GameVar *subvar, Scene *sc, int *delay) {
-	_messageQueue = nullptr;
-	_delay = 0;
-	_percent = 0;
-	_flags = 0;
 	_messageQueue = sc->getMessageQueueByName(subvar->_varName);
+	if (_messageQueue)
+		_queueId = _messageQueue->_queueId;
 
 	GameVar *vart = subvar->getSubVarByName("dwDelay");
 	if (vart)

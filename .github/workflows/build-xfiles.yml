@@ -89,6 +89,10 @@ jobs:
           max-size: 1G
           create-symlink: true
       - name: Configure
+        # brew's sdl2-config has no --static-libs, so the static bundle link
+        # misses SDL's system frameworks; pass them explicitly.
+        env:
+          LDFLAGS: -framework Cocoa -framework AppKit -framework Foundation -framework CoreFoundation -framework CoreServices -framework ApplicationServices -framework AudioToolbox -framework CoreAudio -framework CoreVideo -framework IOKit -framework ForceFeedback -framework Carbon -framework CoreHaptics -framework GameController -framework Metal -framework QuartzCore -framework AVFoundation -framework UniformTypeIdentifiers -liconv
         run: ./configure $ENGINE_FLAGS ${{ matrix.extra }} --enable-release
       - name: Build app bundle
         run: |

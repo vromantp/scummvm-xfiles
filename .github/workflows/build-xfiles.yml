@@ -65,8 +65,10 @@ jobs:
         include:
           - arch: arm64
             runner: macos-15
+            extra: ''
           - arch: x86_64
             runner: macos-15-intel
+            extra: --disable-mad # Homebrew ships no static libmad on Intel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,7 +89,7 @@ jobs:
           max-size: 1G
           create-symlink: true
       - name: Configure
-        run: ./configure $ENGINE_FLAGS --enable-release
+        run: ./configure $ENGINE_FLAGS ${{ matrix.extra }} --enable-release
       - name: Build app bundle
         run: |
           make -j$(sysctl -n hw.ncpu)

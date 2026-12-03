@@ -157,7 +157,16 @@ jobs:
           cp scummvm.exe out/
           # Bundle the DLLs the exe needs from the CLANG64 prefix.
           ldd scummvm.exe | awk '/clang64/ {print $3}' | xargs -I{} cp {} out/
+          # MSYS2's SDL2 is sdl2-compat, which loads SDL3.dll at runtime,
+          # so ldd never lists it ("Failed loading SDL3 library").
+          cp "$MINGW_PREFIX/bin/SDL3.dll" out/
           cp gui/themes/*.zip gui/themes/*.dat out/ 2>/dev/null || true
+      - name: Smoke test (clean PATH, no MSYS2)
+        # pwsh has no /clang64/bin on PATH, so a DLL missing from out/ fails here.
+        shell: pwsh
+        run: |
+          & "$PWD\out\scummvm.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "scummvm.exe exited with $LASTEXITCODE" }
       - uses: actions/upload-artifact@v4
         with:
           name: scummvm-xfiles-windows-x86_64

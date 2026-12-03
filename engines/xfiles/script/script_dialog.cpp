@@ -60,6 +60,27 @@ bool Script::getBoxIdeaMaps(Common::Array<uint32> &maps) const {
 	return _dlg.box && _data.getCharView(_dlg.box, charView) && charView.ideaMaps && _data.getMembers(charView.ideaMaps, maps);
 }
 
+void Script::resumeBox() {
+	// The view resumes (0x41c740): the box closes when no topic is enabled and not yet asked and its character view has
+	// no enabled idea icon, else a hidden box is shown again (conversation.md "Closing the box")
+	if (!_dlg.box)
+		return;
+	Common::Array<uint32> topics;
+	getBoxTopics(_dlg.box, topics);
+	bool left = false;
+	for (uint i = 0; i < topics.size() && !left; i++)
+		left = isEnabled(topics[i]) && Common::find(_history.begin(), _history.end(), topics[i]) == _history.end();
+	if (!left && !hasEnabledIdea(_dlg.box)) {
+		_dlg.box = 0;
+		_dlg.boxShown = false;
+		return;
+	}
+	if (!_dlg.boxShown) {
+		_dlg.boxShown = true;
+		activateIdeaIcons();
+	}
+}
+
 void Script::activateIdeaIcons() {
 	// 0x435d90 -> 0x460360: at each show of the box, a new object for every enabled idea icon of the character
 	// view in map order, whose Object Activation fires (21975's 90677 sets bN2WongIdeaIconActive). The hide only
@@ -188,6 +209,16 @@ void Script::hideLayout(uint32 layoutId) {
 		// Code run when some layouts close (0x41f8a5)
 		if (layoutId == kPhoneLayout)
 			_phone.closed();
+		// The view resumes when a modal layout closes (0x41c740; B-378): a box with nothing left to ask closes
+		if (!isNonModalLayout(layoutId) && _media.videoQueue.empty()) {
+			bool modal = false;
+			for (uint k = 0; k < _layouts.size(); k++) {
+				if (!isNonModalLayout(_layouts[k].id) && _layouts[k].id != 82537 && _layouts[k].id != 82634)
+					modal = true;
+			}
+			if (!modal)
+				resumeBox();
+		}
 		return;
 	}
 }

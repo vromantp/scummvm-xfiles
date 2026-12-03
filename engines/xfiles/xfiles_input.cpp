@@ -292,8 +292,9 @@ void XFilesEngine::handleWheel(const Common::Point &pos, int notches) {
 }
 
 bool XFilesEngine::clickDialogBox(const Interface::Hit &hit, const Common::Point &pos) {
-	// A click outside the box closes it (assumed; DisplayDBox(0) also
-	// does); one on an icon goes on to the icon
+	// A click outside the box goes to the object under it (HitTestObject 0x519e40; HitTest_DBox 0x51a690 answers only
+	// inside the box): a view object's click does not close the box, the character view's deactivation or the view
+	// resume does (conversation.md "Closing the box", B-378)
 	uint32 topic = 0;
 	DialogBox::Hit boxHit = _dialogBox.click(pos, topic);
 	if (boxHit == DialogBox::kHitTopic) {
@@ -302,13 +303,13 @@ bool XFilesEngine::clickDialogBox(const Interface::Hit &hit, const Common::Point
 	}
 	if (boxHit == DialogBox::kHitInside)
 		return true;
-	// An emotion or action icon leaves the box open (box-click-kinds); an inventory item or the kit closes it
-	if (hit.kind != Interface::kHitEmotion && hit.kind != Interface::kHitAction &&
-			hit.kind != Interface::kHitIdea) {
+	// An inventory item, the kit, an evidence icon or the AI icon closes it (box-click-kinds)
+	if (hit.kind == Interface::kHitInventory || hit.kind == Interface::kHitEvidence ||
+			hit.kind == Interface::kHitEvidenceRow || hit.kind == Interface::kHitAIIcon) {
 		_dialogBox.close();
 		_script->closeBox();
 	}
-	return hit.kind == Interface::kHitNone;
+	return false;
 }
 
 void XFilesEngine::clickAIIcon() {
@@ -330,7 +331,8 @@ void XFilesEngine::clickCharView(uint32 id) {
 	// plays for the item in hand
 	_script->click(id, &_mouse);
 	VCCharView cv;
-	if (_script->opensBoxOnClick() && _data->getCharView(id, cv))
+	if (_script->opensBoxOnClick() && _data->getCharView(id, cv) &&
+			!(_dialogBox.isOpen() && _dialogBox.getCharView() == id))
 		openDialogBox(cv);
 }
 
@@ -346,7 +348,7 @@ Common::String XFilesEngine::stepAt(const Common::Point &pos) const {
 	if (_dialogBox.isOpen()) {
 		if (uint32 topic = _dialogBox.topicAt(pos))
 			return Common::String::format("ask:%u", topic);
-		if (_dialogBox.contains(pos) || hit.kind == Interface::kHitNone)
+		if (_dialogBox.contains(pos))
 			return Common::String();
 	}
 	switch (hit.kind) {
@@ -682,7 +684,8 @@ void XFilesEngine::updateDialogBox() {
 	if (!_dialogBox.isOpen())
 		return;
 	VCCharView charView;
-	if (_script->getView() != _dialogBoxView || !_script->isEnabled(_dialogBox.getCharView()) ||
+	if (_script->getView() != _dialogBoxView || !_script->getBoxCharView() ||
+			!_script->isEnabled(_dialogBox.getCharView()) ||
 			!_data->getCharView(_dialogBox.getCharView(), charView)) {
 		_dialogBox.close();
 		_script->closeBox();

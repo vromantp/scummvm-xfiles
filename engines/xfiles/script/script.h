@@ -430,6 +430,7 @@ public:
 	void openBox(uint32 charViewId);
 	/** The conversation box was closed. */
 	void closeBox() { _dlg.box = 0; }
+	uint32 getBoxCharView() const { return _dlg.box; }
 	/**
 	 * Ask a conversation topic of a character in the current view, opening
 	 * its box if needed: the question and the answer, then the topic's
@@ -911,6 +912,7 @@ private:
 	/** The VCIdeaMaps of the open box's character; false if there are none. */
 	bool getBoxIdeaMaps(Common::Array<uint32> &maps) const;
 	void activateIdeaIcons();
+	void resumeBox();
 	bool isIdeaIconOfBox(uint32 iconId) const;
 
 	/** Willmore's journal: page[left] on item 46370, page[left + 1] or nothing on 46371 (0x4bfb20, 0x4bff40). */

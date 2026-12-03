@@ -608,6 +608,13 @@ void Script::deactivateViewObjects() {
 	Common::Array<uint32> ids = _pos.objects;
 	_pos.objects.clear();
 	const uint32 kinds[3] = { kClassNav, kClassCharView, kClassExplorable };
+	// a character view's deactivation closes the box (0x45b440)
+	for (uint j = 0; j < ids.size(); j++) {
+		if (_data.getClassOf(ids[j]) == kClassCharView) {
+			_dlg.box = 0;
+			_dlg.boxShown = false;
+		}
+	}
 	for (int i = 0; i < 3; i++) {
 		for (uint j = 0; j < ids.size(); j++) {
 			if (_data.getClassOf(ids[j]) == kinds[i])
@@ -672,6 +679,10 @@ void Script::deactivateViewObject(uint32 id) {
 	if (it == _pos.objects.end() || !isInView(id))
 		return;
 	_pos.objects.erase(it);
+	if (_data.getClassOf(id) == kClassCharView) {
+		_dlg.box = 0;
+		_dlg.boxShown = false;
+	}
 	fire(id, kEventObjectDeactivation);
 }
 
@@ -990,7 +1001,7 @@ void Script::step(const Common::String &s) {
 		// XFilesEngine::openDialogBox does: the topics activate now, not
 		// at the first ask
 		VCCharView charView;
-		if (_dlg.clickOpensBox && _data.getCharView(id, charView) && hasTopicOrIdea(id))
+		if (_dlg.clickOpensBox && _dlg.box != id && _data.getCharView(id, charView) && hasTopicOrIdea(id))
 			openBox(id);
 	} else if (kind == "answer") {
 		answerEndGame(true); // the question of EndGame answered (the engine reads yes or no from the step)

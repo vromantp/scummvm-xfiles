@@ -315,10 +315,7 @@ void Script::endVideo(const char *how) {
 		releaseHeldSounds();
 		showView(); // Back to the view, with whatever the video's triggers changed
 		// The box comes back: its idea icons get their objects again, before an idea topic's deactivation
-		if (_dlg.box && !_dlg.boxShown) {
-			_dlg.boxShown = true;
-			activateIdeaIcons();
-		}
+		resumeBox();
 		endIdeaTopic();
 	}
 }

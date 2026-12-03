@@ -840,12 +840,15 @@ void Script::setShanksVar(uint32 var) {
 
 void Script::click(uint32 id, const Common::Point *at) {
 	// A click on an inventory item or the evidence kit closes the box before the item's triggers (dbox.close, dbox.show on=0
-	// in box-click-kinds and newgame-to-comityinn); one on an interface item, an emotion icon or an action icon leaves it open
-	// (the next topic click is still a box click, the box's topics are not activated again)
+	// in box-click-kinds and newgame-to-comityinn); any other click leaves it open (the next topic click is still a box
+	// click, the box's topics are not activated again): a view object's click does not close it, the character view's
+	// deactivation does (conversation.md "Closing the box", B-378)
 	uint32 clickClass = _data.getClassOf(id);
 	_dlg.clickOpensBox = !isHolding();
-	if (clickClass != kClassInterfaceItem && clickClass != kClassEmotionIcon && clickClass != kClassActionIcon)
+	if (clickClass == kClassInventory || clickClass == kClassEvidenceIcon) {
 		_dlg.box = 0;
+		_dlg.boxShown = false;
+	}
 	if (!isEnabled(id) && !isViewObjectActive(id)) {
 		log("  " + getObjectLabel(_data, id) + " is disabled");
 		return;

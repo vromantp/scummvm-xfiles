@@ -1104,8 +1104,11 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 	if (_dlg.box) {
 		Common::Array<uint32> topics, icons;
 		getBoxTopics(_dlg.box, topics);
-		for (uint i = 0; i < topics.size(); i++)
-			add(Common::String::format("ask:%u", topics[i]));
+		for (uint i = 0; i < topics.size(); i++) {
+			// the box lists the enabled topics (updateDialogBox)
+			if (isEnabled(topics[i]))
+				add(Common::String::format("ask:%u", topics[i]));
+		}
 		getBoxIdeaIcons(icons);
 		for (uint i = 0; i < icons.size(); i++)
 			add(Common::String::format("idea:%u:%u", icons[i], _dlg.box));
@@ -1163,6 +1166,59 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 		return false;
 	};
 
+	// The view's objects the hit test (HitTestObject 0x519e40: character views, explorables, navs, the first whose rect
+	// holds the point) never gives: one wholly inside the rect of an earlier live one (a nav under an explorable)
+	struct Live {
+		uint32 id;
+		Common::Rect rect;
+	};
+	Common::Array<Live> live;
+	VCView viewData;
+	if (_data.getView(_pos.view, viewData)) {
+		for (int group = 0; group < 3; group++) {
+			Common::Array<uint32> ids;
+			uint32 list = group == 0 ? viewData.characters : group == 1 ? viewData.explorables : viewData.navs;
+			_data.getMembers(list, ids);
+			for (uint i = 0; i < ids.size(); i++) {
+				if (!isEnabled(ids[i]) && !isViewObjectActive(ids[i]))
+					continue;
+				VCRect r;
+				VCCharView cv;
+				VCExplorable ex;
+				VCNav nav;
+				VCHotSpot hot;
+				if (group == 0 && _data.getCharView(ids[i], cv))
+					r = cv.rect;
+				else if (group == 1 && _data.getExplorable(ids[i], ex))
+					r = ex.rect;
+				else if (group == 2 && _data.getNav(ids[i], nav) && _data.getHotSpot(nav.hotSpot, hot))
+					r = hot.rect;
+				else
+					continue;
+				Live l;
+				l.id = ids[i];
+				l.rect = Common::Rect(r.left, r.top, r.right, r.bottom);
+				live.push_back(l);
+			}
+		}
+	}
+	auto viewCovered = [&live](uint32 id) {
+		for (uint k = 0; k < live.size(); k++) {
+			if (live[k].id == id)
+				return false;
+			// an earlier live object holds every point of this one's rect
+			for (uint m = k + 1; m < live.size(); m++) {
+				if (live[m].id == id) {
+					const Common::Rect &r = live[k].rect, &c = live[m].rect;
+					if (r.left <= c.left && r.top <= c.top && r.right >= c.right && r.bottom >= c.bottom)
+						return true;
+					break;
+				}
+			}
+		}
+		return false;
+	};
+
 	// Mouse steps on one object; `always` is the click that needs no trigger
 	Common::Array<uint32> objects;
 	if (!modal)
@@ -1180,7 +1236,7 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 			continue;
 		uint32 classId = _data.getClassOf(id);
 		bool isLayoutItem = i >= viewCount;
-		if (isLayoutItem && covered(id))
+		if (isLayoutItem ? covered(id) : viewCovered(id))
 			continue;
 		if (!isLayoutItem && classId == kClassNav)
 			add(Common::String::format("nav:%u", id));

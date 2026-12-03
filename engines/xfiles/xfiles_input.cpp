@@ -401,6 +401,19 @@ void XFilesEngine::logStepPoint(const Common::String &step) {
 			}
 		}
 	}
+	// A rect the grid steps over (a one-pixel row left by a covering object) is found by a scan of every pixel
+	if (found.empty()) {
+		for (int y = 0; y < kScreenHeight && found.empty(); y++) {
+			for (int x = 0; x < kScreenWidth; x++) {
+				Common::Point pos(x, y);
+				if (stepAt(pos) == want) {
+					found.push_back(pos);
+					sumX += x;
+					sumY += y;
+				}
+			}
+		}
+	}
 	_interface->updateBar(_mouse, hiddenBar);
 	if (found.empty()) {
 		debugC(1, kDebugScript, "-- point %s off-screen", step.c_str());

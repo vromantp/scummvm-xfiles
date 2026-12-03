@@ -1177,7 +1177,11 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 	if (_data.getView(_pos.view, viewData)) {
 		for (int group = 0; group < 3; group++) {
 			Common::Array<uint32> ids;
-			uint32 list = group == 0 ? viewData.characters : group == 1 ? viewData.explorables : viewData.navs;
+			uint32 list = viewData.navs;
+			if (group == 0)
+				list = viewData.characters;
+			else if (group == 1)
+				list = viewData.explorables;
 			_data.getMembers(list, ids);
 			for (uint i = 0; i < ids.size(); i++) {
 				if (!isEnabled(ids[i]) && !isViewObjectActive(ids[i]))

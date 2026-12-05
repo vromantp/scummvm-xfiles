@@ -22,7 +22,9 @@ env:
 jobs:
   linux:
     name: Linux x86_64
-    runs-on: ubuntu-latest
+    # The oldest available image: the binary needs at least the glibc it was
+    # built against (ubuntu-latest's 2.43 runs on almost no installed distro).
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,13 +48,17 @@ jobs:
         run: make -j$(nproc)
       - name: Package
         run: |
-          mkdir -p out
           strip scummvm
           # configure silently drops an engine whose dependency it misses.
           ./scummvm --list-engines | grep -q '^xfiles ' || { ./scummvm --list-engines; exit 1; }
-          cp scummvm out/
-          cp -r dists/engine-data/*.dat out/ 2>/dev/null || true
-          cp gui/themes/*.zip gui/themes/*.dat out/ 2>/dev/null || true
+          d=scummvm-xfiles-linux-x86_64
+          mkdir -p $d out
+          cp scummvm $d/
+          # The engine draws captions and dialog text with fonts from fonts.dat.
+          cp dists/engine-data/fonts.dat $d/
+          cp gui/themes/*.zip gui/themes/*.dat $d/
+          # A tarball keeps the exec bit, which the artifact zip drops.
+          tar czf out/$d.tar.gz $d
       - uses: actions/upload-artifact@v4
         with:
           name: scummvm-xfiles-linux-x86_64
@@ -165,7 +171,9 @@ jobs:
           cp "$MINGW_PREFIX/bin/SDL3.dll" out/
           # ...and SDL3.dll's own dependencies (libiconv-2.dll).
           ldd out/SDL3.dll | awk '/clang64/ {print $3}' | xargs -I{} cp -n {} out/
-          cp gui/themes/*.zip gui/themes/*.dat out/ 2>/dev/null || true
+          # The engine draws captions and dialog text with fonts from fonts.dat.
+          cp dists/engine-data/fonts.dat out/
+          cp gui/themes/*.zip gui/themes/*.dat out/
       - name: Smoke test (clean PATH, no MSYS2)
         # PATH is System32 only (the runner's PATH evidently has a libiconv-2.dll,
         # which hid its absence from out/). Every bundled DLL is loaded, SDL3.dll

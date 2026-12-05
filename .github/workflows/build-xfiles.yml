@@ -160,11 +160,26 @@ jobs:
           # MSYS2's SDL2 is sdl2-compat, which loads SDL3.dll at runtime,
           # so ldd never lists it ("Failed loading SDL3 library").
           cp "$MINGW_PREFIX/bin/SDL3.dll" out/
+          # ...and SDL3.dll's own dependencies (libiconv-2.dll).
+          ldd out/SDL3.dll | awk '/clang64/ {print $3}' | xargs -I{} cp -n {} out/
           cp gui/themes/*.zip gui/themes/*.dat out/ 2>/dev/null || true
       - name: Smoke test (clean PATH, no MSYS2)
-        # pwsh has no /clang64/bin on PATH, so a DLL missing from out/ fails here.
+        # PATH is System32 only (the runner's PATH evidently has a libiconv-2.dll,
+        # which hid its absence from out/). Every bundled DLL is loaded, SDL3.dll
+        # first: sdl2-compat (SDL2.dll) loads SDL3.dll by name when it loads and
+        # shows a blocking "Failed loading SDL3 library" box if that fails, so
+        # SDL3.dll must already be in the process, or have thrown here.
         shell: pwsh
+        timeout-minutes: 5
         run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)] public static extern IntPtr LoadLibraryExW(string p, IntPtr f, uint flags);'
+          foreach ($d in Get-ChildItem "$PWD\out\*.dll" | Sort-Object { $_.Name -ne 'SDL3.dll' }, Name) {
+            # 0x8 = LOAD_WITH_ALTERED_SEARCH_PATH: resolve dependencies from out\
+            if ([W.K]::LoadLibraryExW($d.FullName, [IntPtr]::Zero, 8) -eq [IntPtr]::Zero) {
+              throw "$($d.Name) does not load (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))"
+            }
+          }
           & "$PWD\out\scummvm.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "scummvm.exe exited with $LASTEXITCODE" }
       - uses: actions/upload-artifact@v4

@@ -1,10 +1,10 @@
 name: Build X-Files engine
 # Manual build of the xfiles engine for Windows, Linux and macOS.
 # Run from the Actions tab ("Run workflow"); results are workflow artifacts.
-# Pushing a tag v* also builds it and attaches the packages to a draft release.
+# Pushing a tag xfiles-v* also builds it and attaches the packages to a draft release.
 on:
   push:
-    tags: ['v*']
+    tags: ['xfiles-v*']
   workflow_dispatch:
     inputs:
       ref:

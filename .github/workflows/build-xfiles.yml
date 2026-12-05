@@ -48,6 +48,8 @@ jobs:
         run: |
           mkdir -p out
           strip scummvm
+          # configure silently drops an engine whose dependency it misses.
+          ./scummvm --list-engines | grep -q '^xfiles ' || { ./scummvm --list-engines; exit 1; }
           cp scummvm out/
           cp -r dists/engine-data/*.dat out/ 2>/dev/null || true
           cp gui/themes/*.zip gui/themes/*.dat out/ 2>/dev/null || true
@@ -137,6 +139,7 @@ jobs:
             mingw-w64-clang-x86_64-flac
             mingw-w64-clang-x86_64-libmad
             mingw-w64-clang-x86_64-zlib
+            mingw-w64-clang-x86_64-pkgconf
             mingw-w64-clang-x86_64-ccache
       - name: Build cache
         uses: actions/cache@v4
@@ -182,6 +185,10 @@ jobs:
           }
           & "$PWD\out\scummvm.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "scummvm.exe exited with $LASTEXITCODE" }
+          # configure drops an engine whose dependency it misses (freetype2
+          # without pkg-config) and the build still succeeds.
+          $engines = & "$PWD\out\scummvm.exe" --list-engines | Out-String
+          if ($engines -notmatch '(?m)^xfiles\s') { throw "xfiles engine not built:`n$engines" }
       - uses: actions/upload-artifact@v4
         with:
           name: scummvm-xfiles-windows-x86_64

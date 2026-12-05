@@ -1,7 +1,10 @@
 name: Build X-Files engine
 # Manual build of the xfiles engine for Windows, Linux and macOS.
 # Run from the Actions tab ("Run workflow"); results are workflow artifacts.
+# Pushing a tag v* also builds it and attaches the packages to a draft release.
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       ref:
@@ -203,3 +206,30 @@ jobs:
         with:
           name: scummvm-xfiles-windows-x86_64
           path: out/
+
+  release:
+    name: Draft release
+    # Tag pushes only; a manual run keeps producing artifacts alone.
+    # macOS is left out of needs while its job is disabled (a skipped
+    # dependency would skip this job too).
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package
+        run: |
+          mkdir release
+          cp artifacts/scummvm-xfiles-linux-x86_64/*.tar.gz release/
+          (cd artifacts && zip -r ../release/scummvm-xfiles-windows-x86_64.zip scummvm-xfiles-windows-x86_64)
+      - name: Create draft release
+        # A draft: check the files, then press Publish on the release page.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --generate-notes --title "X-Files engine $GITHUB_REF_NAME"

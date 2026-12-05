@@ -50,6 +50,8 @@ jobs:
         run: |
           strip scummvm
           # configure silently drops an engine whose dependency it misses.
+          # (dummy video: 22.04's SDL 2.0.20 exits without a display)
+          export SDL_VIDEODRIVER=dummy
           ./scummvm --list-engines | grep -q '^xfiles ' || { ./scummvm --list-engines; exit 1; }
           d=scummvm-xfiles-linux-x86_64
           mkdir -p $d out

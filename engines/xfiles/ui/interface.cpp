@@ -599,28 +599,42 @@ void Interface::syncItems(const Script &script) {
 		return;
 	}
 
-	freeItems();
+	// Items keep their object across a change of the lists, as the exe makes an item's object once at its activation
+	// (0x41fe60): the picture picked then stays (a movie goes on playing, nothing is decoded again); only an item no
+	// longer listed is freed, a new one is loaded. A changed layout position updates the key and layoutIndex
+	Common::Array<Item> old = _items;
+	_items.clear();
+	Common::Array<bool> reused(old.size(), false);
 	_layouts = layoutIds;
 	_itemIds = itemIds;
 	_viewFlags = viewFlags;
 	for (uint i = 0; i < layouts.size(); i++) {
 		for (uint j = 0; j < layouts[i].items.size(); j++) {
-			VCInterfaceItem data;
-			if (!_data.getInterfaceItem(layouts[i].items[j], data))
-				continue;
+			uint32 id = layouts[i].items[j];
 			Item item;
-			item.id = data.id;
+			uint k = 0;
+			while (k < old.size() && (reused[k] || old[k].id != id))
+				k++;
+			if (k < old.size()) {
+				reused[k] = true;
+				item = old[k];
+			} else {
+				VCInterfaceItem data;
+				if (!_data.getInterfaceItem(id, data))
+					continue;
+				item.id = data.id;
+				item.layer = data.layer & 0xff; // only the low byte is the drawing layer
+				item.rect = Common::Rect(data.rect.left, data.rect.top, data.rect.right, data.rect.bottom);
+				// The picture is the first enabled asset of the list (0x41fe60)
+				item.graphic = loadAsset(script.firstEnabled(data.assets));
+				item.hasText = false;
+			}
 			item.layoutIndex = i;
-			item.layer = data.layer & 0xff; // only the low byte is the drawing layer
 			// The screen's layer key (docs/subsystems/screen-composition.md): a layout shown later has its keys below
 			// every earlier one (0x42b250: lowest shown key minus 0x100), the low byte of the layer adds to it
 			// A layout set as view (SetIFLAsView, 0x41b3e0) has its items in the view group: 0x80800 plus the layer
 			item.view = viewFlags[i];
 			item.key = item.view ? 0x80800 + item.layer : 0x80010 - 0x100 * (i + 1) + item.layer;
-			item.rect = Common::Rect(data.rect.left, data.rect.top, data.rect.right, data.rect.bottom);
-			// The picture is the first enabled asset of the list (0x41fe60)
-			item.graphic = loadAsset(script.firstEnabled(data.assets));
-			item.hasText = false;
 			// The lower key is on top, so higher keys are drawn first. In one layout the phone shows it: its body is
 			// layer 200, the pressed buttons 198-199, the display and the buttons' hot areas 100, and the full-screen
 			// item that closes it on a click outside 201. Equal keys keep the activation order.
@@ -630,6 +644,10 @@ void Interface::syncItems(const Script &script) {
 			_items.insert_at(pos, item);
 		}
 		debugC(1, kDebugScript, "-- layout #%u shown with %u items", layouts[i].id, layouts[i].items.size());
+	}
+	for (uint k = 0; k < old.size(); k++) {
+		if (!reused[k])
+			delete old[k].graphic;
 	}
 	syncItemTexts(script);
 }

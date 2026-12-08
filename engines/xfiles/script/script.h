@@ -396,7 +396,10 @@ public:
 	void displayLayout(uint32 layoutId) { showLayout(layoutId); }
 
 	/** The video on screen ended: fire its Object Deactivation, start the next one. */
-	void finishVideo() { endVideo("ended"); }
+	void finishVideo() {
+		EventScope scope(*this); // the end and the triggers it sets off are one event (S6#2)
+		endVideo("ended");
+	}
 	/** A sound played by an Asset action ended (or was stopped by the engine): its Object Deactivation. */
 	void finishSound(uint32 id) {
 		endSound(id, "ended");

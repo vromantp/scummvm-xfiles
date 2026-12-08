@@ -378,6 +378,7 @@ void Script::ask(uint32 conversationId) {
 			_data.getMembers(view.characters, charViews);
 		for (uint i = 0; i < charViews.size(); i++) {
 			if (isBoxTopic(charViews[i], conversationId)) {
+				EventScope scope(*this);
 				openBox(charViews[i]);
 				break;
 			}
@@ -474,6 +475,8 @@ void Script::idea(uint32 iconId, uint32 charView) {
 	uint32 conversation;
 	if (!_dlg.box || !findIdeaTopic(charView ? charView : _dlg.box, iconId, conversation) || !conversation)
 		return;
+	// The topic's and its clips' activations are one event (S4+)
+	EventScope scope(*this);
 	// Recorded whatever +0x40 holds (PlayItemTopic does not test it)
 	recordTopic(conversation);
 	activateTopic(conversation);

@@ -191,10 +191,13 @@ Common::String Script::getString(uint32 variableId) const {
 void Script::setString(uint32 variableId, const Common::String &value) {
 	// 0x5ce4e0: a changed text is a new VCString with the database's next free ID, which replaces the old one in the
 	// variable; the same text changes nothing (the callers test it, 0x41bcb0)
-	uint32 oldId = getVariable(variableId);
 	if (getString(variableId) == value)
 		return;
-	_strings.erase(oldId);
+	replaceString(variableId, value);
+}
+
+void Script::replaceString(uint32 variableId, const Common::String &value) {
+	_strings.erase(getVariable(variableId));
 	uint32 newId = _nextId++;
 	_strings[newId] = value;
 	_variables[variableId] = (int32)newId;
@@ -454,6 +457,20 @@ void Script::execute(const VCAction &a, int event, const EventFields &fields, Lo
 		const VCExpression &s = a.statement;
 		int32 rhs = getValue(s.rhs, fields, locals);
 		bool local = s.lhs.kind == kOperandLocal;
+		VCVariable lhsVar;
+		if (!local && s.op == kStatAssign && _data.getVariable(s.lhs.value, lhsVar) && (lhsVar.flags & 0x7f) == 3) {
+			// 0x5ce8cf: always a new VCString with the right side's text (docs/formats/vc-actions.md)
+			Common::String text;
+			if (!getStringOperand(s.rhs, text)) {
+				int8 c = (int8)rhs;
+				if (c >= 0x21 && c <= 0x7e)
+					text = Common::String((char)c);
+			}
+			replaceString(s.lhs.value, text);
+			if (_traceHook)
+				_traceScript.push_back(s.lhs.value);
+			break;
+		}
 		int32 old = local ? (locals.contains(s.lhs.value) ? locals[s.lhs.value] : 0) : getVariable(s.lhs.value);
 		int32 value;
 		switch (s.op) {

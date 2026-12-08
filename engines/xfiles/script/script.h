@@ -647,6 +647,8 @@ public:
 	/** Value of a string variable: its value names a VCString of the .gam. */
 	Common::String getString(uint32 variableId) const;
 	void setString(uint32 variableId, const Common::String &value);
+	/** A Statement's `=` on a string variable: a new VCString with the next free ID, also for the same text. */
+	void replaceString(uint32 variableId, const Common::String &value);
 
 	/** Horizontal alignment of an item text (SetIItemText's c, l, r). */
 	enum TextAlign {

@@ -775,7 +775,9 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 	if (input.click) {
 		Common::Rect rect = movieRect();
 		if (rect.isEmpty() || rect.contains(input.pos)) {
-			if (_hotMovie == _video && hotKindAt(input.pos))
+			// A shown layout's item is over the video (key 0x7ff10 against the view group 0x80800), so it takes the
+			// click first; hitTest tries the items before the bar's icons
+			if ((_hotMovie == _video && hotKindAt(input.pos)) || _interface->hitTest(input.pos).kind == Interface::kHitItem)
 				handleClick(input.pos);
 		} else if (_interface->hitTest(input.pos).kind != Interface::kHitNone) {
 			handleClick(input.pos);
@@ -807,6 +809,11 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 	_wide.mark(WideLayout::kCredits, _screen);
 	_subliminal.draw(_screen);
 	_wide.mark(WideLayout::kSubliminal, _screen);
+	// A layout stays shown into a picture video: its items (key 0x7ff10 and below) are over the view group that
+	// holds the video, and the PlayAssetAt clips (layer 0x16) over everything (screen-composition.md). A shown
+	// layout also keeps the band unzoomed (captureBandPass)
+	_interface->drawItems(_screen);
+	_sound.drawClips(_screen, true);
 }
 
 void XFilesEngine::runViewFrame(Input input, bool still) {

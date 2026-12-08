@@ -135,6 +135,20 @@ void Script::releaseHeldSounds() {
 	}
 }
 
+void Script::finishSound(uint32 id) {
+	// XFiles.exe deactivates an ended sound object on a main-loop pass (asset-play.md), never inside an action list:
+	// FadeToBlack's wait (0x5521c0) and AlienBlast's fade (0x5103b0) run no main pass. So an end the engine sees
+	// while an event runs is posted like a Stop's, and settleEvent fires its Object Deactivation after the event
+	if (_fireDepth || _inEvent) {
+		if ((_media.sounds.contains(id) || _media.clips.contains(id)) && Common::find(_media.pendingStops.begin(),
+			_media.pendingStops.end(), id) == _media.pendingStops.end())
+			_media.pendingStops.push_back(id);
+		return;
+	}
+	endSound(id, "ended");
+	endClip(id, "ended");
+}
+
 void Script::endSound(uint32 id, const char *how) {
 	if (!_media.sounds.contains(id))
 		return;

@@ -400,11 +400,11 @@ public:
 		EventScope scope(*this); // the end and the triggers it sets off are one event (S6#2)
 		endVideo("ended");
 	}
-	/** A sound played by an Asset action ended (or was stopped by the engine): its Object Deactivation. */
-	void finishSound(uint32 id) {
-		endSound(id, "ended");
-		endClip(id, "ended");
-	}
+	/**
+	 * A sound played by an Asset action ended (or was stopped by the engine): its Object Deactivation. Inside an
+	 * event (a fade hook, a file that does not open) it waits for the event's end, as a stopped sound's does.
+	 */
+	void finishSound(uint32 id);
 	/** Mouse Click on an object (icon, hotspot, explorable...), if it is enabled. A character view's click is at  at
 	 * (the middle of its rectangle for a scripted run); CharTeleport reads it. */
 	void click(uint32 id, const Common::Point *at = nullptr);

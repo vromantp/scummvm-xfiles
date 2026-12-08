@@ -174,8 +174,15 @@ void Script::showLayout(uint32 layoutId) {
 			insertLayoutItem(_layouts.back().items, layout.items[i]);
 	}
 	Common::Array<uint32> order = _layouts.back().items;
-	for (uint i = 0; i < order.size(); i++)
-		fire(order[i], kEventObjectActivation);
+	for (uint i = 0; i < order.size(); i++) {
+		// An earlier item's Activation may have disabled this one or hidden the layout
+		bool listed = false;
+		for (uint j = 0; j < _layouts.size() && !listed; j++)
+			listed = _layouts[j].id == layoutId &&
+					 Common::find(_layouts[j].items.begin(), _layouts[j].items.end(), order[i]) != _layouts[j].items.end();
+		if (listed)
+			fire(order[i], kEventObjectActivation);
+	}
 }
 
 void Script::insertLayoutItem(Common::Array<uint32> &items, uint32 itemId) {

@@ -206,13 +206,8 @@ void Script::hideLayout(uint32 layoutId) {
 			continue;
 		Common::Array<uint32> items = _layouts[i].items;
 		_layouts.remove_at(i);
-		for (uint j = 0; j < items.size(); j++) {
-			fire(items[j], kEventObjectDeactivation);
-			_itemTexts.erase(items[j]);
-			_itemOrigins.erase(items[j]);
-			if (items[j] == _focus)
-				_focus = 0;
-		}
+		for (uint j = 0; j < items.size(); j++)
+			deactivateLayoutItem(items[j]);
 		// Code run when some layouts close (0x41f8a5)
 		if (layoutId == kPhoneLayout)
 			_phone.closed();
@@ -346,9 +341,21 @@ void Script::updateLayoutItem(uint32 itemId, bool enabled) {
 			fire(itemId, kEventObjectActivation);
 		} else if (!enabled && it != items.end()) {
 			items.erase(it);
-			fire(itemId, kEventObjectDeactivation);
+			deactivateLayoutItem(itemId);
 		}
 	}
+}
+
+void Script::deactivateLayoutItem(uint32 itemId) {
+	// An item's object goes away, at its layout's hide or its own disable: its Object Deactivation runs (it may read
+	// the text, e.g. PhotoClose of item 49207), then the text, origin and focus the object held go with it, so a
+	// re-enable starts empty (the exe keeps them in the object), and the PDA's scroll item is reset
+	fire(itemId, kEventObjectDeactivation);
+	_itemTexts.erase(itemId);
+	_itemOrigins.erase(itemId);
+	if (itemId == _focus)
+		_focus = 0;
+	_pda.itemDeactivated(itemId);
 }
 
 void Script::queueShowItem(uint32 itemId, bool shown) {

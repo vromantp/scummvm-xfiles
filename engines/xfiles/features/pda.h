@@ -76,6 +76,12 @@ public:
 	/** Write the lists into a save. */
 	void snapshot(VCSave &save) const;
 
+	/** A layout item's object went away: the scroll text's item is forgotten with it. */
+	void itemDeactivated(uint32 item) {
+		if (item == _scrollItem)
+			_scrollItem = 0;
+	}
+
 private:
 	/** The hook functions of addHooks (features/pda.cpp): a nested struct reaches the private members. */
 	struct Handlers;

@@ -251,6 +251,8 @@ void Script::hotClick(uint32 kind) {
 	}
 	// The held item's animation before 16, 21, 26-28 and 3 (0x4cb440: it plays once to its end, blocking) is not
 	// ported (B-031): the fork has no gun animation to run
+	// One event: a travel the click's actions set waits for the rest of the click (S2#6)
+	EventScope scope(*this);
 	hotAction(action);
 }
 
@@ -261,8 +263,10 @@ void Script::setViewState(char letter) {
 }
 
 void Script::clickAIIcon() {
-	if (_ai.glow > 0)
+	if (_ai.glow > 0) {
+		EventScope scope(*this);
 		setViewByExe(_ai.glow);
+	}
 }
 
 void Script::clickAIHint() {
@@ -274,6 +278,7 @@ void Script::clickAIHint() {
 		debugC(1, kDebugScript, "-- click: AI icon, no hint list");
 		return;
 	}
+	EventScope scope(*this); // the whole walk is one event (S2#6)
 	uint n = actions.size();
 	uint start = _ai.cursor < n ? _ai.cursor : 0;
 	uint i = start;
@@ -328,6 +333,7 @@ void Script::setViewByExe(uint32 view) {
 	}
 	LocalVariables locals;
 	EventFields fields;
+	EventScope scope(*this);
 	execute(a, kEventMouseClick, fields, locals);
 }
 

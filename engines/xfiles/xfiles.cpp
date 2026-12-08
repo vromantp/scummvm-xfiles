@@ -1134,8 +1134,9 @@ void XFilesEngine::addHooks() {
 		return true;
 	});
 	t.add("FadeBack", [](XFilesEngine &e, const HookCall &c) {
-		// 0x48a9f0 is Scene_SuspendObjects (0x40be40): a suspend flag on the view, icons, interface items and
-		// inventory, which take no input meanwhile and are dimmed (Interface::draw, drawView)
+		// 0x48a9f0 is Scene_SuspendObjects (0x40be40): the view, icons, interface items and inventory are dimmed
+		// (Interface::draw, drawView). It only tints them (slot +0x20, 0x4a04f0): the pause flag +0xc that
+		// HitTestObject tests stays clear, so a dimmed interface item still rolls and takes clicks
 		if (!c.has(1))
 			return false;
 		e._interface->setSuspended(c.args[0] != 0);

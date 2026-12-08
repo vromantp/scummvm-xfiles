@@ -773,6 +773,8 @@ Interface::Hit Interface::hitTest(const Common::Point &pos) const {
 	Hit hit;
 	hit.kind = kHitNone;
 	hit.id = 0;
+	// A dimmed item (under a modal layout or FadeBack(1)) is hit as a lit one: the suspension only tints it, and
+	// HitTestObject (0x519e40) drops only objects with the pause flag +0xc (set by the game menu's Scene_SuspendAll)
 	for (uint i = _items.size(); i-- > 0;) {
 		if (_items[i].rect.contains(pos)) {
 			hit.kind = kHitItem;

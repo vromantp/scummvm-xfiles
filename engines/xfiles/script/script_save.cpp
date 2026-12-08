@@ -61,8 +61,13 @@ void Script::restore(const VCSave &save) {
 	_history.clear();
 	_dlg.asked.clear();
 	_media.assetActive.clear();
-	for (uint i = 0; i < save.history.size(); i++)
-		recordTopic(save.history[i]);
+	// One pass over the sorted IDs; recordTopic() inserts each into a sorted array, which is quadratic
+	Common::Array<uint32> sorted = save.history;
+	Common::sort(sorted.begin(), sorted.end());
+	for (uint i = 0; i < sorted.size(); i++) {
+		if (_dlg.asked[sorted[i]]++ == 0)
+			_history.push_back(sorted[i]);
+	}
 	_pda.restore(save);
 	_photos = save.photoList;
 	_photosOnCamera = save.photos;

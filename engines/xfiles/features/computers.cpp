@@ -431,24 +431,27 @@ static bool editText(uint key, Common::String &buffer, uint max, bool newer) {
 		}
 		return false;
 	}
-	// 0x486e60: Backspace and 0x2e ('.' or the Delete key) delete the last character, also when the buffer is
-	// full. The key is the character of WM_CHAR (0x486430): digits, letters, space and - ( ) , are appended, and
-	// a-z are upper-cased
-	if (key == kVkBack || key == kVkDelete) {
+	// 0x486e60: the key is the character of WM_CHAR (0x486430). A full buffer refuses all but 0x2e and Backspace.
+	// Digits, A-Z, space, - ( ) , and 0x2e ('.' or the Delete key) are appended, so 0x2e never deletes and is
+	// appended also to a full buffer; a-z are upper-cased and appended; Backspace deletes the last character
+	if (buffer.size() >= max && key != kVkDelete && key != kVkBack)
+		return false;
+	if ((key >= '0' && key <= '9') || (key >= 'A' && key <= 'Z') || key == '-' || key == '(' || key == ')' ||
+	    key == ',' || key == kVkSpace || key == kVkDelete) {
+		buffer += (char)key;
+		return true;
+	}
+	if (key >= 'a' && key <= 'z') {
+		buffer += (char)(key - 'a' + 'A');
+		return true;
+	}
+	if (key == kVkBack) {
 		if (buffer.empty())
 			return false;
 		buffer.deleteLastChar();
 		return true;
 	}
-	bool accepted = (key >= '0' && key <= '9') || (key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z');
-	if (key == kVkSpace || key == '-' || key == '(' || key == ')' || key == ',')
-		accepted = true;
-	if (!accepted || buffer.size() >= max)
-		return false;
-	if (key >= 'a' && key <= 'z')
-		key = key - 'a' + 'A';
-	buffer += (char)key;
-	return true;
+	return false;
 }
 
 void ComputerHooks::setFieldText(uint32 item, const Common::String &text, int size, uint32 color) {

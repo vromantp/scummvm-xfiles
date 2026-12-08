@@ -985,7 +985,8 @@ void Script::expireTimer(uint n, bool stale) {
 	}
 	VCTitle title;
 	_data.getTitle(title);
-	const uint32 path[5] = { title.id, _pos.node, _pos.location, _pos.viewPoint, _pos.view };
+	// A view held behind a video or already left has no object that takes events (its activation has not run)
+	const uint32 path[5] = { title.id, _pos.node, _pos.location, _pos.viewPoint, _pos.active ? _pos.view : 0 };
 	Common::Array<uint32> ids(path, 5);
 	const uint32 kinds[3] = { kClassNav, kClassCharView, kClassExplorable };
 	for (int i = 0; i < 3; i++) {

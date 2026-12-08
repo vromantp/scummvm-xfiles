@@ -653,7 +653,9 @@ bool Script::isInView(uint32 id) const {
 }
 
 void Script::activateViewObject(uint32 id) {
-	if (!isInView(id) || Common::find(_pos.objects.begin(), _pos.objects.end(), id) != _pos.objects.end())
+	// Only an active view makes objects: while the old path is left `_pos.view` is still the old view, and a held
+	// view's objects come with its activation (collectViewObjects)
+	if (!_pos.active || !isInView(id) || Common::find(_pos.objects.begin(), _pos.objects.end(), id) != _pos.objects.end())
 		return;
 	_pos.objects.push_back(id);
 	fire(id, kEventObjectActivation);

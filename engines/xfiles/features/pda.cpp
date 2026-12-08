@@ -591,6 +591,7 @@ bool PdaHooks::wheel(const Common::Point &pos, bool down) {
 	}
 	if (buttonsShown(_pdaLayout ? 42766 : 42768, _pdaLayout ? 42767 : 42769) &&
 			itemsRect(rows, ARRAYSIZE(rows)).contains(pos)) {
+		Script::EventScope scope(_script);
 		scrollHeaders(down ? 1 : 0);
 		return true;
 	}
@@ -609,6 +610,8 @@ bool PdaHooks::wheel(const Common::Point &pos, bool down) {
 	};
 	for (uint i = 0; i < ARRAYSIZE(kLists); i++) {
 		if (buttonsShown(kLists[i].up, kLists[i].down) && itemsRect(kLists[i].rows, kLists[i].count).contains(pos)) {
+			// The wheel step is one event: the items it enables and disables settle together
+			Script::EventScope scope(_script);
 			scrollAddrs(kLists[i].mode, down ? 1 : 0);
 			return true;
 		}

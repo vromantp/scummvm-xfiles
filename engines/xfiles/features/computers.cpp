@@ -843,6 +843,7 @@ bool ComputerHooks::wheel(const Common::Point &pos, bool down) {
 	}
 	if (!area.contains(pos))
 		return false;
+	Script::EventScope scope(_script);
 	photoScroll(down);
 	return true;
 }

@@ -376,7 +376,7 @@ Common::Point XFilesEngine::toScreen(const Common::Point &canvas) const {
 
 Common::Point XFilesEngine::toCanvas(const Common::Point &screen) const {
 	if (_bandZoomed)
-		return WideLayout::toCanvas(screen);
+		return _wide.toCanvas(screen);
 	return Common::Point(screen.x + _wideDx, screen.y);
 }
 

@@ -277,7 +277,13 @@ Common::Point WideLayout::toScreen(const Common::Point &canvas) const {
 	return Common::Point(CLIP<int>(screen.x, 0, kScreenWidth - 1), CLIP<int>(screen.y, 0, kScreenHeight - 1));
 }
 
-Common::Point WideLayout::toCanvas(const Common::Point &screen) {
+Common::Point WideLayout::toCanvas(const Common::Point &screen) const {
+	// The interactive records first, the last drawn on top, as toScreen searches them
+	for (int i = (int)_layers.size() - 1; i >= 0; i--) {
+		const Layer &layer = _layers[i];
+		if (interactive(layer.element) && layer.src.contains(screen))
+			return Common::Point(screen.x + layer.offset.x, screen.y + layer.offset.y);
+	}
 	if (screen.x >= kBandLeft && screen.x < kBandRight && screen.y >= kBandTop && screen.y < kBandBottom)
 		return Common::Point(kZoomLeft + (screen.x - kBandLeft) * 5 / 4, kZoomTop + (screen.y - kBandTop) * 5 / 4);
 	Common::Point offset(kFrameDx, 0);

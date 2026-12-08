@@ -88,8 +88,12 @@ public:
 	void compose(Graphics::Surface &canvas) const;
 	/** Canvas point to screen point, for a canvas with the zoomed band (-1,-1: the dead gap between the pane groups, B-360). */
 	Common::Point toScreen(const Common::Point &canvas) const;
-	/** Screen point to canvas point, for a canvas with the zoomed band. */
-	static Common::Point toCanvas(const Common::Point &screen);
+	/**
+	 * Screen point to canvas point, for a canvas with the zoomed band: the last drawn interactive record whose box
+	 * holds the point gives its offset (the idea and AI icons, the dialog box, the kit's rows), else the region rules.
+	 * The inverse of toScreen for the points of those records.
+	 */
+	Common::Point toCanvas(const Common::Point &screen) const;
 
 private:
 	struct Layer {

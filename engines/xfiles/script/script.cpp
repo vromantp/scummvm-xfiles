@@ -913,7 +913,11 @@ bool Script::hasTriggerFor(uint32 id, int event) {
 }
 
 void Script::doubleClick(uint32 id) {
-	_dlg.box = 0;
+	// Only InvIcon_OnDoubleClick (0x4a7ce0) closes the box; other classes only fire their triggers
+	if (_data.getClassOf(id) == kClassInventory) {
+		_dlg.box = 0;
+		_dlg.boxShown = false;
+	}
 	if (!isEnabled(id) && !isViewObjectActive(id))
 		log("  " + getObjectLabel(_data, id) + " is disabled");
 	else

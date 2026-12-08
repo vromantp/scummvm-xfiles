@@ -209,16 +209,10 @@ void Script::hideLayout(uint32 layoutId) {
 		// Code run when some layouts close (0x41f8a5)
 		if (layoutId == kPhoneLayout)
 			_phone.closed();
-		// The view resumes when a modal layout closes (0x41c740; B-378): a box with nothing left to ask closes
-		if (!isNonModalLayout(layoutId) && _media.videoQueue.empty()) {
-			bool modal = false;
-			for (uint k = 0; k < _layouts.size(); k++) {
-				if (!isNonModalLayout(_layouts[k].id) && _layouts[k].id != 82537 && _layouts[k].id != 82634)
-					modal = true;
-			}
-			if (!modal)
-				resumeBox();
-		}
+		// Any layout closing resumes the view (LayoutObj_OnDeactivate 0x41f880 -> 0x41c740), modal or not, whatever
+		// else is shown; only a video holding the play events stops it (conversation.md "Closing the box")
+		if (_media.videoQueue.empty())
+			resumeBox();
 		return;
 	}
 }

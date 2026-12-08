@@ -196,7 +196,7 @@ uint DialogBox::getMaxScroll() const {
 	for (uint i = topics.size(); i > 0; i--) {
 		height += getTextHeight(topics[i - 1]);
 		if (height > kListH)
-			return i;
+			return MIN<uint>(i, topics.size() - 1);
 		height += kRowGap;
 	}
 	return 0;

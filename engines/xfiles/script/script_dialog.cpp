@@ -392,6 +392,9 @@ void Script::ask(uint32 conversationId) {
 	// The playlist and the triggers are one event (see _viewSerial)
 	_dlg.boxShown = false; // the box is hidden while the topic plays
 	_fireSerial++;
+	// A travel the click set waits for the stops' Object Deactivations, as the queue of the exe empties (0x493090);
+	// the scope ends after the flush
+	EventScope scope(*this);
 	_inEvent = true;
 	playTopic(conversationId, true);
 	fire(conversationId, kEventMouseClick);

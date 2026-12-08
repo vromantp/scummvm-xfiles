@@ -264,9 +264,7 @@ void Script::fire(uint32 id, int event, const EventFields &fields) {
 		return;
 	if (event == kEventObjectActivation)
 		cover('O', id);
-	if (_fireDepth == 0 && !_inEvent)
-		_fireSerial++;
-	_fireDepth++;
+	beginEvent();
 	if (fields.empty() && (event == kEventObjectActivation || event == kEventObjectDeactivation)) {
 		// An object event's fields are the object's class and ID (Event::ObjClass, Event::ObjID, 0x5d0a90)
 		EventFields objectFields;
@@ -276,7 +274,21 @@ void Script::fire(uint32 id, int event, const EventFields &fields) {
 	} else {
 		fireTriggers(id, event, fields);
 	}
+	endEvent();
+}
+
+void Script::beginEvent() {
+	if (_fireDepth == 0 && !_inEvent)
+		_fireSerial++;
+	_fireDepth++;
+}
+
+void Script::endEvent() {
 	_fireDepth--;
+	settleEvent();
+}
+
+void Script::settleEvent() {
 	// XFiles.exe carries out a pending travel (0x493090) once the event queue
 	// is empty: after the action list and the triggers it set off
 	// The Object Deactivation of a sound a Stop action stopped comes on a later pass (0x4336e0, B-112)
@@ -1004,6 +1016,8 @@ void Script::expireTimer(uint n, bool stale) {
 
 	EventFields fields;
 	fields.push_back(n);
+	// The holders run as one event: a travel one of them set waits for the rest (S2#3)
+	EventScope scope(*this);
 	for (uint i = 0; i < ids.size(); i++) {
 		if (ids[i] && holdsTimer(ids[i], n))
 			fire(ids[i], kEventTimerExpiration, fields);

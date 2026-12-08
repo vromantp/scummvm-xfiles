@@ -484,6 +484,20 @@ public:
 	bool isViewActive() const { return _pos.active; }
 	/// An event is half-run (inside fire(), a fade loop or a pending travel): a snapshot now would lose its rest
 	bool isBusy() const { return _fireDepth || _inEvent || _travel.pending; }
+	/**
+	 * One event spanning several fire() calls (the exe queues the runners and travels once the queue is empty,
+	 * 0x493090): they share a _fireSerial, and the travel and the stop flush wait for the end of the scope.
+	 */
+	class EventScope {
+	public:
+		explicit EventScope(Script &script) : _script(script) { _script.beginEvent(); }
+		~EventScope() { _script.endEvent(); }
+
+	private:
+		Script &_script;
+		EventScope(const EventScope &);
+		EventScope &operator=(const EventScope &);
+	};
 	/** Queued videos; the first one is on screen. */
 	const Common::Array<uint32> &getVideoQueue() const { return _media.videoQueue; }
 	/** How long the first video plays, in ms; 0 for all of it. */
@@ -927,6 +941,11 @@ private:
 	void endSound(uint32 id, const char *how);
 	/** The Object Deactivation of the sounds and clips a Stop action stopped, once the event is over (B-112). */
 	void flushStops();
+	/** EventScope: a new event serial when none runs, then the nesting up; its end settles the event. */
+	void beginEvent();
+	void endEvent();
+	/** The travel and the stops a finished event left, once no fire() or scope is open. */
+	void settleEvent();
 	/** A placed clip (PlayAssetAt) ends: its Object Deactivation fires as at a sound's end. */
 	void endClip(uint32 id, const char *how);
 	/** PlayAssetAt of an XG clip: it plays once with its top-left at (x, y); no hold. */

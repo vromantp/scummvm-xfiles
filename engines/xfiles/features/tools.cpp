@@ -236,6 +236,10 @@ void Script::takePhoto(uint32 asset) {
 void Script::cameraClick(const Common::Point &pos) {
 	if (!isCameraEnabled())
 		return;
+	// The click is one event: the actions share a serial and a travel waits for the loops (S3#1). Their Event::0/1
+	// (CharTeleport and others) read the click point
+	EventScope scope(*this);
+	_travel.clickPoint = pos;
 	// 0x4f3090: the shutter, as a movie of its own (no sound object, no play line)
 	bool full = _photosOnCamera >= kCameraPhotos;
 	uint32 shutter = full ? kCameraShutterFull : kCameraShutter;
@@ -277,6 +281,7 @@ void Script::cameraClick(const Common::Point &pos) {
 	VCView view;
 	if (!_data.getView(_pos.view, view))
 		return;
+	const uint32 startView = _pos.view;
 	for (int kind = 0; kind < 2; kind++) {
 		Common::Array<uint32> ids;
 		_data.getMembers(kind == 0 ? view.characters : view.explorables, ids);
@@ -297,10 +302,16 @@ void Script::cameraClick(const Common::Point &pos) {
 			}
 			if (r.left >= vRight || r.right <= vLeft || r.top >= vBottom || r.bottom <= vTop)
 				continue;
-			if (runCameraActions(ids[i]))
+			bool ran = runCameraActions(ids[i]);
+			// An action changed the view: the lists above belong to the old one
+			if (_pos.view != startView)
+				return;
+			if (ran)
 				break;
 		}
 	}
+	if (_pos.view != startView)
+		return;
 
 	// The first character view with a reaction clip in slot 2 not already playing speaks at once
 	Common::Array<uint32> charViews;

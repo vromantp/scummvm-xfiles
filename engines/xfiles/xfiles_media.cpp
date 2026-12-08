@@ -92,6 +92,7 @@ void XFilesEngine::fadeToColor(byte cr, byte cg, byte cb, uint32 holdMs) {
 				}
 			}
 		}
+		captureBandPass(); // widescreen: the zoomed band stays zoomed under the fade
 		present();
 	}
 	shot.free();

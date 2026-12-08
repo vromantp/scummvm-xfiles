@@ -115,6 +115,7 @@ XFilesEngine::XFilesEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_gameEnded = false;
 	_stepAnswer = -1;
 	_pendingClipTime = -1;
+	_pendingClip = 0;
 	memset(_uberVariables, 0, sizeof(_uberVariables));
 	_hover.kind = Interface::kHitNone;
 	_hover.id = 0;
@@ -649,8 +650,10 @@ void XFilesEngine::restoreGame(const VCSave &save) {
 	// The view's clip plays from the saved time (0x51d200), the head
 	// credits roll again if they were rolling, from the last credit
 	// shown (0x4a80a0); the dialog box that was open is created again
-	if (save.clip)
+	if (save.clip) {
 		_pendingClipTime = save.clipTime;
+		_pendingClip = save.clip;
+	}
 	if (save.credits != -1) {
 		_headCredits.setEnabled(true);
 		_headCredits.roll(gameMillis(), getPreference(kPrefSkipIntro), save.credits);
@@ -986,6 +989,7 @@ bool XFilesEngine::teardownGame() {
 	_bandTintTool = 0;
 	_movieCursor = false;
 	_pendingClipTime = -1;
+	_pendingClip = 0;
 	_shotDue = 0;
 	_shotView = 0;
 	_shotBox = false;

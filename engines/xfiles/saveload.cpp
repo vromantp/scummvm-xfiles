@@ -248,7 +248,13 @@ void XFilesEngine::fillSnapshot(VCSave &save) {
 	save.clip = 0;
 	save.clipFlag = 0;
 	save.clipTime = 0;
-	if (!_layers.empty() && !_viewAssets.empty()) {
+	VCAsset pending;
+	if (_pendingClip && _pendingClipTime >= 0 && _data->getAsset(_pendingClip, pending)) {
+		// A save in the frame of a load: the view is not played yet, the restored clip and time are still pending
+		save.clip = pending.id;
+		save.clipFlag = (pending.flags & kAssetLoop) != 0;
+		save.clipTime = _pendingClipTime;
+	} else if (!_layers.empty() && !_viewAssets.empty()) {
 		VCAsset asset;
 		if (_data->getAsset(_viewAssets[0], asset)) {
 			save.clip = asset.id;

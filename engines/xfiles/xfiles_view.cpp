@@ -78,19 +78,25 @@ void XFilesEngine::syncView() {
 			movie->showStill();
 			debugC(2, kDebugScript, "-- view clip #%u shown as a still (live environments off)", ids[i]);
 		} else {
-			// The restored clip time applies to the first player started
-			movie->play(asset.flags & kAssetLoop, _pendingClipTime);
+			// The restored clip time applies to the first player started, or to the saved clip's own player
+			int32 from = !_pendingClip || _pendingClip == ids[i] ? _pendingClipTime : -1;
+			movie->play(asset.flags & kAssetLoop, from);
 			// The clip's .HOT file, only for an asset with flag 0x10 (Player_ForAsset): its entries open and close by the clip's time
 			if (!_hotMovie && (asset.flags & kAssetHotSpots) && _hot.load(_discFiles, asset,
 				_script->getPreferenceValue(kPrefActionSceneDifficulty)))
 				_hotMovie = movie;
 			debugC(2, kDebugScript, "-- view clip #%u from %d ms", ids[i],
-				_pendingClipTime >= 0 ? _pendingClipTime : (int)asset.files[0].start);
-			_pendingClipTime = -1;
+				   from >= 0 ? from : (int)asset.files[0].start);
+			if (from >= 0) {
+				_pendingClipTime = -1;
+				_pendingClip = 0;
+			}
 		}
 		_layers.push_back(movie);
 	}
+	// A restored time whose clip is not among the players is dropped
 	_pendingClipTime = -1;
+	_pendingClip = 0;
 	if (animate) {
 		for (uint i = 0; i < _layers.size(); i++)
 			_layers[i]->update();

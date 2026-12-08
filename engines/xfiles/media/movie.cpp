@@ -45,7 +45,7 @@ Audio::Mixer::SoundType Movie::getSoundType(const Common::String &file) {
 	return Audio::Mixer::kSpeechSoundType;
 }
 
-Movie::Movie() : _decoder(nullptr), _assetId(0), _startMs(0), _endMs(0), _loop(false), _ended(false), _decoded(false), _paused(false) {
+Movie::Movie() : _decoder(nullptr), _assetId(0), _startMs(0), _endMs(0), _loop(false), _ended(false), _decoded(false), _endSet(false), _paused(false) {
 	_format = g_system->getScreenFormat();
 }
 
@@ -86,6 +86,7 @@ void Movie::close() {
 	_assetId = 0;
 	_ended = false;
 	_decoded = false;
+	_endSet = false;
 	_paused = false;
 }
 
@@ -105,10 +106,23 @@ void Movie::play(bool loop, int32 fromMs) {
 	uint32 duration = _decoder->getDuration().msecs();
 	uint32 start = MIN<uint32>(fromMs >= 0 ? (uint32)fromMs : _startMs, duration);
 	uint32 end = MIN<uint32>(_endMs, duration);
+	// A start at or past the out point (a restored clip time) would play on into the file's other segments: it
+	// starts on the last millisecond of the range instead, so a clip saved at its end loads as its last frame
+	bool ranged = _endMs > _startMs && end > 0;
+	if (ranged && start >= end)
+		start = end - 1;
+	else if (fromMs >= 0 && duration && start >= duration)
+		start = duration - 1;
 	if (start || wasEnded)
 		_decoder->seek(Audio::Timestamp(start, 1000));
-	if (end > start)
+	if (ranged) {
 		_decoder->setEndTime(Audio::Timestamp(end, 1000));
+		_endSet = true;
+	} else if (_endSet) {
+		// A stale end time from an earlier play: the file's own end
+		_decoder->setEndTime(Audio::Timestamp(duration, 1000));
+		_endSet = false;
+	}
 	_decoder->start();
 }
 

@@ -487,6 +487,7 @@ private:
 	uint32 _videoStarted;              ///< When it started (getMillis)
 	Common::Array<uint32> _viewAssets; ///< What the view layers show
 	int32 _pendingClipTime;            ///< A restored save's clip time for the first view played; -1 if none
+	uint32 _pendingClip;               ///< The asset that time belongs to (a load); 0: the first asset played takes it
 	uint32 _viewId;
 	Common::Array<Movie *> _layers; ///< Background and overlays of the view
 	HotFile _hot;                   ///< The .HOT entries of the view's clip (B-177)

@@ -119,6 +119,7 @@ private:
 	bool _loop;
 	bool _ended;
 	bool _decoded;        ///< A frame was decoded since open(): the decoder is not at its start
+	bool _endSet;         ///< play() gave the decoder an end time (the next play without an out point resets it)
 	bool _paused;         ///< pause() paused the decoder
 };
 

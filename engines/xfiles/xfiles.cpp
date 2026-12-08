@@ -104,6 +104,7 @@ XFilesEngine::XFilesEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_dragMoved(false),
 	_timersPaused(false),
 	_movieCursor(false),
+	_textOff(false),
 	_whiteHold(false),
 	_barRevealed(false),
 	_barRevealEnd(0),
@@ -195,6 +196,15 @@ bool XFilesEngine::loadDatabases(bool fromSave) {
 	if (!savePath.empty() && !_loadedSave) {
 		warning("%s is not a save", savePath.toString().c_str());
 		return false;
+	}
+	if (_loadedSave) {
+		// The .X is a copy of a .gam: another database build's variables, flags and object IDs do not fit this .hdb
+		// (the file has no VCTitle, so its build is the one of its XFilesDbVersion)
+		VCTitle title;
+		if (_data->getTitle(title) && _data->getGamBuild() != title.build) {
+			warning("%s is a save of database build %d, this game is build %d", savePath.toString().c_str(), _data->getGamBuild(), title.build);
+			return false;
+		}
 	}
 	debugC(1, kDebugDatabase, "Loaded %u classes from XFiles.hdb, %u from XFiles.gam",
 		_data->getHdb().getClasses().size(), _data->getGam().getClasses().size());
@@ -645,6 +655,7 @@ void XFilesEngine::startNewGame() {
 }
 
 void XFilesEngine::restoreGame(const VCSave &save) {
+	_textOff = false;
 	flushPendingIcons();
 	_script->restore(save);
 	// The view's clip plays from the saved time (0x51d200), the head
@@ -944,6 +955,7 @@ bool XFilesEngine::teardownGame() {
 	// the subliminal words, removes the sounds and videos and opens the state
 	// database again, so the game starts from the unchanged XFiles.gam
 	_whiteHold = false;
+	_textOff = false;
 	VCData *savedData = nullptr;
 	if (_loadedSave) {
 		// The save is a modified copy of XFiles.gam: read the original before anything is deleted, so that a
@@ -1114,6 +1126,7 @@ void XFilesEngine::addHooks() {
 		// else resumes (0x49fae0)
 		if (!c.has(1))
 			return false;
+		e._textOff = !c.args[0];
 		e.pauseTimedText(!c.args[0]);
 		return true;
 	});

@@ -205,6 +205,7 @@ struct VCTitle {
 	uint32 name;
 	Common::Array<uint32> nodes;
 	uint32 triggers;
+	int32 build; ///< The database build (+70): 8 English, 9 French, German, Spanish and Italian
 };
 
 struct VCNode {
@@ -449,6 +450,12 @@ public:
 	bool getMembers(uint32 listId, Common::Array<uint32> &ids) const;
 
 	bool getTitle(VCTitle &title) const;
+
+	/**
+	 * The database build of the .gam (an original .X save is a copy of it): the value of XFilesDbVersion (5334), 8
+	 * for a .gam that has no such variable (the English one).
+	 */
+	int32 getGamBuild() const;
 	bool getNode(uint32 id, VCNode &node) const;
 	bool getLocation(uint32 id, VCLocation &location) const;
 	bool getViewPoint(uint32 id, VCViewPoint &viewPoint) const;

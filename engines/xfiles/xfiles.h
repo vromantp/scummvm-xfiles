@@ -516,6 +516,7 @@ private:
 	Script::OncePerProcess _onceFlags;        ///< Set pieces that play once per process: kept across a load, New and Try again
 	Common::Array<DelayedPlay> _pendingIcons; ///< Items whose icon joins the bar at `due` (asset: the VCInventory)
 	bool _movieCursor;                        ///< A picture video heads the queue: it takes the cursor hit test (B-285)
+	bool _textOff;                            ///< TextOn(0) paused the head credits and the subliminal words (a save refuses it)
 	bool _whiteHold;                          ///< AlienBlast's white stays on screen until a video or another fade (B-287)
 	bool _barRevealed;                        ///< The reveal shows the hidden bar until _barRevealEnd
 	uint32 _barRevealEnd;                     ///< gameMillis()

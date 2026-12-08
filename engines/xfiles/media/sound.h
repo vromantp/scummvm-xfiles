@@ -68,6 +68,8 @@ public:
 	/** Draws the clips of one kind: the placed ones (PlayAssetAt, group +0x220 key 0x16, over the layout items) or the rest (view
 	 * group). */
 	void drawClips(Graphics::Surface &dst, bool placed) const;
+	/** A clip PlayAssetAt placed is playing (a save refuses it). */
+	bool hasClips() const { return !_clips.empty(); }
 	/** Freeze or resume every sound and clip. */
 	void pause(bool pause);
 	/** Appends the save's triples (sound, 1, position in ms) for the playing sounds in start order. */

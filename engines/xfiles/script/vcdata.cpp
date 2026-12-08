@@ -200,8 +200,15 @@ bool VCData::getTitle(VCTitle &title) const {
 	title.id = entries[0].key;
 	title.name = _hdb.readUint32(m + 60);
 	title.triggers = _hdb.readUint32(m + 64);
+	title.build = _hdb.readSint16(m + 70);
 	title.nodes.clear();
 	return _hdb.readObjectList(m + kFieldStart, title.nodes);
+}
+
+int32 VCData::getGamBuild() const {
+	static const uint32 kVarXFilesDbVersion = 5334;
+	VCVariable variable;
+	return getVariable(kVarXFilesDbVersion, variable) ? (int32)variable.value : 8;
 }
 
 bool VCData::getNode(uint32 id, VCNode &node) const {

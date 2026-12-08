@@ -22,6 +22,7 @@
 
 #include "common/algorithm.h"
 #include "common/debug.h"
+#include "common/language.h"
 #include "common/serializer.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
@@ -39,7 +40,7 @@ namespace XFiles {
  * Add fields only with a version bump and syncAs...(x, firstVersion).
  */
 enum {
-	kSaveVersion = 3,
+	kSaveVersion = 4,
 	kMaxListCount = 65536 ///< Most records of any list a real save holds; the gzip stream's size() is the footer's, so it bounds nothing
 };
 
@@ -75,8 +76,14 @@ static bool syncStrings(Common::Serializer &s, Script::SavedValues &values, uint
 	return true;
 }
 
+/** What a save says about the game it was made in (version 4; empty and 0 for an older save). */
+struct SaveOrigin {
+	Common::String language; ///< Common::getLanguageCode
+	int32 build = 0;         ///< VCTitle's database build
+};
+
 /** Save or load according to s; limit: the stream's size, which bounds every count. false if the data is not a save. */
-static bool syncSave(Common::Serializer &s, Script::SavedValues &values, VCSave &save, uint32 limit) {
+static bool syncSave(Common::Serializer &s, Script::SavedValues &values, VCSave &save, SaveOrigin &origin, uint32 limit) {
 	if (!s.matchBytes("XFSV", 4))
 		return false;
 	if (!s.syncVersion(kSaveVersion))
@@ -139,6 +146,9 @@ static bool syncSave(Common::Serializer &s, Script::SavedValues &values, VCSave 
 	}
 	// Version 3: the next free object ID
 	s.syncAsUint32LE(values.nextId, 3);
+	// Version 4: the language and the database build of the game that made the save
+	s.syncString(origin.language, 4);
+	s.syncAsSint32LE(origin.build, 4);
 	return true;
 }
 
@@ -148,8 +158,12 @@ Common::Error XFilesEngine::saveGameStream(Common::WriteStream *stream, bool isA
 	PendingLoad snapshot;
 	buildSave(snapshot);
 
+	SaveOrigin origin;
+	origin.language = Common::getLanguageCode(getLanguage());
+	VCTitle title;
+	origin.build = _data && _data->getTitle(title) ? title.build : 0;
 	Common::Serializer s(nullptr, stream);
-	syncSave(s, snapshot.values, snapshot.save, 0);
+	syncSave(s, snapshot.values, snapshot.save, origin, 0);
 	debugC(1, kDebugScript, "-- game saved (%u bytes)", s.bytesSynced());
 	return stream->err() ? Common::kWritingFailed : Common::kNoError;
 }
@@ -159,9 +173,21 @@ Common::Error XFilesEngine::loadGameStream(Common::SeekableReadStream *stream) {
 	// main menu), where the game cannot be torn down. The next frame loads.
 	PendingLoad load;
 	Common::Serializer s(stream, nullptr);
-	if (!syncSave(s, load.values, load.save, stream->size()) || stream->err() || stream->eos()) {
+	SaveOrigin origin;
+	if (!syncSave(s, load.values, load.save, origin, stream->size()) || stream->err() || stream->eos()) {
 		warning("The save is not valid");
 		return Common::kReadingFailed;
+	}
+	// A save of another language or database build names variables, flags and objects this game does not have; a
+	// version 3 save does not say and is taken (the language's own saves folder normally keeps them apart)
+	VCTitle title;
+	if (_data && _data->getTitle(title) && origin.build && origin.build != title.build) {
+		warning("The save is of database build %d, this game is build %d", origin.build, title.build);
+		return Common::Error(Common::kReadingFailed, "this save is of another database build");
+	}
+	if (!origin.language.empty() && origin.language != Common::getLanguageCode(getLanguage())) {
+		warning("The save is of language %s, this game is %s", origin.language.c_str(), Common::getLanguageCode(getLanguage()));
+		return Common::Error(Common::kReadingFailed, "this save is of another language");
 	}
 	VCView view;
 	if (!_data || !_data->getView(load.save.position[3], view)) {
@@ -184,6 +210,10 @@ bool XFilesEngine::canSaveGameStateCurrently(Common::U32String *msg) {
 			*msg = _("Put the item back first");
 		return false;
 	}
+	// Moments the save would not hold: the Try again question (the autosave runs from its dialog), the white fade
+	// of AlienBlast, a clip PlayAssetAt placed, a tool's reaction due in 2 s and timed text turned off by TextOn(0)
+	if (_script && (_script->isEndGamePending() || _whiteHold || _sound.hasClips() || !_delayedPlays.empty() || _textOff))
+		return false;
 	return _script && !_pendingLoad.valid && _script->isViewActive() && !_script->isBusy() && _script->getVideoQueue().empty()
 		&& !_video->isOpen() &&
 		_pressedItems.empty();

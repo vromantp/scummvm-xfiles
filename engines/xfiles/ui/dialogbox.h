@@ -72,7 +72,9 @@ public:
 	uint32 getCharView() const { return _charView; }
 	/** The box is open and lists a topic. DBox_SetShown 0x43ead0 builds nothing when no enabled topic is listed (Talk
 	 *  or History): a box whose last topics were disabled by their asks is not drawn and takes no clicks. */
-	bool isVisible() const { return isOpen() && (!_talk.empty() || !_history.empty()); }
+	bool isVisible() const { return isOpen() && _shown && (!_talk.empty() || !_history.empty()); }
+	/** The script's box is shown (hidden while a topic plays): a hidden box is not drawn and takes no clicks. */
+	void setShown(bool shown) { _shown = shown; }
 
 	/** The topics of both tabs, in order; the scroll position is kept. */
 	void setTopics(const Common::Array<Topic> &talk, const Common::Array<Topic> &history);
@@ -117,6 +119,7 @@ private:
 	Graphics::Font *_font;
 	Common::Point _pos;
 	uint32 _charView;
+	bool _shown;
 	bool _historyTab;
 	bool _tabAuto;                     ///< Just opened: the first topic list picks the tab
 	uint _scroll;            ///< First row shown

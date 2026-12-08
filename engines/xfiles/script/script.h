@@ -431,6 +431,8 @@ public:
 	/** The conversation box was closed. */
 	void closeBox() { _dlg.box = 0; }
 	uint32 getBoxCharView() const { return _dlg.box; }
+	/** The open box is shown: the script hides it while one of its topics plays. */
+	bool isBoxShown() const { return _dlg.boxShown; }
 	/**
 	 * Ask a conversation topic of a character in the current view, opening
 	 * its box if needed: the question and the answer, then the topic's
@@ -1143,9 +1145,9 @@ private:
 		bool soundEnds = false; ///< Sound ends are known (`media` step, or an engine): see playAsset()
 		Common::Array<uint32> videoQueue;
 		Common::Array<VideoPlay> videoPlays;       ///< Per queued video
+		uint videoStarts = 0;                      ///< How many videos startVideo() has begun (endVideo() sees whether a Deactivation started one)
 		bool videoNextPending = false;             ///< The queue's first video has not started yet (a video just ended)
 		Common::Array<HeldSound> heldSounds;       ///< Sounds waiting for the videos to end
-		uint videoStarts = 0;                      ///< How many videos startVideo() has begun (endVideo() sees whether a Deactivation started one)
 		Common::HashMap<uint32, bool> sounds;      ///< Sounds playing (asset objects active)
 		Common::HashMap<uint32, bool> clips;       ///< Graphic clips placed by PlayAssetAt and playing
 		Common::HashMap<uint32, uint> assetActive; ///< Asset ID -> users of its asset object, see activateAsset()

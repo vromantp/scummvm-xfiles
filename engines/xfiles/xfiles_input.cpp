@@ -720,6 +720,7 @@ void XFilesEngine::updateDialogBox() {
 			talk.push_back(topic);
 	}
 	_dialogBox.setTopics(talk, history);
+	_dialogBox.setShown(_script->isBoxShown());
 }
 
 void XFilesEngine::askTopic(uint32 conversation) {

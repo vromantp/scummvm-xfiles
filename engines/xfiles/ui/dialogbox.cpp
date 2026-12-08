@@ -78,7 +78,7 @@ static void drawBlended(Graphics::Surface &dst, const Graphics::Surface &src, in
 	}
 }
 
-DialogBox::DialogBox() : _smooth(true), _font(nullptr), _charView(0), _historyTab(false), _tabAuto(false), _scroll(0) {
+DialogBox::DialogBox() : _smooth(true), _font(nullptr), _charView(0), _shown(true), _historyTab(false), _tabAuto(false), _scroll(0) {
 	for (uint i = 0; i < kPicCount; i++)
 		_pictures[i] = nullptr;
 }

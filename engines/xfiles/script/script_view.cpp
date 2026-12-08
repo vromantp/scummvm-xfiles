@@ -892,11 +892,15 @@ void Script::followNav(uint32 navId) {
 		return;
 	}
 	// The nav's view change is queued after its Mouse Click runners (0x46ae70), so the click's triggers see it
+	// The click and the view change are one event: a travel the click's actions set (SwapDisc) waits for the change
+	// (S2#5). The location is read before the click's actions run
+	EventScope scope(*this);
+	VCLocation location;
+	const bool haveLocation = _data.getLocation(_pos.location, location);
 	_travel.navViewQueued = nav.target != _pos.view;
 	fire(navId, kEventMouseClick);
 	_travel.navViewQueued = false;
-	VCLocation location;
-	if (!_data.getLocation(_pos.location, location))
+	if (!haveLocation)
 		return;
 	setNavTransition(nav);
 	for (uint i = 0; i < location.viewPoints.size(); i++) {

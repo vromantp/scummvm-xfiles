@@ -162,6 +162,15 @@ void Script::toolPause(int32 from, int32 to) {
 		_hooks->pauseTimedText(true);
 }
 
+void Script::deactivateHeldTool() {
+	// The binoculars' held object deactivates (0x51c160): the base first, then the view change back
+	if (_tool.binocularsHeld) {
+		_tool.binocularsHeld = false;
+		binocularsView(false);
+		_tool.binocularsMode = 0;
+	}
+}
+
 void Script::toolReaction(int32 item) {
 	// 0x4e2160: S2 for the binoculars and the flashlight, S3 for night vision
 	uint slot = 0;
@@ -335,6 +344,7 @@ struct Script::ToolHooks {
 		// binoculars' own (not ported), a character reacts
 		if (s._tool.variable && s.getVariable(s._tool.variable) != c.args[0]) {
 			int32 prior = s.getVariable(s._tool.variable);
+			s.deactivateHeldTool(); // another tool in hand is put away first (0x4e2060)
 			s._variables[s._tool.variable] = c.args[0];
 			s._tool.binocularsHeld = s.isHolding(); // stands for the held object 0x51baf0
 			s._tool.binocularsMode = s.binocularsMode();
@@ -350,6 +360,7 @@ struct Script::ToolHooks {
 			return false;
 		// 0x4e1d80
 		if (s._tool.variable && s.getVariable(s._tool.variable) != c.args[0]) {
+			s.deactivateHeldTool(); // another tool in hand is put away first (0x4e2060)
 			s.toolPause(s.getVariable(s._tool.variable), c.args[0]);
 			s._variables[s._tool.variable] = c.args[0];
 			s.toolReaction(c.args[0]);
@@ -362,6 +373,7 @@ struct Script::ToolHooks {
 			return false;
 		// 0x4e1f80
 		if (s._tool.variable && s.getVariable(s._tool.variable) != c.args[0]) {
+			s.deactivateHeldTool(); // another tool in hand is put away first (0x4e2060)
 			s.toolPause(s.getVariable(s._tool.variable), c.args[0]);
 			s._variables[s._tool.variable] = c.args[0];
 			s.toolReaction(c.args[0]);
@@ -375,6 +387,7 @@ struct Script::ToolHooks {
 		// 0x4e1c50: no character reaction for the camera (it passes 3 to Tool_CharReaction). The camera object is
 		// enabled unless the view is a special one (iCurrViewSpecial 1)
 		if (s._tool.variable && s.getVariable(s._tool.variable) != c.args[0]) {
+			s.deactivateHeldTool(); // another tool in hand is put away first (0x4e2060)
 			s.toolPause(s.getVariable(s._tool.variable), c.args[0]);
 			s._variables[s._tool.variable] = c.args[0];
 			s._tool.cameraEnabled = !s._viewSpecialVariable || s.getVariable(s._viewSpecialVariable) != 1;
@@ -386,8 +399,11 @@ struct Script::ToolHooks {
 		if (!c.has(1))
 			return false;
 		// 0x4e1e80: the gun is taken like the camera, without a character reaction (no Tool_CharReaction)
-		if (s._tool.variable && s.getVariable(s._tool.variable) != c.args[0])
+		if (s._tool.variable && s.getVariable(s._tool.variable) != c.args[0]) {
+			s.deactivateHeldTool();
+			s.toolPause(s.getVariable(s._tool.variable), c.args[0]);
 			s._variables[s._tool.variable] = c.args[0];
+		}
 		s._tool.gunValue = c.args[0];
 		return true;
 	}

@@ -882,6 +882,8 @@ private:
 	/** The held variable goes from `from` to `to` (the click hooks): the old tool object deactivates (resume), the new one activates
 	 * (pause). */
 	void toolPause(int32 from, int32 to);
+	/** The deactivation of the held tool object before another is taken or the item put back: the binoculars' view change back. */
+	void deactivateHeldTool();
 	/** The topics of a character view, in box order. */
 	void getBoxTopics(uint32 charViewId, Common::Array<uint32> &topics) const;
 	bool isBoxTopic(uint32 charViewId, uint32 conversationId) const;

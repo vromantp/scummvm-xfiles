@@ -829,12 +829,7 @@ void Script::putBack() {
 	_tool.cursorItem = 0; // Inv_SetHeldCursor(0)
 	if (_hooks)
 		_hooks->heldItemChanged(0);
-	// The binoculars' held object deactivates (0x51c160): the base first, then the view change back
-	if (_tool.binocularsHeld) {
-		_tool.binocularsHeld = false;
-		binocularsView(false);
-		_tool.binocularsMode = 0;
-	}
+	deactivateHeldTool();
 	toolPause(held, _tool.none); // 0x5078f0(1) after the tool object's deactivation (after the view change back)
 }
 

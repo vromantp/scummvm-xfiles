@@ -85,7 +85,7 @@ Script::Script(const VCData &data) : _data(data), _hooks(nullptr), _phone(*this,
 	_prefs(*this), _texts(nullptr), _timerSerial(0), _random(1), _fixedSeeds(false), _seedBase(0), _restoreMode(-1),
 	_disc(1), _photosOnCamera(0), _evidenceRowShown(false), _tint(0), _restored(false), _restorePending(false),
 	_focus(0), _held(0), _currNodeVariable(0), _viewSpecialVariable(0), _fireSerial(0), _inEvent(false), _viewSerial(0),
-	_fireDepth(0), _nextId(0), _traceHook(false), _traceAssetsLogged(0), _traceFlushing(false), _endGamePending(false), _endGameVar(0), _endGameValue(0), _prefArtificialIntuition(0),
+	_fireDepth(0), _nextId(0), _baseNextId(0), _traceHook(false), _traceAssetsLogged(0), _traceFlushing(false), _endGamePending(false), _endGameVar(0), _endGameValue(0), _prefArtificialIntuition(0),
 	_cookEmailCount(0), _cookEmailFlag(0), _uberParanoia(0), _journalLeft(0), _bibleLeft(0) {
 	memset(_prefVariables, 0, sizeof(_prefVariables));
 	_once = &_ownOnce;
@@ -97,6 +97,7 @@ Script::Script(const VCData &data) : _data(data), _hooks(nullptr), _phone(*this,
 	Common::Array<NeoEntry> states;
 	data.getGam().getObjects(kClassGameState, states);
 	_nextId = data.getGam()._nextId + (states.empty() ? 6 : 0);
+	_baseNextId = _nextId;
 	Common::Array<NeoEntry> entries;
 	data.getGam().getObjects(kClassVariable, entries);
 	for (uint i = 0; i < entries.size(); i++) {

@@ -259,8 +259,13 @@ void Script::applySaved(const SavedValues &values) {
 	}
 	for (uint i = 0; i < values.stringIds.size() && i < values.strings.size(); i++)
 		_strings[values.stringIds[i]] = values.strings[i];
-	if (values.nextId)
-		_nextId = values.nextId;
+	// The next free ID: a v1/v2 save has none, a save of another build carries that build's, which may be below the
+	// running .gam's own VCString objects. Never below this .gam's next ID or the highest saved string ID, else the
+	// next setString takes an ID a string already uses
+	uint32 next = MAX<uint32>(values.nextId, _baseNextId);
+	for (uint i = 0; i < values.stringIds.size(); i++)
+		next = MAX<uint32>(next, values.stringIds[i] + 1);
+	_nextId = next;
 }
 
 } // End of namespace XFiles

@@ -1112,6 +1112,7 @@ private:
 	};
 	Common::Array<ActionFrame> _actionFrames; ///< The running action lists, outermost first (isViewChangeQueued)
 	uint32 _nextId;                           ///< The database's next free object ID (new VCStrings take it)
+	uint32 _baseNextId;                       ///< The running .gam's own next free ID (the value _nextId starts from)
 
 	/** The view change in progress: transition modes, the pending travel, the enter() and leave flags */
 	struct Travel {

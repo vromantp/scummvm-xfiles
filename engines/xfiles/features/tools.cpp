@@ -271,6 +271,9 @@ void Script::cameraClick(const Common::Point &pos) {
 	// the explorables; the first of each kind that had a camera action to run ends its loop
 	int vLeft = MAX<int>(pos.x - kCameraWidth / 2, kBandLeft);
 	int vRight = MIN<int>(pos.x + kCameraWidth / 2, kBandLeft + kBandWidth);
+	// Vertically the sprite is 241 high with its hotspot at (160, 120)
+	int vTop = pos.y - 120;
+	int vBottom = pos.y + 121;
 	VCView view;
 	if (!_data.getView(_pos.view, view))
 		return;
@@ -292,7 +295,7 @@ void Script::cameraClick(const Common::Point &pos) {
 					continue;
 				r = e.rect;
 			}
-			if (r.left >= vRight || r.right <= vLeft || r.top >= kBandTop + kBandHeight || r.bottom <= kBandTop)
+			if (r.left >= vRight || r.right <= vLeft || r.top >= vBottom || r.bottom <= vTop)
 				continue;
 			if (runCameraActions(ids[i]))
 				break;

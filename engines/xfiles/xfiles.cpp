@@ -151,6 +151,10 @@ XFilesEngine::~XFilesEngine() {
 	delete _textsDll;
 	delete _script;
 	delete _data;
+	_bandPass.free();
+	_bandPrev.free();
+	_bandScaled.free();
+	_bandUntinted.free();
 	_screen.free();
 	g_engine = nullptr;
 }
@@ -968,6 +972,12 @@ bool XFilesEngine::teardownGame() {
 	_dragIdea = 0;
 	_hover.kind = Interface::kHitNone;
 	_hover.id = 0;
+	_wasModal = false;
+	_firingCursor = 0;
+	_firingView = 0;
+	_bandTintOn = false;
+	_bandTintTool = 0;
+	_movieCursor = false;
 	_pendingClipTime = -1;
 	_shotDue = 0;
 	_shotView = 0;

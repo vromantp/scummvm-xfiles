@@ -377,6 +377,7 @@ void XFilesEngine::updateTimers() {
 		}
 	}
 
+	// A tool's reaction plays in whatever view is shown when it falls due, as in the exe (docs/subsystems/conversation-reactions.md)
 	for (uint i = 0; i < _delayedPlays.size(); ) {
 		if ((int32)(now - _delayedPlays[i].due) >= 0) {
 			uint32 asset = _delayedPlays[i].asset;

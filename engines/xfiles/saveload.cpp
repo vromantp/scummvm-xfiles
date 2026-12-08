@@ -39,7 +39,8 @@ namespace XFiles {
  * Add fields only with a version bump and syncAs...(x, firstVersion).
  */
 enum {
-	kSaveVersion = 3
+	kSaveVersion = 3,
+	kMaxListCount = 65536 ///< Most records of any list a real save holds; the gzip stream's size() is the footer's, so it bounds nothing
 };
 
 /** A list of records of per values each: the number of records, then the values. */
@@ -48,7 +49,7 @@ static bool syncValues(Common::Serializer &s, Common::Array<uint32> &list, uint 
 	s.syncAsUint32LE(count);
 	if (s.isLoading()) {
 		// Every value takes four bytes of the stream
-		if (count > limit / 4 / per)
+		if (count > MIN<uint32>(limit / 4 / per, kMaxListCount))
 			return false;
 		list.resize(count * per);
 	}
@@ -62,7 +63,7 @@ static bool syncStrings(Common::Serializer &s, Script::SavedValues &values, uint
 	s.syncAsUint32LE(count);
 	if (s.isLoading()) {
 		// An entry takes an id (four bytes) and a string (at least one)
-		if (count > limit / 5)
+		if (count > MIN<uint32>(limit / 5, kMaxListCount))
 			return false;
 		values.stringIds.resize(count);
 		values.strings.resize(count);
@@ -118,7 +119,7 @@ static bool syncSave(Common::Serializer &s, Script::SavedValues &values, VCSave 
 	if (s.getVersion() >= 2) {
 		if (s.isLoading()) {
 			// A photo takes 18 bytes of the stream
-			if (count > limit / 18)
+			if (count > MIN<uint32>(limit / 18, kMaxListCount))
 				return false;
 			save.photoList.resize(count);
 		}

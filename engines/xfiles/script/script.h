@@ -1145,6 +1145,7 @@ private:
 		Common::Array<VideoPlay> videoPlays;       ///< Per queued video
 		bool videoNextPending = false;             ///< The queue's first video has not started yet (a video just ended)
 		Common::Array<HeldSound> heldSounds;       ///< Sounds waiting for the videos to end
+		uint videoStarts = 0;                      ///< How many videos startVideo() has begun (endVideo() sees whether a Deactivation started one)
 		Common::HashMap<uint32, bool> sounds;      ///< Sounds playing (asset objects active)
 		Common::HashMap<uint32, bool> clips;       ///< Graphic clips placed by PlayAssetAt and playing
 		Common::HashMap<uint32, uint> assetActive; ///< Asset ID -> users of its asset object, see activateAsset()

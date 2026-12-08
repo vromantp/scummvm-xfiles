@@ -268,6 +268,7 @@ void Script::queueVideo(uint32 id, uint32 limit, bool loop, bool viewLoop) {
 
 void Script::startVideo() {
 	uint32 id = _media.videoQueue[0];
+	_media.videoStarts++;
 	VCAsset a;
 	_data.getAsset(id, a);
 	Common::String limit = _media.videoPlays[0].limit ? Common::String::format(" for %u ms", _media.videoPlays[0].limit) : Common::String();
@@ -291,6 +292,7 @@ void Script::endVideo(const char *how) {
 	_media.videoPlays.remove_at(0);
 	log(Common::String::format("  << video #%u %s", id, how));
 	bool next = !_media.videoQueue.empty();
+	uint startsBefore = _media.videoStarts;
 	bool nextVideo = next && (_media.videoPlays[0].serial == _viewSerial || _media.videoPlays[0].viewWait);
 	bool nextWait = next && _media.videoPlays[0].viewWait;
 	// A held view comes at the stop of the last video it waits for, before
@@ -309,7 +311,9 @@ void Script::endVideo(const char *how) {
 		_ai.soundEndPending = true;
 	}
 	_media.videoNextPending = false;
-	if (next)
+	// The held view or the Deactivation may have emptied the queue (a Stop of the next video, StopPlayAssets,
+	// SwapDisc) or started a video itself
+	if (_media.videoStarts == startsBefore && !_media.videoQueue.empty())
 		startVideo();
 	else if (_media.videoQueue.empty()) {
 		releaseHeldSounds();

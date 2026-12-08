@@ -63,12 +63,12 @@ bool HotFile::load(const DiscFiles &files, const VCAsset &asset, int32 difficult
 			int w = x2 - x1, h = y2 - y1;
 			if (difficulty == 'E') {
 				int dx = w * 15 / 100, dy = h * 15 / 100;
-				e.rect = Common::Rect(MAX(x1 - dx, 0), MAX(y1 - dy, 0), MIN(x2 + dx, kFrameWidth), MIN(y2 + dy, kFrameHeight));
+				e.rect = safeRect(MAX(x1 - dx, 0), MAX(y1 - dy, 0), MIN(x2 + dx, kFrameWidth), MIN(y2 + dy, kFrameHeight));
 			} else if (difficulty == 'H') {
 				int dx = w > 10 ? w * 125 / 1000 : 0, dy = h > 10 ? h * 125 / 1000 : 0;
-				e.rect = Common::Rect(x1 + dx, y1 + dy, x2 - dx, y2 - dy);
+				e.rect = safeRect(x1 + dx, y1 + dy, x2 - dx, y2 - dy);
 			} else {
-				e.rect = Common::Rect(x1, y1, x2, y2);
+				e.rect = safeRect(x1, y1, x2, y2);
 			}
 			_entries.push_back(e);
 		}

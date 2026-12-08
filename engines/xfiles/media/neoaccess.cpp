@@ -35,7 +35,7 @@ enum {
 	kLeafFlag = 0x8000
 };
 
-NeoFile::NeoFile() : _version(0), _freeListRoot(0), _classRoot(0), _classCount(0), _nextId(0) {
+NeoFile::NeoFile() : _version(0), _freeListRoot(0), _classRoot(0), _classCount(0), _nextId(0), _budget(0) {
 }
 
 bool NeoFile::load(Common::SeekableReadStream &stream) {
@@ -58,7 +58,13 @@ bool NeoFile::load(Common::SeekableReadStream &stream) {
 		warning("NeoFile: unsupported version %u", _version);
 		return false;
 	}
-	return readClassTable(_classRoot);
+	Common::HashMap<uint32, uint> index;
+	if (!readClassTable(_classRoot, index))
+		return false;
+	Common::sort(_classes.begin(), _classes.end(), [](const NeoClass &a, const NeoClass &b) {
+		return a.id < b.id;
+	});
+	return true;
 }
 
 byte NeoFile::readByte(uint32 offset) const {
@@ -87,6 +93,19 @@ bool NeoFile::readNodeHeader(uint32 mark, bool &leaf, uint16 &count) const {
 	return true;
 }
 
+bool NeoFile::spendEntries(uint count, uint depth) const {
+	// A real tree reaches every entry once and an entry takes at least four bytes of the file; a damaged one
+	// that shares nodes would be walked exponentially often
+	if (depth == 0)
+		_budget = _data.size() / 4 + 1;
+	if (count > _budget) {
+		warning("NeoFile: node tree reaches more entries than the file can hold");
+		return false;
+	}
+	_budget -= count;
+	return true;
+}
+
 bool NeoFile::walk(uint32 root, Common::Array<NeoEntry> &entries, uint depth) const {
 	if (!root)
 		return true;
@@ -96,7 +115,7 @@ bool NeoFile::walk(uint32 root, Common::Array<NeoEntry> &entries, uint depth) co
 	}
 	bool leaf;
 	uint16 count;
-	if (!readNodeHeader(root, leaf, count))
+	if (!readNodeHeader(root, leaf, count) || !spendEntries(count, depth))
 		return false;
 	for (uint i = 0; i < count; i++) {
 		if (leaf) {
@@ -111,18 +130,18 @@ bool NeoFile::walk(uint32 root, Common::Array<NeoEntry> &entries, uint depth) co
 	return true;
 }
 
-bool NeoFile::readClassTable(uint32 root, uint depth) {
+bool NeoFile::readClassTable(uint32 root, Common::HashMap<uint32, uint> &index, uint depth) {
 	if (depth >= kMaxDepth) {
 		warning("NeoFile: node tree deeper than %u levels", kMaxDepth);
 		return false;
 	}
 	bool leaf;
 	uint16 count;
-	if (!readNodeHeader(root, leaf, count))
+	if (!readNodeHeader(root, leaf, count) || !spendEntries(count, depth))
 		return false;
 	for (uint i = 0; i < count; i++) {
 		if (!leaf) {
-			if (!readClassTable(readUint32(root + kNodeHeaderSize + 4 * i), depth + 1))
+			if (!readClassTable(readUint32(root + kNodeHeaderSize + 4 * i), index, depth + 1))
 				return false;
 			continue;
 		}
@@ -136,19 +155,13 @@ bool NeoFile::readClassTable(uint32 root, uint depth) {
 			c.key += (char)readByte(e + 39 + j);
 
 		// A later entry with the same ID replaces an earlier one
-		bool replaced = false;
-		for (uint j = 0; j < _classes.size(); j++) {
-			if (_classes[j].id == c.id) {
-				_classes[j] = c;
-				replaced = true;
-			}
-		}
-		if (!replaced)
+		if (index.contains(c.id)) {
+			_classes[index[c.id]] = c;
+		} else {
+			index[c.id] = _classes.size();
 			_classes.push_back(c);
+		}
 	}
-	Common::sort(_classes.begin(), _classes.end(), [](const NeoClass &a, const NeoClass &b) {
-		return a.id < b.id;
-	});
 	return true;
 }
 
@@ -174,7 +187,7 @@ bool NeoFile::readIdIndex(uint32 root, Common::Array<uint32> &ids, uint depth) c
 	}
 	bool leaf;
 	uint16 count;
-	if (!readNodeHeader(root, leaf, count))
+	if (!readNodeHeader(root, leaf, count) || !spendEntries(count, depth))
 		return false;
 	for (uint i = 0; i < count; i++) {
 		uint32 value = readUint32(root + kNodeHeaderSize + 4 * i);

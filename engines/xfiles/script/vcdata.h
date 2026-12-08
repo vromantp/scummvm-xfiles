@@ -142,6 +142,22 @@ struct VCRect {
 	int16 left, top, right, bottom;
 };
 
+/**
+ * A Common::Rect from corners that may be inverted or beyond 16 bits (a damaged file): Common::Rect asserts on an
+ * inverted one. An inverted rectangle becomes empty at its top left corner (the exe's empty hotspot, formats/hot.md).
+ */
+inline Common::Rect safeRect(int left, int top, int right, int bottom) {
+	left = CLIP(left, -0x8000, 0x7fff);
+	top = CLIP(top, -0x8000, 0x7fff);
+	right = CLIP(right, left, 0x7fff);
+	bottom = CLIP(bottom, top, 0x7fff);
+	return Common::Rect(left, top, right, bottom);
+}
+
+inline Common::Rect toRect(const VCRect &r) {
+	return safeRect(r.left, r.top, r.right, r.bottom);
+}
+
 struct VCOperand {
 	byte kind;
 	uint32 value;

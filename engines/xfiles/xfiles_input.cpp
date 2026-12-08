@@ -672,7 +672,7 @@ void XFilesEngine::openDialogBox(const VCCharView &charView, bool openScript) {
 	if (!_script->hasTopicOrIdea(charView.id))
 		return;
 	_headCredits.hide(); // DBox_OnActivate 0x4767a0
-	_dialogBox.open(charView.id, Common::Rect(charView.rect.left, charView.rect.top, charView.rect.right, charView.rect.bottom));
+	_dialogBox.open(charView.id, toRect(charView.rect));
 	_dialogBoxView = _script->getView();
 	debugC(1, kDebugScript, "-- dialog box of #%u", charView.id);
 	if (openScript)

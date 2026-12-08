@@ -1159,7 +1159,7 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 				continue;
 			Placed p;
 			p.id = data.id;
-			p.rect = Common::Rect(data.rect.left, data.rect.top, data.rect.right, data.rect.bottom);
+			p.rect = toRect(data.rect);
 			Common::Point origin;
 			if (getItemOrigin(p.id, origin))
 				p.rect.moveTo(origin);
@@ -1222,7 +1222,7 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 					continue;
 				Live l;
 				l.id = ids[i];
-				l.rect = Common::Rect(r.left, r.top, r.right, r.bottom);
+				l.rect = toRect(r);
 				live.push_back(l);
 			}
 		}

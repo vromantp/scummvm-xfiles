@@ -109,13 +109,17 @@ public:
 
 private:
 	bool readNodeHeader(uint32 mark, bool &leaf, uint16 &count) const;
-	bool readClassTable(uint32 root, uint depth = 0);
+	bool readClassTable(uint32 root, Common::HashMap<uint32, uint> &index, uint depth = 0);
+
+	/** Take count entries off the walk's budget (set again at depth 0); false when it is used up. */
+	bool spendEntries(uint count, uint depth) const;
 
 	/** Deepest node tree accepted; a file with more nests (or loops) and is rejected. */
 	static const uint kMaxDepth = 32;
 
 	Common::Array<byte> _data;
 	Common::Array<NeoClass> _classes;
+	mutable uint32 _budget;
 };
 
 } // End of namespace XFiles

@@ -78,7 +78,7 @@ static void drawBlended(Graphics::Surface &dst, const Graphics::Surface &src, in
 	}
 }
 
-DialogBox::DialogBox() : _smooth(true), _font(nullptr), _charView(0), _shown(true), _historyTab(false), _tabAuto(false), _scroll(0) {
+DialogBox::DialogBox() : _smooth(true), _font(nullptr), _charView(0), _shown(true), _historyTab(false), _tabAuto(false), _scroll(0), _loaded(false) {
 	for (uint i = 0; i < kPicCount; i++)
 		_pictures[i] = nullptr;
 }
@@ -97,6 +97,7 @@ bool DialogBox::load(const VCData &data, const DiscFiles &files, const Graphics:
 			return false;
 	}
 	loadFont();
+	_loaded = true;
 	return true;
 }
 
@@ -122,6 +123,8 @@ void DialogBox::setSmooth(bool smooth) {
 }
 
 void DialogBox::open(uint32 charView, const Common::Rect &charRect) {
+	if (!_loaded) // a picture is missing (load warned): no box rather than a null picture
+		return;
 	int width = _pictures[kPicTalk] ? _pictures[kPicTalk]->getWidth() : 0;
 	int x = charRect.left + (charRect.width() - width) / 2;
 	if (x + width > kBandRight)

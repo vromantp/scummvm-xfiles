@@ -624,7 +624,7 @@ void Interface::syncItems(const Script &script) {
 					continue;
 				item.id = data.id;
 				item.layer = data.layer & 0xff; // only the low byte is the drawing layer
-				item.rect = Common::Rect(data.rect.left, data.rect.top, data.rect.right, data.rect.bottom);
+				item.rect = toRect(data.rect);
 				// The picture is the first enabled asset of the list (0x41fe60)
 				item.graphic = loadAsset(script.firstEnabled(data.assets));
 				item.hasText = false;

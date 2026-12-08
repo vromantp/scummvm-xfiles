@@ -123,6 +123,7 @@ private:
 	bool _historyTab;
 	bool _tabAuto;                     ///< Just opened: the first topic list picks the tab
 	uint _scroll;            ///< First row shown
+	bool _loaded;            ///< Every picture loaded; open() does nothing otherwise
 	Common::Array<Topic> _talk, _history;
 };
 

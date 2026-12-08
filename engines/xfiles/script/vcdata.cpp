@@ -21,6 +21,7 @@
 
 #include "common/endian.h"
 
+#include "xfiles/parse.h"
 #include "xfiles/script/vcdata.h"
 
 namespace XFiles {
@@ -419,19 +420,12 @@ public:
 	int32 readNumber() {
 		Common::String text = readField();
 		text.trim();
-		uint i = 0;
-		bool negative = false;
-		if (i < text.size() && (text[i] == '-' || text[i] == '+'))
-			negative = text[i++] == '-';
-		if (i == text.size())
-			_ok = false;
 		int32 value = 0;
-		for (; i < text.size(); i++) {
-			if (!Common::isDigit(text[i]))
-				_ok = false;
-			value = value * 10 + (text[i] - '0');
-		}
-		return negative ? -value : value;
+		const char *end = parseInt(text.c_str(), value);
+		// A field is all number: no digits or a rest after them is damage; a value beyond 32 bits is clamped
+		if (!end || *end)
+			_ok = false;
+		return value;
 	}
 
 	/** A length and the raw characters; Mac path separators (0x7f) become ':'. */

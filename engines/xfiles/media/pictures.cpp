@@ -65,9 +65,11 @@ static Common::SeekableReadStream *openArchive(const VCData &data, const DiscFil
 static bool isBlue(const Graphics::Surface &surface, const Graphics::Palette &palette, int x, int y) {
 	byte r, g, b;
 	uint32 color = surface.getPixel(x, y);
-	if (surface.format.isCLUT8())
+	if (surface.format.isCLUT8()) {
+		if (color >= palette.size()) // a damaged colour table is shorter than the pixels use
+			return false;
 		palette.get(color, r, g, b);
-	else
+	} else
 		surface.format.colorToRGB(color, r, g, b);
 	return r == 0 && g == 0 && b == 255;
 }

@@ -236,6 +236,7 @@ void XFilesEngine::updateQueuedStill() {
 	static const uint32 kStillMillis = 3000;
 	uint32 id = _script->getVideoQueue()[0];
 	if (!_video->isOpen() || _video->getAssetId() != id) {
+		releaseVideoHot(); // a stopped clip's entries do not outlive it
 		if (!openMovie(*_video, id) || !_video->showStill()) {
 			_video->close();
 			_script->finishVideo();
@@ -244,6 +245,7 @@ void XFilesEngine::updateQueuedStill() {
 		_videoStarted = gameMillis();
 	}
 	if (gameMillis() - _videoStarted >= kStillMillis) {
+		releaseVideoHot();
 		_video->close();
 		_script->finishVideo();
 	}
@@ -252,6 +254,16 @@ void XFilesEngine::updateQueuedStill() {
 void XFilesEngine::playQueuedVideo(const Input &input) {
 	uint32 id = _script->getVideoQueue()[0];
 	if (!_video->isOpen() || _video->getAssetId() != id) {
+		// A clip that replaces a stopped one (still open here) takes the old clip's .HOT entries with it
+		if (_hotMovie == _video) {
+			_hot.clear();
+			_hotMovie = nullptr;
+		}
+		// The hold is taken after the clip opened: a failed open leaves the view's hotspots alone
+		if (!openMovie(*_video, id)) {
+			_script->finishVideo();
+			return;
+		}
 		// Scene_PauseView (0x46cd80) from SoundObj_OnActivate (0x441190): the front view's movies stop at their frame
 		// while a picture clip plays and go on from it after (B-246); no dim
 		if (!_clipHold && !_layers.empty()) {
@@ -265,10 +277,6 @@ void XFilesEngine::playQueuedVideo(const Input &input) {
 					_layers[i]->pause(true);
 			}
 			_viewPaused = true;
-		}
-		if (!openMovie(*_video, id)) {
-			_script->finishVideo();
-			return;
 		}
 		if (uint32 end = _script->getVideoEnd())
 			_video->setEnd(end);

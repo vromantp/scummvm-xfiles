@@ -383,8 +383,54 @@ void ComputerHooks::addHooks(HookTable<Script> &t) {
 		t.add(kNothingToDo[i], [](Script &s, const HookCall &c) { return true; });
 }
 
-/** The editor of 0x486e60: a key edits the buffer (at most max characters); true if it changed. */
-static bool editText(uint key, Common::String &buffer, uint max) {
+// CharUpperA / CharLowerA under Windows-1252 (docs/subsystems/computers.md, "Text entry in the newer exe")
+static byte upper1252(byte c) {
+	if ((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xfe && c != 0xf7))
+		return c - 0x20;
+	if (c == 0xff)
+		return 0x9f;
+	if (c == 0x9a || c == 0x9c || c == 0x9e)
+		return c - 0x10;
+	return c;
+}
+
+static byte lower1252(byte c) {
+	if ((c >= 'A' && c <= 'Z') || (c >= 0xc0 && c <= 0xde && c != 0xd7))
+		return c + 0x20;
+	if (c == 0x9f)
+		return 0xff;
+	if (c == 0x8a || c == 0x8c || c == 0x8e)
+		return c + 0x10;
+	return c;
+}
+
+/** The editor of 0x486e60 (newer: 0x4864d0): a key edits the buffer (at most max characters); true if it changed. */
+static bool editText(uint key, Common::String &buffer, uint max, bool newer) {
+	if (newer) {
+		// 0x4864d0: also a byte >= 0x80 except 0xe5 (VK_PROCESSKEY), upper-cased by CharUpperA
+		if (buffer.size() >= max && key != kVkDelete && key != kVkBack)
+			return false;
+		if (key == 0xe5)
+			return false;
+		if (key == kVkBack || key == kVkDelete) {
+			if (buffer.empty())
+				return false;
+			buffer.deleteLastChar();
+			return true;
+		}
+		byte c = (byte)key;
+		if (c >= 'a' && c <= 'z')
+			c -= 0x20;
+		if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || c == '-' || c == '(' || c == ')' || c == ',' || c == ' ') {
+			buffer += (char)c;
+			return true;
+		}
+		if (c >= 0x80) {
+			buffer += (char)upper1252(c);
+			return true;
+		}
+		return false;
+	}
 	// 0x486e60: Backspace and 0x2e ('.' or the Delete key) delete the last character, also when the buffer is
 	// full. The key is the character of WM_CHAR (0x486430): digits, letters, space and - ( ) , are appended, and
 	// a-z are upper-cased
@@ -411,7 +457,7 @@ void ComputerHooks::setFieldText(uint32 item, const Common::String &text, int si
 		return;
 	}
 	// 0x4be2c0: not wrapped
-	_script.setItemText(item, Common::U32String(text), size, false, color, Script::kAlignLeft, false, 0);
+	_script.setItemText(item, Common::U32String(text, Common::kWindows1252), size, false, color, Script::kAlignLeft, false, 0);
 }
 
 void ComputerHooks::setFieldAsset(uint32 item, uint32 asset, int size, uint32 color) {
@@ -642,23 +688,23 @@ void ComputerHooks::loginKeyPress(int field, uint key, int event, const Common::
 	}
 	switch (field) {
 	case 1:
-		if (!editText(key, _user, kLoginUserMax))
+		if (!editText(key, _user, kLoginUserMax, countersInVariables()))
 			return;
 		setFieldText(kLoginUserText, _user);
 		break;
 	case 2:
 		// One * per character
-		if (!editText(key, _password, kLoginPasswordMax))
+		if (!editText(key, _password, kLoginPasswordMax, countersInVariables()))
 			return;
 		setFieldText(kLoginPasswordText, Common::String(_password.size(), '*'));
 		break;
 	case 3:
-		if (!editText(key, _user, kLoginField3Max))
+		if (!editText(key, _user, kLoginField3Max, countersInVariables()))
 			return;
 		setFieldText(kLoginField3Text, _user);
 		break;
 	default:
-		if (!editText(key, _password, kLoginPasswordPwbkMax))
+		if (!editText(key, _password, kLoginPasswordPwbkMax, countersInVariables()))
 			return;
 		setFieldText(kLoginMaskText, Common::String(_password.size(), '*'));
 		break;
@@ -685,7 +731,7 @@ void ComputerHooks::commandKeyPress(uint key, int event, const Common::Array<int
 		}
 		_command.clear();
 	}
-	editText(key, _command, kCommandMax);
+	editText(key, _command, kCommandMax, countersInVariables());
 }
 
 bool ComputerHooks::countersInVariables() {
@@ -867,7 +913,7 @@ bool ComputerHooks::sameText(const Common::String &buffer, uint32 textAsset) {
 	Common::String other;
 	// The exe reads the text without starting the asset (see computers.md)
 	if (_script.getTextAsset(textAsset, text, false))
-		other = text.encode();
+		other = text.encode(Common::kMacRoman); // back to the stored bytes (getText decodes them as Mac Roman)
 	return !scumm_stricmp(buffer.c_str(), other.c_str());
 }
 
@@ -930,7 +976,7 @@ void ComputerHooks::ingKeyPress(uint key, int event, const Common::Array<int32> 
 		_script.runActionList(kIngReturnActions, event, fields);
 		return;
 	}
-	if (!editText(key, _query, kIngMax))
+	if (!editText(key, _query, kIngMax, countersInVariables()))
 		return;
 	setFieldText(kIngText, _query);
 	moveIngCaret();
@@ -1155,6 +1201,9 @@ void ComputerHooks::mediaSearch(int event, const Common::Array<int32> &fields) {
 	setFieldText(kMediaEcho, _mediaQuery);
 	Common::String query = _mediaQuery;
 	query.toLowercase();
+	// The newer exe lowers with CharLowerA (0x425ec0); no effect on an ASCII buffer
+	for (uint i = 0; i < query.size(); i++)
+		query.setChar((char)lower1252((byte)query[i]), i);
 	bool found = false;
 	for (uint i = 0; i < ARRAYSIZE(kMediaItems) && !found; i++) {
 		Common::Array<uint32> members;
@@ -1192,7 +1241,7 @@ void ComputerHooks::mediaKeyPress(uint key, int event, const Common::Array<int32
 		_script.runActionList(kMediaReturnActions, event, fields);
 		return;
 	}
-	if (!editText(key, _mediaQuery, kMediaMax))
+	if (!editText(key, _mediaQuery, kMediaMax, countersInVariables()))
 		return;
 	setFieldText(kMediaFocusItem, _mediaQuery);
 	moveMediaCaret();
@@ -1211,7 +1260,7 @@ void ComputerHooks::sbaseInit() {
 
 void ComputerHooks::sbaseKeyPress(uint key) {
 	// 0x4d8c60: one item per typed character, at most one change per key
-	editText(key, _sbase, kSbaseMax);
+	editText(key, _sbase, kSbaseMax, countersInVariables());
 	uint length = _sbase.size();
 	if (length > _sbaseCount) {
 		_script.setItemEnabled(kSbaseItems[_sbaseCount], true);

@@ -370,6 +370,9 @@ uint XFilesEngine::getKeyValue(const Common::KeyState &kbd) {
 	}
 	if (kbd.ascii >= 0x20 && kbd.ascii < 0x7f)
 		return kbd.ascii;
+	// Latin-1 equals Windows-1252 here; the English editor refuses these (computers.md, "Text entry in the newer exe")
+	if (kbd.ascii >= 0xa0 && kbd.ascii <= 0xff)
+		return kbd.ascii;
 	// The numpad without an ascii value
 	if (kbd.keycode >= Common::KEYCODE_KP0 && kbd.keycode <= Common::KEYCODE_KP9)
 		return '0' + (kbd.keycode - Common::KEYCODE_KP0);

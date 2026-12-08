@@ -45,7 +45,7 @@ Audio::Mixer::SoundType Movie::getSoundType(const Common::String &file) {
 	return Audio::Mixer::kSpeechSoundType;
 }
 
-Movie::Movie() : _decoder(nullptr), _assetId(0), _startMs(0), _endMs(0), _loop(false), _ended(false), _paused(false) {
+Movie::Movie() : _decoder(nullptr), _assetId(0), _startMs(0), _endMs(0), _loop(false), _ended(false), _decoded(false), _paused(false) {
 	_format = g_system->getScreenFormat();
 }
 
@@ -85,6 +85,7 @@ void Movie::close() {
 	_frame.free();
 	_assetId = 0;
 	_ended = false;
+	_decoded = false;
 	_paused = false;
 }
 
@@ -96,6 +97,9 @@ void Movie::play(bool loop, int32 fromMs) {
 	_loop = loop;
 	bool wasEnded = _ended;
 	_ended = false;
+	// stop() leaves the pause level at 1 and the rate at 1, so start() below would do nothing: start clean
+	if (wasEnded && _decoder->isPlaying())
+		_decoder->stop();
 	// Both times are clamped to the movie (SetSegment 0x4566d0), so a seek never
 	// goes past the last sample; an out-point past the end plays to the end
 	uint32 duration = _decoder->getDuration().msecs();
@@ -126,7 +130,8 @@ bool Movie::showStillAt(uint32 ms) {
 	// A still is silent: a playing decoder would restart its sound at the seek
 	if (_decoder->isPlaying())
 		_decoder->stop();
-	if (ms)
+	// A movie that has decoded a frame is somewhere after its start, also when that is 0 ms
+	if (ms || _decoded)
 		_decoder->seek(Audio::Timestamp(ms, 1000));
 	const Graphics::Surface *frame = _decoder->decodeNextFrame();
 	if (!frame) {
@@ -242,6 +247,7 @@ Common::U32String Movie::getCaption() const {
 }
 
 void Movie::copyFrame(const Graphics::Surface *frame) {
+	_decoded = true;
 	_frame.free();
 	if (frame->format == _format) {
 		_frame.copyFrom(*frame);

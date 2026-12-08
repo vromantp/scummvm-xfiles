@@ -118,6 +118,7 @@ private:
 	uint32 _startMs, _endMs;
 	bool _loop;
 	bool _ended;
+	bool _decoded;        ///< A frame was decoded since open(): the decoder is not at its start
 	bool _paused;         ///< pause() paused the decoder
 };
 

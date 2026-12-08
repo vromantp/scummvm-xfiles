@@ -965,7 +965,14 @@ void PdaHooks::notesPreview(uint32 address) {
 			_script.getTextAsset(body, text);
 		replaceScrollText(text);
 	} else {
-		_script.setPDAText(kHeaderItem, Common::U32String("Field Notes"), kNoteFontSize, true);
+		// Build 9 draws text 67431 where the older exe has the literal (B-305; as ForwardObject's label does)
+		Common::U32String title("Field Notes");
+		if (_script.computer().countersInVariables()) {
+			Common::U32String text;
+			if ((_script.readTextFile(67431, text) || _script.getTextAsset(67431, text)) && !text.empty())
+				title = text;
+		}
+		_script.setPDAText(kHeaderItem, title, kNoteFontSize, true);
 		replaceScrollText(noteDayText());
 		_script.computer().setRecord(_noteDay < kNoteDayCount ? kNoteDayItems[noteDay(_noteDay)] : 0);
 	}

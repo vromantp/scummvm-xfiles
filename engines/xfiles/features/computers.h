@@ -57,6 +57,8 @@ public:
 	/** The layout item (0x6581e0) of thumbnail slot k, and of the enlarged picture. */
 	static uint32 getPhotoSlotItem(uint slot);
 	static uint32 getPhotoEnlargedItem() { return 51396; }
+	/** Newer exe (database build 9): the password counters are the variables iScullyPasswordCount and iFBIPasswordCount. */
+	bool countersInVariables();
 
 private:
 	void loginInit(char mode);
@@ -127,8 +129,6 @@ private:
 	int _wrongTries;            ///< 0x6b16c4: failed connections with the right user name; not in a save
 	int _pwbkTries;             ///< 0x6b16c0: Powerbook log-in tries; not in a save (build 9: variable 5326, saved)
 	int _countersInVariables;   ///< -1 not checked, 0 English path, 1 the database has variables 5326 and 5327 by name
-	/** Newer exe (database build 9): the password counters are the variables iScullyPasswordCount and iFBIPasswordCount. */
-	bool countersInVariables();
 	char _forwardKind;          ///< 0x6bd814: the last ForwardObject kind, not saved
 	uint _forwardCount;         ///< 0x6b1d68: the next attachment code, not saved, never reset
 	uint32 _record;             ///< 0x6b9b94: the asset of the record shown, 0 if none (MediaInit clears it)

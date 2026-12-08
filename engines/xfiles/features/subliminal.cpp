@@ -100,7 +100,8 @@ void Subliminal::setSmooth(bool smooth) {
 }
 
 void Subliminal::pause() {
-	_paused = _running;
+	// A second pause (a tool in hand, then TextOn(0)) keeps what the first one stored
+	_paused = _paused || _running;
 	_running = false;
 }
 

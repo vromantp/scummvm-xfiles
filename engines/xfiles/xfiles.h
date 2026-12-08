@@ -141,7 +141,11 @@ public:
 	void setAssetRange(uint32 asset, uint32 startMs, uint32 endMs) override;
 	/** 0x5103b0: the whole screen fades to a colour (500 ms, then 1000 ms in 8 steps), then holds it. */
 	void fadeToColor(byte r, byte g, byte b, uint32 holdMs);
-	void suspendScene() override { pauseGame(true); }
+	/** Scene_SuspendAll also stops the head credits and the subliminal words (0x5078f0, as TextOn(0) does). */
+	void suspendScene() override {
+		pauseGame(true);
+		pauseTimedText(true);
+	}
 	/** ScummVM's volumes, scaled by the game volume preference (the exe's wave-out master volume). */
 	void syncSoundSettings() override;
 	/** ScummVM's menu closed: its captions and volumes into the game (the shared preferences). */

@@ -325,6 +325,8 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 	input.escape = false;
 	input.rightClick = false;
 	input.release = false;
+	input.pauseKey = false;
+	input.endPause = false;
 	input.wheel = 0;
 	Common::Event event;
 	while (g_system->getEventManager()->pollEvent(event)) {
@@ -332,8 +334,13 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 		Common::Point canvasMouse = event.mouse;
 		event.mouse = toScreen(canvasMouse);
 		if (event.type == Common::EVENT_LBUTTONDOWN && _steps.empty()) {
-			input.click = true;
-			input.pos = event.mouse;
+			// The click that ends the Pause Game does nothing else
+			if (_scenePaused) {
+				input.endPause = true;
+			} else {
+				input.click = true;
+				input.pos = event.mouse;
+			}
 		} else if (event.type == Common::EVENT_LBUTTONUP && _steps.empty()) {
 			input.release = true;
 			input.releasePos = event.mouse;
@@ -353,9 +360,20 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 			input.rightClick = _steps.empty();
 			input.rightPos = event.mouse;
 		} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionEscape) {
-			input.skip = true;
-			input.escape = true;
+			if (_scenePaused) {
+				input.endPause = true;
+			} else {
+				input.skip = true;
+				input.escape = true;
+			}
 		} else if (event.type == Common::EVENT_KEYDOWN && _script && _steps.empty()) {
+			if ((event.kbd.flags & Common::KBD_ALT) && event.kbd.keycode == Common::KEYCODE_p) {
+				input.pauseKey = true;
+				continue;
+			}
+			// Any key-down ends the Pause Game (0x458280); only a character still reaches the script
+			if (_scenePaused)
+				input.endPause = true;
 			uint key = getKeyValue(event.kbd);
 			if (key)
 				_script->keyPress(key);
@@ -611,6 +629,26 @@ uint32 XFilesEngine::gameMillis() const {
 	return (_paused ? _pauseStart : g_system->getMillis()) - _pausedTotal;
 }
 
+void XFilesEngine::setScenePause(bool on) {
+	// Alt+P (0x46c390 'P', ScenePause 0x519290): only while the menu is not up and the game runs
+	if (on == _scenePaused)
+		return;
+	if (on && (_menuOpen || _menuLayout || !_script))
+		return;
+	debugC(1, kDebugScript, "-- pause game %s", on ? "on" : "off");
+	if (on) {
+		pauseGame(true);
+		pauseTimedText(true);
+		_script->displayLayout(62952);
+	} else {
+		if (_script)
+			_script->undisplayLayout(62952);
+		pauseGame(false);
+		pauseTimedText(false);
+	}
+	_scenePaused = on;
+}
+
 void XFilesEngine::pauseGame(bool pause) {
 	// Scene_SuspendAll: the timers (Timers_Pause), the scene's objects and
 	// the game's timed objects stop, so everything goes on where it was. The menu and
@@ -729,6 +767,10 @@ void XFilesEngine::runGame() {
 			continue;
 		}
 		Input input = pollInput();
+		if (input.pauseKey)
+			setScenePause(!_scenePaused);
+		else if (input.endPause)
+			setScenePause(false);
 		if (_menuReopen)
 			reopenMenu();
 		// The X corner and Escape open the menu, not during a video
@@ -980,6 +1022,11 @@ bool XFilesEngine::teardownGame() {
 	// Game_Start (0x48cd70) destroys every timer, stops the head credits and
 	// the subliminal words, removes the sounds and videos and opens the state
 	// database again, so the game starts from the unchanged XFiles.gam
+	if (_scenePaused) {
+		pauseGame(false);
+		pauseTimedText(false);
+		_scenePaused = false;
+	}
 	_whiteHold = false;
 	_textOff = false;
 	VCData *savedData = nullptr;

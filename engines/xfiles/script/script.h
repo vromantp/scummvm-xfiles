@@ -396,6 +396,7 @@ public:
 	void availableSteps(Common::Array<Common::String> &steps);
 	/** Display a layout from exe code, as the main menu's Options and Help do (the `layout:` step). */
 	void displayLayout(uint32 layoutId) { showLayout(layoutId); }
+	void undisplayLayout(uint32 layoutId) { hideLayout(layoutId); }
 
 	/** The video on screen ended: fire its Object Deactivation, start the next one. */
 	void finishVideo() {

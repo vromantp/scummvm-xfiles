@@ -264,6 +264,11 @@ void XFilesEngine::runSteps() {
 				openGameMenu();
 			return;
 		}
+		if (step == "pausegame") {
+			// Engine only: Alt+P
+			setScenePause(!_scenePaused);
+			return;
+		}
 		if (step.hasPrefix("timer:")) {
 			// The engine's timers run in real time: wait for this one to
 			// expire, if it runs

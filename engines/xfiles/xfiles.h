@@ -167,6 +167,8 @@ private:
 		Common::Point rightPos;
 		bool release; ///< The left button went up
 		Common::Point releasePos;
+		bool pauseKey; ///< Alt+P went down (Pause Game)
+		bool endPause; ///< A key, a click or Escape ends the Pause Game
 	int wheel;            ///< Wheel notches this frame: up negative, down positive (B-357)
 	Common::Point wheelPos;
 	};
@@ -294,6 +296,8 @@ private:
 	uint32 gameMillis() const override;
 	/** Freeze or resume the game's time, its videos and sounds. Nested: each pause needs its resume. */
 	void pauseGame(bool pause);
+	/** The Alt+P Pause Game: the scene is suspended and layout 62952 shows (0x519290). */
+	void setScenePause(bool on);
 
 	void playQueuedVideo(const Input &input);
 	bool isStillVideo(uint32 id) const;
@@ -521,6 +525,7 @@ private:
 	Common::Array<DelayedPlay> _pendingIcons; ///< Items whose icon joins the bar at `due` (asset: the VCInventory)
 	bool _movieCursor;                        ///< A picture video heads the queue: it takes the cursor hit test (B-285)
 	bool _textOff;                            ///< TextOn(0) paused the head credits and the subliminal words (a save refuses it)
+	bool _scenePaused = false;                ///< Alt+P Pause Game is on
 	bool _whiteHold;                          ///< AlienBlast's white stays on screen until a video or another fade (B-287)
 	bool _barRevealed;                        ///< The reveal shows the hidden bar until _barRevealEnd
 	uint32 _barRevealEnd;                     ///< gameMillis()

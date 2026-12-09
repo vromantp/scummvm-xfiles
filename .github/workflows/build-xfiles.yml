@@ -245,6 +245,18 @@ jobs:
           # No game, no preconfigured target on the public site.
           rm -rf site/data/games site/scummvm.ini
           touch site/.nojekyll
+          # The http filesystem fetches "/data/..." (DATA_PATH, absolute), which misses
+          # on a project site under /<repo>/. Resolve it against the page instead.
+          python3 - <<'PY'
+          p = 'site/scummvm.html'
+          h = open(p, encoding='utf-8').read()
+          shim = ("<script>(function(){var f=window.fetch;window.fetch=function(u,o){"
+                  "if(typeof u==='string'&&u.indexOf('/data/')===0)"
+                  "u=new URL(u.slice(1),document.baseURI).href;return f.call(this,u,o);};})();</script>")
+          i = h.index('<script')
+          assert i >= 0
+          open(p, 'w', encoding='utf-8', newline='').write(h[:i] + shim + h[i:])
+          PY
           # The site root opens the app (relative, so it works under /<repo>/).
           cat > site/index.html <<'EOF'
           <!DOCTYPE html>

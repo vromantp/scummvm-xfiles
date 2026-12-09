@@ -347,7 +347,8 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 		} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionEscape) {
 			input.skip = true;
 			input.escape = true;
-		} else if (event.type == Common::EVENT_KEYDOWN && _script && _steps.empty()) {
+		} else if (event.type == Common::EVENT_KEYDOWN && _script && _steps.empty() && !_menuOpen && !_menuLayout && !_whiteHold) {
+			// Under the pause, Options and Help and the white hold the exe passes no key to the focused item
 			uint key = getKeyValue(event.kbd);
 			if (key)
 				_script->keyPress(key);

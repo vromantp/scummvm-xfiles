@@ -37,6 +37,18 @@ EM_JS(int, _localFsStat, (const char *pathPtr), {
 	return node ? (node.kind === 'dir' ? 2 : 1) : 0;
 });
 
+// 1 when the folder `name` is not mounted and the page may ask the browser for it now (a recent click)
+EM_JS(int, _localFsCanRestore, (const char *namePtr), {
+	const fs = globalThis['scummvmLocalFs'];
+	return fs && fs.canRestore && fs.canRestore(UTF8ToString(namePtr)) ? 1 : 0;
+});
+
+// Asks the browser again for a folder picked on an earlier visit; 1 when it is mounted afterwards
+EM_ASYNC_JS(int, _localFsRestore, (const char *namePtr), {
+	const fs = globalThis['scummvmLocalFs'];
+	return fs && fs.restore && await fs.restore(UTF8ToString(namePtr)) ? 1 : 0;
+});
+
 // One line per child: 'd' or 'f', then the name. Caller frees.
 EM_JS(char *, _localFsList, (const char *pathPtr), {
 	const fs = globalThis['scummvmLocalFs'];
@@ -207,6 +219,14 @@ LocalFilesystemNode::LocalFilesystemNode(const Common::String &path) {
 	_path = Common::normalizePath(path, '/');
 	_displayName = Common::lastPathComponent(_path, '/');
 	_type = (Type)_localFsStat(_path.c_str());
+	if (_type == kMissing && _path.hasPrefix(LOCAL_FS_PATH "/")) {
+		// A folder picked on an earlier visit is mounted again only after a user gesture (see web-build.md)
+		const Common::String rest = _path.substr(sizeof(LOCAL_FS_PATH "/") - 1);
+		const size_t slash = rest.findFirstOf('/');
+		const Common::String root = slash == Common::String::npos ? rest : rest.substr(0, slash);
+		if (!root.empty() && _localFsCanRestore(root.c_str()) && _localFsRestore(root.c_str()))
+			_type = (Type)_localFsStat(_path.c_str());
+	}
 }
 
 AbstractFSNode *LocalFilesystemNode::getChild(const Common::String &n) const {

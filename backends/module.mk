@@ -100,6 +100,7 @@ endif
 
 ifdef EMSCRIPTEN
 MODULE_OBJS += \
+	dialogs/emscripten/emscripten-dialogs.o \
 	fs/emscripten/emscripten-fs-factory.o \
 	fs/emscripten/emscripten-posix-fs.o \
 	fs/emscripten/http-fs.o \

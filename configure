@@ -7429,6 +7429,10 @@ else
 		echo "win32"
 		_dialogs=yes
 		;;
+	emscripten)
+		echo "emscripten"
+		_dialogs=yes
+		;;
 	*)
 		if test "$_gtk" = yes; then
 			echo "gtk"

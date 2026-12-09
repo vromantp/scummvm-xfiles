@@ -31,6 +31,7 @@
 #include "backends/mutex/null/null-mutex.h"
 #include "backends/fs/emscripten/emscripten-fs-factory.h"
 #include "backends/platform/sdl/emscripten/emscripten.h"
+#include "backends/dialogs/emscripten/emscripten-dialogs.h"
 #include "backends/timer/emscripten/emscripten-timer.h"
 #include "common/file.h"
 #ifdef USE_TTS
@@ -132,6 +133,11 @@ void OSystem_Emscripten::init() {
 	EmscriptenFilesystemFactory *fsFactory = new EmscriptenFilesystemFactory();
 	_fsFactory = fsFactory;
 
+#ifdef USE_SYSDIALOGS
+	// Browser folder picker for the launcher's Add Game and every other folder browser
+	_dialogManager = new EmscriptenDialogManager();
+#endif
+
 	// Invoke parent implementation of this method
 	OSystem_SDL::init();
 }
@@ -141,6 +147,10 @@ bool OSystem_Emscripten::hasFeature(Feature f) {
 		return true;
 	if (f == kFeatureNoQuit)
 		return true;
+#ifdef USE_SYSDIALOGS
+	if (f == kFeatureSystemBrowserDialog)
+		return true;
+#endif
 	return OSystem_POSIX::hasFeature(f);
 }
 

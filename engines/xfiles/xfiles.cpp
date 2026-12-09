@@ -304,6 +304,12 @@ Common::Error XFilesEngine::run() {
 
 // -- Screen and input ---------------------------------------------------------
 
+void XFilesEngine::endPress() {
+	_dragIdea = 0;
+	if (_script)
+		_script->release();
+}
+
 XFilesEngine::Input XFilesEngine::pollInput() {
 	Input input;
 	input.click = false;
@@ -323,8 +329,6 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 		} else if (event.type == Common::EVENT_LBUTTONUP && _steps.empty()) {
 			input.release = true;
 			input.releasePos = event.mouse;
-			if (_script)
-				_script->release();
 		} else if (event.type == Common::EVENT_MOUSEMOVE && _steps.empty()) {
 			// A step list (xfiles_steps) keeps the mouse where a reference
 			// run puts it, whatever the real mouse does
@@ -775,6 +779,8 @@ void XFilesEngine::runMenuFrame(const Input &input) {
 	hoverMenu(_mouse);
 	if (input.click)
 		menuChoice(clickMenu(input.pos));
+	if (input.release)
+		endPress();
 	if (_menuOpen) {
 		_cursors->show(0);
 		_cursors->update(getPreference(kPrefTranslucency));
@@ -800,6 +806,9 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 			handleClick(input.pos);
 		}
 	}
+	// The mouse-up path runs under a movie (0x441480); the idea icon does not play
+	if (input.release)
+		endPress();
 	Input in = input;
 	if (in.rightClick) {
 		Common::Rect rect = movieRect();
@@ -856,8 +865,11 @@ void XFilesEngine::runViewFrame(Input input, bool still) {
 		handleClick(input.pos);
 	if (input.rightClick)
 		handleRightClick(input.rightPos);
-	if (input.release)
+	// The button-up comes after the frame's click: down and up in one poll leave nothing held
+	if (input.release) {
 		handleRelease(input.releasePos);
+		endPress();
+	}
 	if (input.wheel)
 		handleWheel(input.wheelPos, input.wheel);
 	updateCursor();

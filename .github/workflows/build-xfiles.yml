@@ -1,5 +1,6 @@
 name: Build X-Files engine
-# Manual build of the xfiles engine for Windows, Linux and macOS.
+# Manual build of the xfiles engine for Windows, Linux and macOS, and the web
+# version (Emscripten), which is published on GitHub Pages.
 # Run from the Actions tab ("Run workflow"); results are workflow artifacts.
 # Pushing a tag xfiles-v* also builds it and attaches the packages to a draft release.
 on:
@@ -18,6 +19,11 @@ on:
 
 permissions:
   contents: read
+
+# One Pages deployment at a time; a newer one replaces a queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 env:
   ENGINE_FLAGS: ${{ inputs.all_engines && '--enable-all-engines' || '--disable-all-engines --enable-engine=xfiles' }}
@@ -206,6 +212,77 @@ jobs:
         with:
           name: scummvm-xfiles-windows-x86_64
           path: out/
+
+  web:
+    name: Web (Emscripten)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkgconf zip
+      - name: Emscripten version
+        id: emsdk
+        run: echo "version=$(grep -o 'EMSDK_VERSION:-[0-9.a-z]*' dists/emscripten/build.sh | head -1 | cut -d- -f2)" >> "$GITHUB_OUTPUT"
+      - name: Emscripten SDK cache
+        uses: actions/cache@v4
+        with:
+          path: dists/emscripten/emsdk-*
+          key: emsdk-${{ steps.emsdk.outputs.version }}
+      - name: Build
+        # Always only xfiles (the all_engines input is for the native builds).
+        # No --bundle-games: the site carries no game data. Players pick their
+        # game folder in the browser (Add Game).
+        run: |
+          ./dists/emscripten/build.sh configure build dist --verbose --disable-all-engines             --enable-engine=xfiles --enable-freetype2 --enable-jpeg --enable-zlib
+      - name: Assemble the site
+        run: |
+          mkdir site
+          cp -r build-emscripten/. site/
+          # No game, no preconfigured target on the public site.
+          rm -rf site/data/games site/scummvm.ini
+          touch site/.nojekyll
+          # The site root opens the app (relative, so it works under /<repo>/).
+          cat > site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <meta charset="utf-8">
+          <title>ScummVM X-Files</title>
+          <meta http-equiv="refresh" content="0; url=scummvm.html">
+          <a href="scummvm.html">ScummVM X-Files</a>
+          EOF
+      - name: Check the site holds no game data
+        run: |
+          find site -type f | sort
+          test -f site/scummvm.wasm
+          test -f site/scummvm.html
+          # Only files the build itself produces (code, engine data, themes).
+          bad=$(find site -type f | grep -Ei '\.(x|avi|mov|mp4|bmp|wav|ogg|mp3|cur|ico|hdb|iso|bin|cue|exe|dll)$|/games/|scummvm\.ini$' || true)
+          if [ -n "$bad" ]; then echo "unexpected files:"; echo "$bad"; exit 1; fi
+          du -sh site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
+
+  pages:
+    name: Publish on GitHub Pages
+    # Only the engine branch (empty ref input) and release tags go public.
+    if: >-
+      startsWith(github.ref, 'refs/tags/xfiles-v') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/xfiles-engine' && inputs.ref == '')
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
 
   release:
     name: Draft release

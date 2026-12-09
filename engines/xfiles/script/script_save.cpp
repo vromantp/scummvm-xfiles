@@ -132,7 +132,7 @@ void Script::restoreView() {
 	// 3. Every timer is a Timer action Start (0x4a1250) with the saved number,
 	// time and periodic bit: a one-shot timer restarts with its remaining time
 	for (uint i = 0; i + 3 <= save.timers.size(); i += 3) {
-		Timer timer = { save.timers[i + 1], ++_timerSerial, save.timers[i + 2] != 0 };
+		Timer timer = { save.timers[i + 1], ++_timerSerial, save.timers[i + 2] != 0, _hooks ? _hooks->gameMillis() : 0 };
 		_timers[save.timers[i]] = timer;
 		log(Common::String::format("      timer %u restored (%u ms%s)", save.timers[i], timer.ms, timer.periodic ? ", periodic" : ""));
 	}

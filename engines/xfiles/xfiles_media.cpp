@@ -20,6 +20,7 @@
  */
 
 #include "audio/mixer.h"
+#include "common/algorithm.h"
 #include "common/config-manager.h"
 #include "common/events.h"
 #include "common/file.h"
@@ -203,8 +204,11 @@ void XFilesEngine::pauseTimers() {
 	uint32 now = gameMillis();
 	const Common::HashMap<uint, Script::Timer> &timers = _script->getTimers();
 	for (Common::HashMap<uint, Script::Timer>::const_iterator it = timers.begin(); it != timers.end(); ++it) {
-		if (!_timerStates.contains(it->_key) || _timerStates[it->_key].serial != it->_value.serial)
-			continue;
+		// A timer started in this event is not in _timerStates yet: it starts paused from its recorded start
+		if (!_timerStates.contains(it->_key) || _timerStates[it->_key].serial != it->_value.serial) {
+			TimerState fresh = { it->_value.serial, it->_value.started, it->_value.ms, false };
+			_timerStates[it->_key] = fresh;
+		}
 		TimerState &state = _timerStates[it->_key];
 		uint32 elapsed = now - state.started;
 		if (!state.paused && !it->_value.periodic && elapsed < state.ms)
@@ -341,14 +345,20 @@ void XFilesEngine::updateTimers() {
 		_timersPaused = false;
 	}
 	const Common::HashMap<uint, Script::Timer> &timers = _script->getTimers();
-	Common::Array<Common::Pair<uint, uint32>> expired; // number, serial
+	struct Expiry {
+		uint number;
+		uint32 serial;
+		uint32 due; ///< started + ms
+	};
+	Common::Array<Expiry> expired;
 	Common::Array<uint> stopped;
 	for (Common::HashMap<uint, Script::Timer>::const_iterator it = timers.begin(); it != timers.end(); ++it) {
 		if (!_timerStates.contains(it->_key) || _timerStates[it->_key].serial != it->_value.serial) {
-			TimerState state = { it->_value.serial, now, it->_value.ms, false };
+			TimerState state = { it->_value.serial, it->_value.started, it->_value.ms, false };
 			_timerStates[it->_key] = state;
 		} else if (!_timerStates[it->_key].paused && now - _timerStates[it->_key].started >= _timerStates[it->_key].ms) {
-			expired.push_back(Common::Pair<uint, uint32>(it->_key, it->_value.serial));
+			Expiry e = { it->_key, it->_value.serial, _timerStates[it->_key].started + _timerStates[it->_key].ms };
+			expired.push_back(e);
 		}
 	}
 	for (Common::HashMap<uint, TimerState>::const_iterator it = _timerStates.begin(); it != _timerStates.end(); ++it) {
@@ -405,13 +415,20 @@ void XFilesEngine::updateTimers() {
 	if (_barRevealed && (int32)(now - _barRevealEnd) >= 0)
 		_barRevealed = false;
 
+	// The exe's queue (0x6b9600) is in due order; the HashMap's is not
+	Common::sort(expired.begin(), expired.end(), [](const Expiry &a, const Expiry &b) {
+		return a.due != b.due ? (int32)(a.due - b.due) < 0 : a.number < b.number;
+	});
 	for (uint i = 0; i < expired.size(); i++) {
-		uint n = expired[i].first;
+		uint n = expired[i].number;
 		// An earlier expiry may have stopped or restarted this timer (a new serial): the restarted one is not due
-		if (!timers.contains(n) || timers.getVal(n).serial != expired[i].second)
+		if (!timers.contains(n) || timers.getVal(n).serial != expired[i].serial)
 			continue;
 		debugC(1, kDebugScript, "-- timer %u expired", n);
-		_timerStates.erase(n);
+		if (timers.getVal(n).periodic)
+			_timerStates[n].started += _timerStates[n].ms; // the next period counts from the due time: no drift
+		else
+			_timerStates.erase(n);
 		if ((int)n == _waitTimer)
 			_waitTimer = -1;
 		// Icons are left alone: the data disables them when a choice times out

@@ -220,6 +220,8 @@ public:
 	virtual void fadeToWhite() {}
 	/** PrepBombTime (0x50c2d0): what is left of a running timer (0x52f030); false if no such timer runs. */
 	virtual bool getTimerLeft(uint32 id, uint32 &leftMs) { return false; }
+	/** The game's clock in ms (0 without an engine): a Timer action records it as the timer's start. */
+	virtual uint32 gameMillis() const { return 0; }
 	/** The asset plays from startMs to endMs from now on (0x5e9a70). */
 	virtual void setAssetRange(uint32 asset, uint32 startMs, uint32 endMs) {}
 	/** Scene_SuspendAll(scene, 1): the timers and the scene's objects stop (as the X menu's). */
@@ -614,6 +616,7 @@ public:
 		uint32 ms;
 		uint32 serial; ///< Changes each time a timer is (re)started
 		bool periodic; ///< Restarts when it expires
+		uint32 started; ///< ScriptHooks::gameMillis() when the timer was started
 	};
 	const Common::HashMap<uint, Timer> &getTimers() const { return _timers; }
 

@@ -291,7 +291,7 @@ private:
 	bool loadMostRecentSave();
 
 	/** The game's own clock: getMillis() without the time spent paused. */
-	uint32 gameMillis() const;
+	uint32 gameMillis() const override;
 	/** Freeze or resume the game's time, its videos and sounds. Nested: each pause needs its resume. */
 	void pauseGame(bool pause);
 

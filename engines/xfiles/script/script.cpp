@@ -540,6 +540,7 @@ void Script::execute(const VCAction &a, int event, const EventFields &fields, Lo
 			timer.ms = a.ms;
 			timer.serial = ++_timerSerial;
 			timer.periodic = a.periodic;
+			timer.started = _hooks ? _hooks->gameMillis() : 0;
 			log(Common::String::format("      timer %u started (%u ms%s)", a.timer, a.ms, a.periodic ? ", periodic" : ""));
 		} else {
 			_timers.erase(a.timer);

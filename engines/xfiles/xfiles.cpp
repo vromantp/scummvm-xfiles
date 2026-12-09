@@ -591,7 +591,9 @@ bool XFilesEngine::getTimerLeft(uint32 id, uint32 &leftMs) {
 		return false;
 	const Script::Timer &timer = timers[id];
 	if (!_timerStates.contains(id) || _timerStates[id].serial != timer.serial) {
-		leftMs = timer.ms; // started, not yet counted by updateTimers
+		// started, not yet counted by updateTimers
+		uint32 elapsed = gameMillis() - timer.started;
+		leftMs = elapsed < timer.ms ? timer.ms - elapsed : 0;
 		return true;
 	}
 	const TimerState &state = _timerStates[id];

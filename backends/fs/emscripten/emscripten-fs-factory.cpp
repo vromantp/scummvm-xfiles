@@ -26,6 +26,7 @@
 #include "backends/fs/emscripten/emscripten-fs-factory.h"
 #include "backends/fs/emscripten/emscripten-posix-fs.h"
 #include "backends/fs/emscripten/http-fs.h"
+#include "backends/fs/emscripten/local-fs.h"
 #include "common/debug.h"
 #ifdef USE_CLOUD
 #include "backends/fs/emscripten/cloud-fs.h"
@@ -78,7 +79,9 @@ AbstractFSNode *EmscriptenFilesystemFactory::makeRootFileNode() const {
 AbstractFSNode *EmscriptenFilesystemFactory::makeFileNodePath(const Common::String &path) const {
 	debug(5, "EmscriptenFilesystemFactory::makeFileNodePath(%s)", path.c_str());
 	assert(!path.empty());
-	if (path.hasPrefix(DATA_PATH)) {
+	if (path == LOCAL_FS_PATH || path.hasPrefix(LOCAL_FS_PATH "/")) {
+		return new LocalFilesystemNode(path);
+	} else if (path.hasPrefix(DATA_PATH)) {
 		if (!_httpNodes->contains(path)) {
 			// finding a node by path requires a http request to the server, so we cache the nodes
 			_httpNodes->setVal(path, new HTTPFilesystemNode(path));

@@ -120,6 +120,13 @@
   </div>
   <div class="emscripten" id="status">Downloading ScummVM...</div>
 
+  <div id="localfs">
+    <button id="localfs-pick" type="button">Open game folder...</button>
+    <input id="localfs-input" type="file" webkitdirectory multiple hidden>
+    <span id="localfs-resume"></span>
+    <span id="localfs-status"></span>
+  </div>
+
   <div class=emscripten_border>
     <canvas class=emscripten id=canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas>
   </div>
@@ -215,6 +222,114 @@
       };
     };
 
+  </script>
+
+  <script type='text/javascript'>
+    // Local game folder: read by backends/fs/emscripten/local-fs.cpp through globalThis.scummvmLocalFs
+    (function () {
+      const localFs = globalThis['scummvmLocalFs'] = {
+        roots: new Map(),
+        open: {},
+        nextId: 1,
+        lookup: function (path) {
+          const parts = path.split('/').filter((p) => p.length > 0);
+          if (parts[0] !== 'local') return null;
+          let node = { kind: 'dir', children: localFs.roots };
+          for (let i = 1; i < parts.length; i++) {
+            if (node.kind !== 'dir') return null;
+            node = node.children.get(parts[i]);
+            if (!node) return null;
+          }
+          return node;
+        }
+      };
+      const status = document.getElementById('localfs-status');
+      const resume = document.getElementById('localfs-resume');
+      function setStatus(text) { status.textContent = text; }
+      function mount(name, root) {
+        localFs.roots.set(name, root);
+        setStatus('Folder "' + name + '" is at /local/' + name + '. In the launcher: Add Game..., then local/' + name + '.');
+      }
+      async function walkHandle(dirHandle) {
+        const node = { kind: 'dir', children: new Map() };
+        for await (const [name, child] of dirHandle.entries())
+          node.children.set(name, child.kind === 'directory' ? await walkHandle(child) : { kind: 'file', handle: child });
+        return node;
+      }
+      function fromFileList(files) {
+        const roots = new Map();
+        for (const file of files) {
+          const parts = file.webkitRelativePath.split('/');
+          if (!roots.has(parts[0])) roots.set(parts[0], { kind: 'dir', children: new Map() });
+          let node = roots.get(parts[0]);
+          for (let i = 1; i < parts.length - 1; i++) {
+            if (!node.children.has(parts[i])) node.children.set(parts[i], { kind: 'dir', children: new Map() });
+            node = node.children.get(parts[i]);
+          }
+          node.children.set(parts[parts.length - 1], { kind: 'file', file: file });
+        }
+        return roots;
+      }
+      function openDb() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open('scummvm-local-folders', 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('handles');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+      async function dbRequest(mode, fn) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+          const req = fn(db.transaction('handles', mode).objectStore('handles'));
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+      async function mountHandle(handle) {
+        setStatus('Reading folder "' + handle.name + '"...');
+        mount(handle.name, await walkHandle(handle));
+      }
+      document.getElementById('localfs-pick').addEventListener('click', async () => {
+        if (!('showDirectoryPicker' in window)) {
+          document.getElementById('localfs-input').click();
+          return;
+        }
+        try {
+          const handle = await window.showDirectoryPicker({ id: 'scummvm-game', mode: 'read' });
+          await dbRequest('readwrite', (store) => store.put(handle, handle.name));
+          await mountHandle(handle);
+        } catch (e) {
+          if (e.name !== 'AbortError') setStatus('Could not open the folder: ' + e.message);
+        }
+      });
+      document.getElementById('localfs-input').addEventListener('change', (event) => {
+        for (const [name, root] of fromFileList(event.target.files)) mount(name, root);
+      });
+      if ('showDirectoryPicker' in window) {
+        (async () => {
+          const handles = await dbRequest('readonly', (store) => store.getAll());
+          for (const handle of handles) {
+            if (await handle.queryPermission({ mode: 'read' }) === 'granted') {
+              await mountHandle(handle);
+              continue;
+            }
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Allow access to "' + handle.name + '"';
+            button.addEventListener('click', async () => {
+              if (await handle.requestPermission({ mode: 'read' }) === 'granted') {
+                button.remove();
+                await mountHandle(handle);
+              } else {
+                setStatus('Access to "' + handle.name + '" was not allowed.');
+              }
+            });
+            resume.appendChild(button);
+          }
+        })().catch((e) => console.error('local folders:', e));
+      }
+    })();
   </script>
 
   {{{ SCRIPT }}}

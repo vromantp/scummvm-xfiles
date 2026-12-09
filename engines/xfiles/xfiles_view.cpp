@@ -225,9 +225,7 @@ void XFilesEngine::playTransition(int mode, const Graphics::Surface &oldBand, co
 		if (done)
 			break;
 		// The scene's sounds keep playing; the player's input is dropped
-		Common::Event event;
-		while (g_system->getEventManager()->pollEvent(event)) {
-		}
+		dropInput();
 		if (shouldQuit())
 			break;
 		_sound.update(getPreference(kPref3DSound));

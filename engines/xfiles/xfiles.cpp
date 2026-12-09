@@ -310,6 +310,14 @@ void XFilesEngine::endPress() {
 		_script->release();
 }
 
+void XFilesEngine::dropInput() {
+	Common::Event event;
+	while (g_system->getEventManager()->pollEvent(event)) {
+		if (event.type == Common::EVENT_LBUTTONUP && _steps.empty())
+			endPress();
+	}
+}
+
 XFilesEngine::Input XFilesEngine::pollInput() {
 	Input input;
 	input.click = false;
@@ -855,6 +863,7 @@ void XFilesEngine::runViewFrame(Input input, bool still) {
 	updateInterface();
 	updateViewPause();
 	updateDialogBox();
+	const bool up = input.release;
 	if (_whiteHold) {
 		// 59824 plays with the script and the input held in the exe (movie.start wait=1): nothing answers
 		// a click until its end starts the death clip (B-288)
@@ -867,10 +876,10 @@ void XFilesEngine::runViewFrame(Input input, bool still) {
 	if (input.rightClick)
 		handleRightClick(input.rightPos);
 	// The button-up comes after the frame's click: down and up in one poll leave nothing held
-	if (input.release) {
+	if (input.release)
 		handleRelease(input.releasePos);
-		endPress();
-	}
+	if (up)
+		endPress(); // also when the white hold dropped the up
 	if (input.wheel)
 		handleWheel(input.wheelPos, input.wheel);
 	updateCursor();

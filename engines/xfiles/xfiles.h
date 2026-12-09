@@ -196,6 +196,8 @@ private:
 	Input pollInput();
 	/** The button went up: ends an idea icon's drag and the script's held item (no idea plays). */
 	void endPress();
+	/** Reads and drops the pending events of a blocking loop; a button-up still ends the press. */
+	void dropInput();
 	/**
 	 * What a Key Press event carries (Game_KeyDown 0x458280): the virtual-key code of Backspace, Tab, Return and
 	 * Delete, else the character of WM_CHAR (lowercase letters, digits, - ( ) , and so on). 0 for other keys.

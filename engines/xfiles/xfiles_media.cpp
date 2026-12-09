@@ -68,9 +68,7 @@ void XFilesEngine::fadeToColor(byte cr, byte cg, byte cb, uint32 holdMs) {
 		uint32 elapsed = g_system->getMillis() - start;
 		if (elapsed >= total)
 			break;
-		Common::Event event;
-		while (g_system->getEventManager()->pollEvent(event)) {
-		}
+		dropInput();
 		// The sounds go on under the fade (AlienBlast: 59824 plays while the screen fades, exe.log sound.start
 		// before the hook's cpp line); they only feed their audio from here (B-284)
 		_sound.update(getPreference(kPref3DSound));

@@ -92,6 +92,8 @@ EM_ASYNC_JS(char *, _httpFsFetchIndex, (const char *url), {
 	globalThis['httpFsIndexCache'] = globalThis['httpFsIndexCache'] || {};
 	returnString = "";
 	url = UTF8ToString(url);
+	// Resolve against the page, so the site also works under a subpath (GitHub Pages).
+	url = new URL((url[0] === "/" ? url.slice(1) : url), document.baseURI).href;
 	console.debug("Downloading %s", url);
 	if (globalThis['httpFsIndexCache'][url]) {
 		console.debug("Cache hit for %s", url);
@@ -116,6 +118,8 @@ EM_ASYNC_JS(char *, _httpFsFetchIndex, (const char *url), {
 EM_ASYNC_JS(bool, _httpFsFetchFile, (const char *url, byte *dataPtr, int dataSize), {
 	returnBytes = new Uint8Array();
 	url = UTF8ToString(url);
+	// Resolve against the page, so the site also works under a subpath (GitHub Pages).
+	url = new URL((url[0] === "/" ? url.slice(1) : url), document.baseURI).href;
 	console.debug("Downloading %s", url);
 	try {
 		const response = await fetch(url);

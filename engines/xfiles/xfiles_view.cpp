@@ -272,9 +272,12 @@ void XFilesEngine::updateViewPause() {
 }
 
 Common::Rect XFilesEngine::movieRect() const {
-	// The on-screen rect of the playing picture video (B-290); empty for a still or no video
+	// The rect the video's sound object takes in the hit order (B-290, B-390): the whole band (0, 90)-(640, 330) for a
+	// 600 x 240 video, else its own bounds; empty for a still or no video
 	if (!_video || !_video->isOpen() || _script->getVideoQueue().empty() || isStillVideo(_script->getVideoQueue()[0]))
 		return Common::Rect();
+	if (_video->getWidth() == 600 && _video->getHeight() == 240)
+		return Common::Rect(kBandLeft - 20, kBandTop, kBandLeft + kBandWidth + 20, kBandTop + kBandHeight);
 	Common::Point pos = getBandPosition(*_video);
 	return Common::Rect(pos.x, pos.y, pos.x + _video->getWidth(), pos.y + _video->getHeight());
 }

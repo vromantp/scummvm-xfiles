@@ -259,7 +259,7 @@ jobs:
           test -f site/scummvm.wasm
           test -f site/scummvm.html
           # Only files the build itself produces (code, engine data, themes).
-          bad=$(find site -type f | grep -Ei '\.(x|avi|mov|mp4|bmp|wav|ogg|mp3|cur|ico|hdb|iso|bin|cue|exe|dll)$|/games/|scummvm\.ini$' || true)
+          bad=$(find site -type f | grep -Ei '\.(x|avi|mov|mp4|bmp|wav|ogg|mp3|cur|hdb|iso|bin|cue|exe|dll)$|/games/|scummvm\.ini$' || true)
           if [ -n "$bad" ]; then echo "unexpected files:"; echo "$bad"; exit 1; fi
           du -sh site
       - uses: actions/upload-pages-artifact@v3

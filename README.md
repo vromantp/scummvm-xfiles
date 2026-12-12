@@ -171,6 +171,19 @@ uses it.
 - Video and sound playback with the game's captions, over the seven-disc layout.
 - Saving and loading through ScummVM, detection of the five Windows releases, and an optional widescreen layout.
 
+### Quality-of-life changes
+
+Small, deliberate improvements over the original game:
+
+- **Widescreen layout** (game option *Widescreen layout*, off by default): the view is shown larger on a 16:9
+  canvas while text and controls keep their size; menus and computer screens stay 4:3. It can be switched while
+  playing.
+- **Mouse-wheel scrolling**: the wheel scrolls every list or text that the game scrolls with on-screen arrow buttons
+  (conversation topics, e-mail and record texts, the notepad, help, the inbox, the address book, the photo viewer).
+  One notch does what one click on the arrow does.
+- **Larger radio buttons**: on the FBI computer's database search screen a click on a radio button's label selects
+  it, not only a click on the small button itself.
+
 ### Media decoders
 
 Shared ScummVM code the game's QuickTime files need (also on `xfiles-media`):

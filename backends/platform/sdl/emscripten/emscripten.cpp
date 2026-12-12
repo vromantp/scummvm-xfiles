@@ -43,6 +43,11 @@ EM_JS(bool, isFullscreen, (), {
 	return !!document.fullscreenElement;
 });
 
+// A name for the window as event target, for SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT below
+EM_JS(void, addWindowEventTarget, (), {
+	specialHTMLTargets["!window"] = window;
+});
+
 EM_JS(void, toggleFullscreen, (bool enable), {
 	let canvas = document.getElementById('canvas');
 	if (enable && !document.fullscreenElement) {
@@ -136,6 +141,14 @@ void OSystem_Emscripten::init() {
 #ifdef USE_SYSDIALOGS
 	// Browser folder picker for the launcher's Add Game and every other folder browser
 	_dialogManager = new EmscriptenDialogManager();
+#endif
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+	// SDL 3.2 registers its key listeners on the window target for every window it creates, but removes them
+	// only for a string target: by default every recreated window adds one more set and a key press arrives
+	// several times. A string that names the window lets SDL remove them.
+	addWindowEventTarget();
+	SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "!window");
 #endif
 
 	// Invoke parent implementation of this method

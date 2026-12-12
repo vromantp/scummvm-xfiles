@@ -1,0 +1,100 @@
+name: Bug report
+description: Something in The X-Files Game does not work or behaves differently from the original.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! This tracker is for the X-Files engine of this fork. Problems with ScummVM in general
+        belong at [scummvm.org](https://www.scummvm.org/).
+
+        **Never attach the game's own files** (videos, `.HDB`/`.GAM` databases, `.PFF` archives, disc images): they
+        are copyrighted. A ScummVM save game or a screenshot is fine.
+  - type: dropdown
+    id: version
+    attributes:
+      label: Version
+      description: Which build of the engine did you use?
+      options:
+        - Windows release
+        - Linux release
+        - Web version (vromantp.github.io/scummvm-xfiles)
+        - Self-built
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Release tag or commit
+      description: For example `xfiles-v0.1.0`, or for a self-built one the output of `git rev-parse --short HEAD`.
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system, and for the web version the browser and its version.
+      placeholder: Windows 11 / Ubuntu 24.04 / Chrome 140 on macOS
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Game language
+      options:
+        - English
+        - French
+        - German
+        - Spanish
+        - Italian
+    validations:
+      required: true
+  - type: checkboxes
+    id: files
+    attributes:
+      label: Game files
+      description: See "Preparing the game files" in the README.
+      options:
+        - label: All seven discs are copied whole, each into its own folder `cd1` … `cd7`.
+        - label: The disc images were not extracted with 7-Zip (it writes Mac resource forks in place of some files).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where in the game
+      description: The scene or location, and what you did just before.
+      placeholder: In the motel room, right after talking to ...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Load the attached save
+        2. Click ...
+  - type: dropdown
+    id: original
+    attributes:
+      label: Does it also happen in the original game?
+      options:
+        - "Yes"
+        - "No"
+        - Don't know
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The last lines of ScummVM's log. Windows: `%APPDATA%\ScummVM\Logs\scummvm.log`.
+        Linux: `~/.cache/scummvm/logs/scummvm.log`, or the terminal output. Web version: the browser console (F12).
+      render: text
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Save game or screenshot
+      description: Optional. Drag a ScummVM save game (zip it first) or a screenshot here.

@@ -30,7 +30,8 @@ This fork fills that gap:
 The fork holds no game data: you need your own copy of the game.
 
 **Status:** the engine is young and marked *unstable* in ScummVM (a warning shows when the game starts). The English,
-French, German, Spanish and Italian Windows releases are detected; the Mac release is not.
+French, German, Spanish and Italian Windows releases are detected; the Mac release is not. Please report problems as
+[issues](https://github.com/vromantp/scummvm-xfiles/issues).
 
 ## Preparing the game files
 

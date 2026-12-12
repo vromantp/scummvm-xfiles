@@ -36,8 +36,8 @@
 namespace NGI {
 
 void scene36_initScene(Scene *sc) {
-	g_vars->scene36_rotohrust = sc->findAniObjectById(ANI_ROTOHRUST, -1);
-	g_vars->scene36_scissors = sc->findAniObjectById(ANI_SCISSORS_36, -1);
+	g_vars->scene36_rotohrust = sc->findAniObjectByCopy(ANI_ROTOHRUST);
+	g_vars->scene36_scissors = sc->findAniObjectByCopy(ANI_SCISSORS_36);
 }
 
 int scene36_updateCursor() {
@@ -46,7 +46,7 @@ int scene36_updateCursor() {
 	if (g_ngi->_cursorId != PIC_CSR_ITN || g_ngi->_objectIdAtCursor != ANI_ROTOHRUST) {
 		if (g_ngi->_objectIdAtCursor == PIC_SC36_MASK && g_ngi->_cursorId == PIC_CSR_DEFAULT && (g_vars->scene36_scissors->_flags & 4))
 			g_ngi->_cursorId = PIC_CSR_ITN;
-	} else if (g_vars->scene36_rotohrust->_statics->_staticsId == ST_RHT_OPEN)
+	} else if (g_vars->scene36_rotohrust->currStatics()->_staticsId == ST_RHT_OPEN)
 		g_ngi->_cursorId = PIC_CSR_GOL;
 
 	return g_ngi->_cursorId;
@@ -72,7 +72,7 @@ int sceneHandler36(Command *cmd) {
 
 	case kMsgUpdate:
 		if (g_ngi->_aniMan2) {
-			int x = g_ngi->_aniMan2->_x;
+			int x = g_ngi->_aniMan2->pivotX();
 
 			if (x < g_ngi->_sceneRect.left + 200)
 				g_ngi->_currentScene->_x = x - 300 - g_ngi->_sceneRect.left;

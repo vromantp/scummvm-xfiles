@@ -36,10 +36,10 @@
 namespace NGI {
 
 void scene26_initScene(Scene *sc) {
-	g_vars->scene26_chhi = sc->findAniObjectById(ANI_CHHI, -1);
-	g_vars->scene26_drop = sc->findAniObjectById(ANI_DROP_26, -1);
+	g_vars->scene26_chhi = sc->findAniObjectByCopy(ANI_CHHI);
+	g_vars->scene26_drop = sc->findAniObjectByCopy(ANI_DROP_26);
 	g_vars->scene26_sockPic = sc->findPictureObjectById(PIC_SC26_SOCK, 0);
-	g_vars->scene26_sock = sc->findAniObjectById(ANI_SOCK_26, -1);
+	g_vars->scene26_sock = sc->findAniObjectByCopy(ANI_SOCK_26);
 
 	if (g_ngi->getStateId(sO_Hatch_26) == g_ngi->getStateValue(sO_Hatch_26, sO_WithSock)) {
 		g_ngi->setState(sO_Hatch_26, g_ngi->getStateValue(sO_Hatch_26, sO_Closed));
@@ -177,7 +177,7 @@ void sceneHandler26_testVent() {
 
 void sceneHandler26_showVent() {
 	if (g_vars->scene26_activeVent) {
-		int id = g_vars->scene26_activeVent->_statics->_staticsId;
+		int id = g_vars->scene26_activeVent->currStatics()->_staticsId;
 
 		if (id == ST_VNT26_UP2) {
 			g_vars->scene26_activeVent->setStatic(ST_VNT26_RIGHT2);
@@ -257,10 +257,10 @@ void sceneHandler26_clickVent(AniObject *ani, Command *cmd) {
 		if (g_ngi->_aniMan->isIdle() && !(g_ngi->_aniMan->_flags & 0x100)) {
 			g_vars->scene26_activeVent = ani;
 
-			int x = ani->_x - 20;
-			int y = ani->_y + 61;
+			int x = ani->pivotX() - 20;
+			int y = ani->pivotY() + 61;
 
-			if (abs(x - g_ngi->_aniMan->_x) > 1 || abs(y - g_ngi->_aniMan->_y) > 1 || g_ngi->_aniMan->_movement || g_ngi->_aniMan->_statics->_staticsId != ST_MAN_UP) {
+			if (abs(x - g_ngi->_aniMan->pivotX()) > 1 || abs(y - g_ngi->_aniMan->pivotY()) > 1 || g_ngi->_aniMan->currMovement() || g_ngi->_aniMan->currStatics()->_staticsId != ST_MAN_UP) {
 				MessageQueue *mq = getCurrSceneSc2MotionController()->startMove(g_ngi->_aniMan, x, y, 1, ST_MAN_UP);
 
 				if (mq) {
@@ -311,15 +311,14 @@ int sceneHandler26(Command *cmd) {
 		sceneHandler26_showVent();
 		break;
 
-	case MSG_SC26_CLICKVENT:
-		{
-			AniObject *ani = g_ngi->_currentScene->findAniObjectById(ANI_VENT, cmd->_param);
+	case MSG_SC26_CLICKVENT: {
+		AniObject *ani = g_ngi->_currentScene->findAniObjectByCopy(ANI_VENT, cmd->_param);
 
-			if (ani && ani->_id == ANI_VENT) {
-				sceneHandler26_clickVent(ani, cmd);
-			}
+		if (ani && ani->_id == ANI_VENT) {
+			sceneHandler26_clickVent(ani, cmd);
 		}
-		break;
+	}
+	break;
 
 	case MSG_SC26_HIDEVENT:
 		sceneHandler26_hideVent();
@@ -337,7 +336,7 @@ int sceneHandler26(Command *cmd) {
 
 	case kMsgUpdate:
 		if (g_ngi->_aniMan2) {
-			int x = g_ngi->_aniMan2->_x;
+			int x = g_ngi->_aniMan2->pivotX();
 
 			if (x < g_ngi->_sceneRect.left + 200)
 				g_ngi->_currentScene->_x = x - 300 - g_ngi->_sceneRect.left;

@@ -185,6 +185,7 @@ protected:
 	virtual void runExitSideEffectsAfterLoop() {}
 	virtual void updateActor(uint elapsed, int scrollDirection, bool inventoryOpen);
 	virtual void findWalkPath(Common::Point target);
+	virtual void adjustWalkWaypoint(Common::Point from, RunawayWalkWaypoint &waypoint) const {}
 	virtual int sceneViewportYOffset() const;
 
 	virtual uint sceneResourceNumber() const { return (_room % 1000) / 10; }
@@ -261,7 +262,11 @@ protected:
 	virtual byte customizeSceneActionFacing(byte id, byte facing) const { return facing; }
 	virtual Common::Point sceneActionLookPosition(byte id) const { return hotspot(id)->lookPosition; }
 
-	byte walkZone() const { return _originalMaps[_mask[_position.y * _background.w + _position.x]]; }
+	byte walkZone() const {
+		if (!Common::Rect(_background.w, _background.h).contains(_position))
+			return 0;
+		return _originalMaps[_mask[_position.y * _background.w + _position.x]];
+	}
 
 	bool hospitalChapter() const { return _game == kRunawayFullGame && _room / 1000 == 2; }
 	void resumeHospital();

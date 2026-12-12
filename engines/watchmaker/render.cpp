@@ -33,6 +33,7 @@
 
 #include "graphics/opengl/system_headers.h"
 #include "math/glmath.h"
+#include "common/system.h"
 
 #define MAXTEXTURES     2000
 #define MAX_BITMAP_LIST 1024
@@ -163,9 +164,8 @@ bool rDeleteVertexBuffer(VertexBuffer &vb) {
 }
 
 void rGetScreenInfos(unsigned int *width, unsigned int *height, unsigned int *bpp) {
-	warning("STUBBED: rGetScreenInfos");
-	*width = 800;
-	*height = 600;
+	*width = g_system->getWidth();
+	*height = g_system->getHeight();
 	*bpp = 32;
 }
 
@@ -185,8 +185,11 @@ void rReleaseAllBitmaps(unsigned int NotFlags) {
 }
 
 void rReleaseBitmap(int i) {
-	error("STUBBED: rReleaseBitmap");
-	return;
+	// Slot 0 is the back buffer, which rCreateSurface() (still a stub) hands
+	// out for rendered text; it must never be released.
+	if (!_vm || !_vm->_renderer || i <= 0 || i >= MAX_BITMAP_LIST)
+		return;
+	_vm->_renderer->_bitmapList.bitmaps[i].release();
 }
 
 void rReleaseAllTextures(unsigned int NotFlags) {

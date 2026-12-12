@@ -31,24 +31,18 @@
 
 #include "ngi/interaction.h"
 #include "ngi/behavior.h"
-#include "ngi/fullpipe/chaptermanager.h"
+#include "ngi/fullpipe/mobile/chaptermanager.h"
 #include "ngi/font.h"
-#include "ngi/fullpipe/taskmanager.h"
-#include "ngi/fullpipe/sc03controller.h"
-#include "ngi/fullpipe/tutorialmanager.h"
+#include "ngi/fullpipe/mobile/taskmanager.h"
+#include "ngi/fullpipe/mobile/sc03controller.h"
+#include "ngi/fullpipe/mobile/tutorialmanager.h"
 #include "ngi/inventory.h"
 #include "ngi/input.h"
 
 namespace NGI {
 
-// the egg states: Windows keeps them under the object, Android under ENUMSTATES (GetLogicStatePtr)
 static GameVar *scene03_eggVariable(const char *name) {
-	GameVar *v = g_ngi->_gameLoader->_gameVar->getSubVarByName("OBJSTATES")->getSubVarByName(sO_GulpedEggs);
-
-	if (g_ngi->isAndroidFullPipe())
-		v = v->getSubVarByName("ENUMSTATES");
-
-	return v->getSubVarByName(name);
+	return g_ngi->_gameLoader->_gameVar->getSubVarByName("OBJSTATES")->getSubVarByName(sO_GulpedEggs)->getSubVarByName(name);
 }
 
 // Android: hint over the scene with the eggs still needed (CSc03Controller +244 time, +248 text)
@@ -93,8 +87,8 @@ void scene03_initScene(Scene *sc) {
 	inv->recalcItemPos();
 #endif
 
-	g_vars->scene03_eggeater = sc->findAniObjectById(ANI_EGGEATER, -1);
-	g_vars->scene03_domino = sc->findAniObjectById(ANI_DOMINO_3, -1);
+	g_vars->scene03_eggeater = sc->findAniObjectByCopy(ANI_EGGEATER);
+	g_vars->scene03_domino = sc->findAniObjectByCopy(ANI_DOMINO_3);
 
 	g_vars->swallowedEgg1 = scene03_eggVariable(sO_Egg1);
 	g_vars->swallowedEgg2 = scene03_eggVariable(sO_Egg2);
@@ -274,9 +268,8 @@ void sceneHandler03_doTakeEgg(Command *ex) {
 				ObjstateCommand *com = static_cast<ObjstateCommand *>(ex1);
 
 				com->_value = g_ngi->getStateValue(sO_EggGulper, sO_WantsNothing);
-			} else if (ex1->_cmd == kCmdSetLogic) {
-				// the XML SET_LOGIC command keeps the state in the message number
-				ex1->_messageNum = g_ngi->getStateValue(sO_EggGulper, sO_WantsNothing);
+			} else if (ex1->getParamString("type", "") == "SET_LOGIC") {
+				ex1->setParamInt("state", g_ngi->getStateValue(sO_EggGulper, sO_WantsNothing));
 			}
 		}
 	}
@@ -418,11 +411,11 @@ int sceneHandler03(Command *ex) {
 			}
 
 			if (g_ngi->_aniMan2) {
-				if (g_ngi->_aniMan2->_x < g_ngi->_sceneRect.left + 200)
-					g_ngi->_currentScene->_x = g_ngi->_aniMan2->_x - g_ngi->_sceneRect.left - 300;
+				if (g_ngi->_aniMan2->pivotX() < g_ngi->_sceneRect.left + 200)
+					g_ngi->_currentScene->_x = g_ngi->_aniMan2->pivotX() - g_ngi->_sceneRect.left - 300;
 
-				if (g_ngi->_aniMan2->_x > g_ngi->_sceneRect.right - 200)
-					g_ngi->_currentScene->_x = g_ngi->_aniMan2->_x - g_ngi->_sceneRect.right + 300;
+				if (g_ngi->_aniMan2->pivotX() > g_ngi->_sceneRect.right - 200)
+					g_ngi->_currentScene->_x = g_ngi->_aniMan2->pivotX() - g_ngi->_sceneRect.right + 300;
 
 				res = 1;
 			}

@@ -27,6 +27,8 @@
 #include "common/array.h"
 #include "common/file.h"
 
+#include "ngi/debugchannels.h"
+
 namespace NGI {
 
 class CObject;
@@ -139,6 +141,7 @@ public:
 class MemoryObject : CObject {
 	friend class Texture;
 	friend class Scene;
+	friend struct LoadDump;
 
  protected:
 	Common::Path _memfilename;
@@ -158,6 +161,8 @@ class MemoryObject : CObject {
 	bool load(MfcArchive &file) override;
 	void loadFile(const Common::Path &filename);
 	void load() { loadFile(_memfilename); }
+	/** the file of the data or of the XML texture */
+	const Common::Path &getFileName() const { return _memfilename; }
 	byte *getData();
 	byte *loadData();
 	int getDataSize() const { return _dataSize; }

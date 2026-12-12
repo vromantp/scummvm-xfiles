@@ -118,10 +118,10 @@ void sceneHandlerFinal_startFinal() {
 }
 
 void sceneHandlerFinal_fallCoin() {
-	AniObject *coin = g_ngi->_currentScene->findAniObjectById(ANI_FIN_COIN, -1);
+	AniObject *coin = g_ngi->_currentScene->findAniObjectByCopy(ANI_FIN_COIN);
 
-	if (!coin->_movement) {
-		if (!coin->_statics || coin->_statics->_staticsId != ST_FCN_NORM)
+	if (!coin->currMovement()) {
+		if (!coin->currStatics() || coin->currStatics()->_staticsId != ST_FCN_NORM)
 			runQueue(QU_FIN1_FALLCOIN, 1);
 	}
 }
@@ -165,7 +165,7 @@ int sceneHandlerFinal(Command *cmd) {
 
 	case kMsgUpdate:
 		if (g_ngi->_aniMan2) {
-			g_vars->sceneFinal_var03 = g_ngi->_aniMan2->_x;
+			g_vars->sceneFinal_var03 = g_ngi->_aniMan2->pivotX();
 
 			if (g_vars->sceneFinal_var03 < 450 && g_vars->sceneFinal_var02 >= 450 )
 				sceneHandlerFinal_fallCoin();

@@ -23,7 +23,10 @@
 #include "common/hashmap.h"
 
 #include "ngi/ngi.h"
+#include "ngi/scene.h"
 #include "ngi/sceneobjects.h"
+#include "ngi/xmlnode.h"
+#include "ngi/xmlwriter.h"
 
 namespace NGI {
 
@@ -39,22 +42,30 @@ Selection::Selection() {
 	stub("Selection::Selection");
 }
 
-Selection::Selection(Scene *arg2) {
-	stub("Selection::Selection");
+// CSelection::CSelection (124508): the color is zero, the intensity 1
+Selection::Selection(Scene *scene) : GameObject(scene) {
+	_classIds.push_back(10);
+	_params._color.r = 0.0f;
+	_params._color.g = 0.0f;
+	_params._color.b = 0.0f;
+	_params._color.a = 0.0f;
 }
 
 Selection::Selection(Scene *arg2, int arg3, uint32 *arg4) {
 	stub("Selection::Selection");
 }
 
-int Selection::getTexture() {
-	stub("Selection::getTexture");
-	return 0;
-}
-
-Selection *Selection::getFullSize(int arg2) {
-	stub("Selection::getFullSize");
-	return nullptr;
+// CSelection::GetFullSize (1243CE)
+Vector2 Selection::getFullSize() const {
+	Vector2 size;
+	size.x = 0.0f;
+	size.y = 0.0f;
+	if (_texture) {
+		const Dims dims = _texture->getDimensions();
+		size.x = static_cast<float>(dims.x) * _scaleX;
+		size.y = static_cast<float>(dims.y) * _scaleY;
+	}
+	return size;
 }
 
 int Selection::removeThis(int arg2, int arg3) {
@@ -62,30 +73,37 @@ int Selection::removeThis(int arg2, int arg3) {
 	return 0;
 }
 
-void *Selection::loadTexture() {
-	stub("Selection::loadTexture");
-	return nullptr;
+// CSelection::Load (124418): only the size of the texture that RecreateTexture made
+uint Selection::loadTexture() {
+	return _texture ? _texture->getSizeInMemory() : 0;
 }
 
-void Selection::setParam(uint32 *arg2) {
-	stub("Selection::setParam");
+// CSelection::SetParam (12444E)
+void Selection::setParam(const SelectionParams &params) {
+	_params = params;
 }
 
-void Selection::setRadius(int arg2) {
-	stub("Selection::setRadius");
+// CSelection::SetRadius (124476)
+void Selection::setRadius(int radius) {
+	_params._radius = radius;
 }
 
-void Selection::setSigma(float arg2) {
-	stub("Selection::setSigma");
+// CSelection::SetSigma (12447C)
+void Selection::setSigma(float sigma) {
+	_params._sigma = sigma;
 }
 
+// CSelection::SetColor (124482): empty
 void Selection::setColor() {
-	stub("Selection::setColor");
 }
 
-int Selection::unloadTexture() {
-	stub("Selection::unloadTexture");
-	return 0;
+// CSelection::Unload (1244B8)
+uint Selection::unloadTexture() {
+	if (!_texture) {
+		warning("STUB/untested: CSelection::Unload without the texture of RecreateTexture");
+		return 0;
+	}
+	return _texture->unloadTexture();
 }
 
 void Selection::blurTexture() {
@@ -96,72 +114,130 @@ void Selection::recreateTexture() {
 	stub("Selection::recreateTexture");
 }
 
-float Selection::init(void *arg2) {
-	stub("Selection::init");
-	return 0.0f;
+// CSelection::Init (124904)
+void Selection::init(const XmlNode &node) {
+	initVisible(node);
+	_params._parent = static_cast<int16>(g_ngi->_gameProject->_objectIds.find(node.attrStr("parent", "")));
+	_params._color = node.attrColor("color", 0.0f, 0.0f, 0.0f, 0.0f);
+	_params._radius = node.attrInt("radius", 5);
+	_params._sigma = node.attrFloat("sigma", 50.0f);
+	_params._intensity = node.attrFloat("intensity", 1.0f);
 }
 
-int Selection::getXmlData(int *arg2, int arg3) {
-	stub("Selection::getXmlData");
-	return 0;
+void Selection::getXmlData(Common::String &text) {
+	getXmlDataVisible(text);
 }
 
-bool Selection::setXmlData(void *arg2) {
-	stub("Selection::setXmlData");
-	return false;
+void Selection::setXmlData(const XmlNode &node) {
+	setXmlDataVisible(node);
 }
 
-void *Selection::update(uint32 arg2) {
-	stub("Selection::update");
-	return nullptr;
+// CSelection::Update (1249E0): follows the object it glows around
+void Selection::update(uint32 elapsed) {
+	updateMoveTo(elapsed);
+	if (!_source)
+		return;
+	const Vector2 center = _source->getCenterF();
+	// the original SetCenter takes the size of the selection texture, which is not made yet
+	warning("STUB/untested: CSelection::Update centers without the selection texture");
+	setCenterF(center.x, center.y);
+	_z = _source->_z + 1.0f;
+	_rotation = _source->_rotation;
+	_scaleX = _source->_scaleX;
+	_scaleY = _source->_scaleY;
+	_windowLeft = _source->_windowLeft;
+	_windowTop = _source->_windowTop;
+	_windowRight = _source->_windowRight;
+	_windowBottom = _source->_windowBottom;
 }
 
-HitregionObject::HitregionObject() {
-	stub("HitregionObject::HitregionObject");
+// CHitregionObject::CHitregionObject (104C44)
+HitregionObject::HitregionObject(GameObject *owner) : _owner(owner) {
 }
 
-HitregionObject::HitregionObject(GameObject *arg2) {
-	stub("HitregionObject::HitregionObject");
+// CHitregionObject::CHitregionObject (104C78)
+HitregionObject::HitregionObject(HitregionObject *src) : GObject(src) {
+	if (src) {
+		_owner = src->_owner;
+		_left = src->_left;
+		_top = src->_top;
+		_right = src->_right;
+		_bottom = src->_bottom;
+		_rect = src->_rect;
+	}
 }
 
-HitregionObject::HitregionObject(HitregionObject *arg2) {
-	stub("HitregionObject::HitregionObject");
+// CHitregionObject::SetXmlData (104B14)
+void HitregionObject::setXmlData(const XmlNode &node) {
+	_right = node.attrFloat("right", _right);
+	_left = node.attrFloat("left", _left);
+	_top = node.attrFloat("top", _top);
+	_bottom = node.attrFloat("bottom", _bottom);
+	_rect = node.attrInt("type", 0) == 1;
 }
 
-void HitregionObject::setXmlData(void *arg2) {
-	stub("HitregionObject::setXmlData");
+// CHitregionObject::GetXmlData (104B88)
+void HitregionObject::getXmlData(Common::String &text) {
+	xmlSerializeFloat(text, "right", _right);
+	xmlSerializeFloat(text, "left", _left);
+	xmlSerializeFloat(text, "top", _top);
+	xmlSerializeFloat(text, "bottom", _bottom);
+	xmlSerializeInt(text, "type", _rect ? 1 : 0);
 }
 
-void HitregionObject::getXmlData(int *arg2, int arg3) {
-	stub("HitregionObject::getXmlData");
+Vector2 HitregionObject::calcPos() const {
+	Vector2 pos;
+	pos.x = 0;
+	pos.y = 0;
+	if (_owner && _rect) {
+		const Vector2 topLeft = _owner->getPositionF();
+		pos.x = topLeft.x + _left * _owner->_scaleX;
+		pos.y = topLeft.y + _top * _owner->_scaleY;
+	}
+	return pos;
 }
 
-HitregionObject *HitregionObject::calcPos(int arg2) {
-	stub("HitregionObject::calcPos");
-	return nullptr;
+Vector2 HitregionObject::calcSize() const {
+	Vector2 size;
+	size.x = 0;
+	size.y = 0;
+	if (_owner && _rect) {
+		const Vector2 ownerSize = _owner->getSizeF();
+		size.x = ownerSize.x + (_right - _left) * _owner->_scaleX;
+		size.y = ownerSize.y + (_bottom - _top) * _owner->_scaleY;
+	}
+	return size;
 }
 
-HitregionObject *HitregionObject::calcSize(float arg2, int arg3) {
-	stub("HitregionObject::calcSize");
-	return nullptr;
+bool HitregionObject::hit(float x, float y) const {
+	const Vector2 pos = calcPos();
+	const Vector2 size = calcSize();
+	const float dx = x - pos.x;
+	const float dy = y - pos.y;
+	return dx >= 0 && dy >= 0 && dx < size.x && dy < size.y;
 }
 
-bool HitregionObject::hit(float arg2, float arg3) {
-	stub("HitregionObject::hit");
-	return false;
-}
-
-HitregionObject *HitregionObject::getCenter(int arg2) {
-	stub("HitregionObject::getCenter");
-	return nullptr;
+Vector2 HitregionObject::getCenter() const {
+	const Vector2 pos = calcPos();
+	const Vector2 size = calcSize();
+	Vector2 center;
+	center.x = pos.x + size.x * 0.5f;
+	center.y = pos.y + size.y * 0.5f;
+	return center;
 }
 
 void HitregionObject::renderDbg(float arg2, float arg3) {
 	stub("HitregionObject::renderDbg");
 }
 
-void HitregionObject::init(void *arg2) {
-	stub("HitregionObject::init");
+// CHitregionObject::Init (104EDC)
+void HitregionObject::init(const XmlNode &node) {
+	GObject::init(node);
+	_right = node.attrFloat("right", 0.0f);
+	_left = node.attrFloat("left", 0.0f);
+	_top = node.attrFloat("top", 0.0f);
+	_bottom = node.attrFloat("bottom", 0.0f);
+	_rect = Common::String(node.attrStr("type", "")) == "rect";
 }
 
 VisComposition::VisComposition() {
@@ -217,53 +293,133 @@ MoveAniObject::MoveAniObject() {
 	stub("MoveAniObject::MoveAniObject");
 }
 
-MoveAniObject::MoveAniObject(MoveAniObject *arg2, uint32 arg3) {
-	stub("MoveAniObject::MoveAniObject");
+// CMoveAniObject::CMoveAniObject (1116B8)
+MoveAniObject::MoveAniObject(MoveAniObject *src, uint32 id) : AniObject(src) {
+	warning("STUB/untested: CMoveAniObject::CMoveAniObject(CMoveAniObject *)");
+	_minY = src->_minY;
+	_maxX = src->_maxX;
+	_maxY = src->_maxY;
+	_minX = src->_minX;
+	_velocityX = src->_velocityX;
+	_velocityY = src->_velocityY;
+	_restX = src->_restX;
+	_restY = src->_restY;
+	_stepTime = src->_stepTime;
+	_stepTimer = src->_stepTimer;
+	_anchor = src->_anchor;
+	if (id)
+		_id = id;
 }
 
-MoveAniObject::MoveAniObject(Scene *arg2) {
-	stub("MoveAniObject::MoveAniObject");
+// CMoveAniObject::CMoveAniObject (112148)
+MoveAniObject::MoveAniObject(Scene *scene) : AniObject(scene) {
+	warning("STUB/untested: CMoveAniObject::CMoveAniObject");
+	initFields();
+	_title = "CMoveAniObject";
 }
 
-MoveAniObject::MoveAniObject(AniObject *arg2, uint32 arg3) {
-	stub("MoveAniObject::MoveAniObject");
+// CMoveAniObject::CMoveAniObject (1122D8)
+MoveAniObject::MoveAniObject(AniObject *src, uint32 id) : AniObject(src) {
+	warning("STUB/untested: CMoveAniObject::CMoveAniObject(CAniObject *)");
+	initFields();
+	if (id)
+		_id = id;
 }
 
-MoveAniObject *MoveAniObject::centr(int arg2) {
-	stub("MoveAniObject::centr");
-	return nullptr;
+// the bounds are the screen (CRender +36, +40); the other fields have their initial values
+void MoveAniObject::initFields() {
+	_maxX = g_ngi->gameWidth();
+	_maxY = g_ngi->_backgroundSurface.h;
 }
 
-int MoveAniObject::setXY(int arg2, int arg3, bool arg4) {
-	stub("MoveAniObject::setXY");
-	return 0;
+// CMoveAniObject::Centr (1117B0); the table of the original is 2D4570
+Vector2 MoveAniObject::centr() const {
+	double anchorX = 0.0;
+	double anchorY = 0.0;
+	const uint index = static_cast<uint>(_anchor - 1);
+	if (index <= 8) {
+		anchorX = (static_cast<int>(index % 3) - 1) * 0.5;
+		anchorY = (static_cast<int>(index / 3) - 1) * 0.5;
+	}
+	const Vector2 size = getSizeF();
+	Vector2 result;
+	result.x = static_cast<float>((anchorX + 0.5) * size.x);
+	result.y = static_cast<float>((anchorY + 0.5) * size.y);
+	return result;
 }
 
-MoveAniObject *MoveAniObject::getXY(int arg2) {
-	stub("MoveAniObject::getXY");
-	return nullptr;
+// the rounding of CMoveAniObject::SetXY
+static int roundHalfAway(double value) {
+	return static_cast<int>(value + (value < 0.0 ? -0.5 : 0.5));
 }
 
-int MoveAniObject::move(uint32 arg2) {
-	stub("MoveAniObject::move");
-	return 0;
+// CMoveAniObject::SetXY (111848): the fraction of the position is kept for the next call
+void MoveAniObject::setXY(double x, double y, bool clamp) {
+	warning("STUB/untested: CMoveAniObject::SetXY");
+	const Vector2 center = centr();
+	const double left = x - center.x;
+	const double top = y - center.y;
+	const double fractionX = left - static_cast<int>(left) + _restX;
+	const double fractionY = top - static_cast<int>(top) + _restY;
+	int newX = static_cast<int>(left) + roundHalfAway(fractionX);
+	int newY = static_cast<int>(top) + roundHalfAway(fractionY);
+	_restX = fractionX - roundHalfAway(fractionX);
+	_restY = fractionY - roundHalfAway(fractionY);
+
+	if (clamp) {
+		if (newX < _minX)
+			newX = _minX;
+		const int width = roundHalfAway(getSizeF().x);
+		if (newX + width > _maxX)
+			newX = _maxX - width;
+		if (newY < _minY)
+			newY = _minY;
+		const int height = roundHalfAway(getSizeF().y);
+		if (newY + height > _maxY)
+			newY = _maxY - height;
+	}
+	setPositionF(static_cast<float>(newX), static_cast<float>(newY));
 }
 
-int MoveAniObject::init(void *arg2) {
-	stub("MoveAniObject::init");
-	return 0;
+// CMoveAniObject::GetXY (111C58)
+Vector2 MoveAniObject::getXY() const {
+	const Vector2 center = centr();
+	Vector2 result;
+	result.x = topLeftXF() + center.x;
+	result.y = topLeftYF() + center.y;
+	return result;
 }
 
-int MoveAniObject::update() {
-	stub("MoveAniObject::update");
-	return 0;
+// CMoveAniObject::Move (111C80)
+void MoveAniObject::move(uint32 elapsed) {
+	const Vector2 position = getXY();
+	const double newX = position.x + static_cast<double>(elapsed) * _velocityX / 1000.0;
+	setXY(newX, getXY().y + static_cast<double>(elapsed) * _velocityY / 1000.0, true);
+}
+
+// CMoveAniObject::Init (1123F4)
+void MoveAniObject::init(const XmlNode &node) {
+	warning("STUB/untested: CMoveAniObject::Init");
+	AniObject::init(node);
+}
+
+// CMoveAniObject::Update (112438): one Move per step time
+bool MoveAniObject::update(int counterdiff) {
+	const bool changed = AniObject::update(counterdiff);
+	_stepTimer += counterdiff;
+	while (_stepTimer > _stepTime) {
+		_stepTimer -= _stepTime;
+		move(_stepTime);
+	}
+	return changed;
 }
 
 MoveLineAniObject::MoveLineAniObject() {
 	stub("MoveLineAniObject::MoveLineAniObject");
 }
 
-MoveLineAniObject::MoveLineAniObject(Scene *arg2) {
+// CMoveLineAniObject::CMoveLineAniObject (1121F8)
+MoveLineAniObject::MoveLineAniObject(Scene *scene) : MoveAniObject(scene) {
 	stub("MoveLineAniObject::MoveLineAniObject");
 }
 
@@ -276,14 +432,14 @@ int MoveLineAniObject::changeLine(int arg2, int arg3, int arg4, int arg5, char a
 	return 0;
 }
 
-int MoveLineAniObject::move(uint32 arg2) {
+void MoveLineAniObject::move(uint32 elapsed) {
 	stub("MoveLineAniObject::move");
-	return 0;
 }
 
-int MoveLineAniObject::init(void *arg2) {
+// CMoveLineAniObject::Init (1123FC)
+void MoveLineAniObject::init(const XmlNode &node) {
 	stub("MoveLineAniObject::init");
-	return 0;
+	MoveAniObject::init(node);
 }
 
 MoveCircleAniObject::MoveCircleAniObject() {
@@ -298,9 +454,8 @@ MoveCircleAniObject::MoveCircleAniObject(AniObject *arg2, uint32 arg3) {
 	stub("MoveCircleAniObject::MoveCircleAniObject");
 }
 
-int MoveCircleAniObject::move(uint32 arg2) {
+void MoveCircleAniObject::move(uint32 elapsed) {
 	stub("MoveCircleAniObject::move");
-	return 0;
 }
 
 int MoveCircleAniObject::getRadius() {
@@ -335,8 +490,10 @@ int MoveCircleAniObject::isStopped() {
 	return 0;
 }
 
-void MoveCircleAniObject::init(void *arg2) {
+// CMoveCircleAniObject::Init (112404): no builder makes the class
+void MoveCircleAniObject::init(const XmlNode &node) {
 	stub("MoveCircleAniObject::init");
+	MoveAniObject::init(node);
 }
 
 BezierSpline::BezierSpline() {
@@ -376,12 +533,13 @@ void BezierSpline::renderDbg() {
 	stub("BezierSpline::renderDbg");
 }
 
-Motion8Controller::Motion8Controller() {
+// CMotion8Controller::CMotion8Controller (11121C)
+Motion8Controller::Motion8Controller(Scene *scene, const XmlNode &node) : _scene(scene) {
 	stub("Motion8Controller::Motion8Controller");
-}
-
-Motion8Controller::Motion8Controller(Scene *arg2, void *arg3) {
-	stub("Motion8Controller::Motion8Controller");
+	for (uint i = 0; i < node.childCount(); i++) {
+		if (node[i].name() == "GRID")
+			_grid.reset(new Motion8Grid(_scene, node[i]));
+	}
 }
 
 MessageQueue *Motion8Controller::update(uint32 arg2) {
@@ -408,12 +566,61 @@ int Motion8Controller::calcPath(float arg2, float arg3, int arg4, float arg5) {
 	return 0;
 }
 
-Motion8Grid::Motion8Grid() {
+// CMotion8Grid::CMotion8Grid (110CD8)
+Motion8Grid::Motion8Grid(Scene *scene, const XmlNode &node) : _scene(scene) {
 	stub("Motion8Grid::Motion8Grid");
-}
+	const ObjectIdList &ids = g_ngi->_gameProject->_objectIds;
 
-Motion8Grid::Motion8Grid(Scene *arg2, void *arg3) {
-	stub("Motion8Grid::Motion8Grid");
+	_sizeX = node.attrFloat("sizeX", 0.0f);
+	_sizeY = node.attrFloat("sizeY", 0.0f);
+	_startX = node.attrFloat("startX", 0.0f);
+	_startY = node.attrFloat("startY", 0.0f);
+	_width = node.attrInt("width", 0);
+	_hero = node.attrStr("hero", "");
+
+	// FindAni(heroScene, hero, 0) when the grid names a scene
+	Scene *heroScene = _scene;
+	const Common::String heroSceneName = node.attrStr("heroScene", "");
+	if (!heroSceneName.empty())
+		heroScene = g_ngi->findScene(ids.find(heroSceneName.c_str()));
+	AniObject *hero = heroScene ? heroScene->findAniObjectById(ids.find(_hero.c_str()), 0) : nullptr;
+
+	for (uint i = 0; i < node.childCount(); i++) {
+		const XmlNode &child = node[i];
+
+		if (child.name() == "CELL") {
+			Motion8Cell cell;
+			cell._pass = child.attrInt("pass", 2);
+			_cells.push_back(cell);
+		}
+
+		if (child.name() == "MOVEITEM") {
+			Move8Item item;
+			item._static = child.attrStr("static", "");
+			Statics *statics = hero ? hero->getStatic(ids.find(item._static.c_str())) : nullptr;
+			if (!statics) {
+				// the original uses the null pointer
+				warning("STUB/untested: CMotion8Grid::CMotion8Grid: no statics %s for the MOVEITEM", item._static.c_str());
+				continue;
+			}
+			// the size of the texture of the statics
+			statics->loadTexture();
+			item._halfWidth = statics->getDimensions().x * 0.5f;
+			item._height = statics->getDimensions().y;
+			statics->unloadTexture();
+			const int dir = child.attrInt("dir", 0);
+			item._id = child.attrStr("id", "");
+			item._stepXName = child.attrStr("stepX", "");
+			item._stepYName = child.attrStr("stepY", "");
+			item._stepX = child.attrFloat("stepX", 0.0f);
+			item._stepY = child.attrFloat("stepY", 0.0f);
+			if (!_moveItems.contains(dir))
+				_moveItems[dir] = item;
+		}
+	}
+
+	if (_moveItems.size() != 8)
+		debugC(1, kDebugXML, "CMotion8Grid init failed");
 }
 
 MessageQueue *Motion8Grid::update(uint32 arg2) {

@@ -43,7 +43,7 @@ static int scene02_randomDelay(int rangeTicks, int baseTicks) {
 }
 
 void scene02_initScene(Scene *sc) {
-	g_vars->scene02_guvTheDrawer = sc->findAniObjectById(ANI_DADAYASHIK, -1);
+	g_vars->scene02_guvTheDrawer = sc->findAniObjectByCopy(ANI_DADAYASHIK);
 
 	if (g_ngi->getStateId(sO_GuvTheDrawer) == g_ngi->getStateValue(sO_GuvTheDrawer, sO_IsSleeping)) {
 		Scene *s = g_ngi->_currentScene;
@@ -55,7 +55,7 @@ void scene02_initScene(Scene *sc) {
 
 	g_vars->scene02_boxDelay = 0;
 
-	AniObject *box = sc->findAniObjectById(ANI_SC2_BOX, -1);
+	AniObject *box = sc->findAniObjectByCopy(ANI_SC2_BOX);
 
 	if (box && box->_flags & 4) {
 		g_vars->scene02_boxOpen = false;
@@ -106,11 +106,11 @@ int sceneHandler02(Command *ex) {
 	case kMsgUpdate:
 		// Android: CFPController scrolls, Scene::update drives behaviors and audio.
 		if (g_ngi->_aniMan2 && !g_ngi->isAndroidFullPipe()) {
-			if (g_ngi->_aniMan2->_x < g_ngi->_sceneRect.left + 200)
-				g_ngi->_currentScene->_x = g_ngi->_aniMan2->_x - g_ngi->_sceneRect.left - 300;
+			if (g_ngi->_aniMan2->pivotX() < g_ngi->_sceneRect.left + 200)
+				g_ngi->_currentScene->_x = g_ngi->_aniMan2->pivotX() - g_ngi->_sceneRect.left - 300;
 
-			if (g_ngi->_aniMan2->_x > g_ngi->_sceneRect.right - 200)
-				g_ngi->_currentScene->_x = g_ngi->_aniMan2->_x - g_ngi->_sceneRect.right + 300;
+			if (g_ngi->_aniMan2->pivotX() > g_ngi->_sceneRect.right - 200)
+				g_ngi->_currentScene->_x = g_ngi->_aniMan2->pivotX() - g_ngi->_sceneRect.right + 300;
 
 			res = 1;
 		}

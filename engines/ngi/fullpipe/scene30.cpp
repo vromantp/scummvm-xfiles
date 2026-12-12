@@ -47,7 +47,7 @@ void scene30_enablePass(Scene *sc) {
 void scene30_initScene(Scene *sc, int flag) {
 	Scene *oldsc = g_ngi->_currentScene;
 
-	g_vars->scene30_leg = sc->findAniObjectById(ANI_LEG, -1);
+	g_vars->scene30_leg = sc->findAniObjectByCopy(ANI_LEG);
 	g_ngi->_currentScene = sc;
 
 	if (g_ngi->getStateId(sO_Leg) == g_ngi->getStateValue(sO_Leg, sO_ShowingHeel))
@@ -131,7 +131,7 @@ int sceneHandler30(Command *cmd) {
 
 	case kMsgUpdate:
 		if (g_ngi->_aniMan2) {
-			int x = g_ngi->_aniMan2->_x;
+			int x = g_ngi->_aniMan2->pivotX();
 
 			if (x < g_ngi->_sceneRect.left + 200)
 				g_ngi->_currentScene->_x = x - 300 - g_ngi->_sceneRect.left;

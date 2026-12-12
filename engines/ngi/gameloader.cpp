@@ -21,6 +21,7 @@
 
 #include "ngi/ngi.h"
 
+#include "ngi/debugger.h"
 #include "ngi/gameloader.h"
 #include "ngi/scene.h"
 #include "ngi/input.h"
@@ -77,9 +78,8 @@ GameLoader::GameLoader() {
 	_interactionController = new InteractionController();
 	_inputController = new CursorController();
 
-	if (g_ngi->_gameVersion >= 201509) {
-		addMessageHandlerByIndex(global_messageHandler4, 0, 4);
-	} else {
+	// the queues of the 2015 build run their commands themselves (CMessageQueue::Execute), no handlers
+	if (g_ngi->_gameVersion < 201509) {
 		addMessageHandlerByIndex(global_messageHandler2, 0, 0);
 		insertMessageHandler(global_messageHandler3, 0, 128);
 		insertMessageHandler(global_messageHandler4, 0, 1);
@@ -246,7 +246,7 @@ bool GameLoader::setScene(int sceneId, int entranceId) {
 	if (mq1) {
 		MessageQueue *mq = new MessageQueue(mq1, 0, 0);
 
-		AniObject *stobj = g_ngi->_currentScene->findAniObjectById(_heroId, -1);
+		AniObject *stobj = g_ngi->_currentScene->findAniObjectByCopy(_heroId);
 		if (stobj) {
 			stobj->_flags &= 0x100;
 
@@ -267,7 +267,7 @@ bool GameLoader::setScene(int sceneId, int entranceId) {
 			return false;
 		}
 	} else {
-		AniObject *stobj = g_ngi->_currentScene->findAniObjectById(_heroId, -1);
+		AniObject *stobj = g_ngi->_currentScene->findAniObjectByCopy(_heroId);
 		if (stobj)
 			stobj->_flags &= 0xfeff;
 	}
@@ -280,17 +280,17 @@ bool preloadCallback(PreloadItem &pre, int flag) {
 		if (flag == 50)
 			g_ngi->_aniMan->preloadMovements(g_ngi->_movTable.get());
 
-		AniObject *pbar = g_ngi->_loaderScene->findAniObjectById(ANI_PBAR, -1);
+		AniObject *pbar = g_ngi->_loaderScene->findAniObjectByCopy(ANI_PBAR);
 
 		if (pbar) {
 			int sz;
 
-			if (pbar->_movement->_currMovement)
-				sz = pbar->_movement->_currMovement->_phases.size();
+			if (pbar->currMovement()->_currMovement)
+				sz = pbar->currMovement()->_currMovement->_phases.size();
 			else
-				sz = pbar->_movement->_phases.size();
+				sz = pbar->currMovement()->_phases.size();
 
-			pbar->_movement->setCurFrame(flag * (sz - 1) / 100);
+			pbar->currMovement()->setCurFrame(flag * (sz - 1) / 100);
 		}
 
 		g_ngi->updateMap(&pre);
@@ -345,7 +345,7 @@ bool preloadCallback(PreloadItem &pre, int flag) {
 			g_ngi->_loaderScene = g_ngi->findScene(SC_LDR);
 		}
 
-		AniObject *pbar = g_ngi->_loaderScene->findAniObjectById(ANI_PBAR, -1);
+		AniObject *pbar = g_ngi->_loaderScene->findAniObjectByCopy(ANI_PBAR);
 
 		if (pbar) {
 			pbar->show1(ST_EGTR_SLIMSORROW, ST_MAN_GOU, MV_PBAR_RUN, 0);
@@ -497,6 +497,7 @@ void GameLoader::applyPicAniInfos(Scene *sc, const PicAniInfoList &picAniInfo) {
 				PictureObject *pictNew = new PictureObject(pict);
 
 				sc->_pictureObjects.push_back(pictNew);
+				sc->renderableAdded(pictNew);
 				pictNew->setPicAniInfo(info);
 				continue;
 			}
@@ -518,7 +519,7 @@ void GameLoader::applyPicAniInfos(Scene *sc, const PicAniInfoList &picAniInfo) {
 			if (ani) {
 				AniObject *aniNew = new AniObject(ani);
 
-				sc->addAni(aniNew, 1);
+				sc->addStaticAni(aniNew, 1);
 
 				aniNew->setPicAniInfo(picAniInfo[i]);
 				continue;
@@ -583,12 +584,19 @@ PicAniInfoList GameLoader::savePicAniInfos(Scene *sc, int flag1, int flag2) {
 }
 
 bool GameLoader::updateContent(int counterdiff) {
+	// CGame::UpdateContent (FCB24) starts with CSoundManager::Update
+	if (g_ngi->_gameVersion >= 201509)
+		g_ngi->_soundManager.update();
 	if (g_ngi->_currentScene) {
-		bool changed = g_ngi->_currentScene->update(counterdiff);
+		if (g_ngi->_gameVersion >= 201509)
+			_inputController->update(counterdiff);
+		// CGame::UpdateContent: the scene on top of the stack
+		bool changed = (g_ngi->_gameVersion >= 201509 ? g_ngi->getCurrentScene() : g_ngi->_currentScene)->update(counterdiff);
 		if (g_ngi->_gameVersion >= 201509) {
-			// CGame::UpdateContent: the inventory is updated when it is enabled
+			// the inventory is updated when it is enabled
 			if (g_ngi->isInventoryEnabled())
 				changed |= g_ngi->_inventory->update(counterdiff);
+			g_ngi->debugger().update(counterdiff);
 			return changed;
 		}
 

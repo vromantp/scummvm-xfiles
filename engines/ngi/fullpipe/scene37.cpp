@@ -61,8 +61,8 @@ void scene37_initScene(Scene *sc) {
 	ring = new Ring();
 	ani = sc->findAniObjectById(ANI_GUARD_37, 0);
 	ring->ani = ani;
-	ring->x = ani->_x - 40;
-	ring->y = ani->_x + 40;
+	ring->x = ani->pivotX() - 40;
+	ring->y = ani->pivotX() + 40;
 	ring->numSubRings = 3;
 	ring->subRings[0] = 1;
 	ring->subRings[1] = 4;
@@ -73,8 +73,8 @@ void scene37_initScene(Scene *sc) {
 	ring = new Ring();
 	ani = sc->findAniObjectById(ANI_GUARD_37, 1);
 	ring->ani = ani;
-	ring->x = ani->_x - 40;
-	ring->y = ani->_x + 40;
+	ring->x = ani->pivotX() - 40;
+	ring->y = ani->pivotX() + 40;
 	ring->numSubRings = 3;
 	ring->subRings[0] = 2;
 	ring->subRings[1] = 5;
@@ -85,8 +85,8 @@ void scene37_initScene(Scene *sc) {
 	ring = new Ring();
 	ani = sc->findAniObjectById(ANI_GUARD_37, 2);
 	ring->ani = ani;
-	ring->x = ani->_x - 40;
-	ring->y = ani->_x + 40;
+	ring->x = ani->pivotX() - 40;
+	ring->y = ani->pivotX() + 40;
 	ring->numSubRings = 3;
 	ring->subRings[0] = 3;
 	ring->subRings[1] = 7;
@@ -108,10 +108,10 @@ void scene37_initScene(Scene *sc) {
 		ani = g_ngi->_currentScene->findAniObjectById(ANI_RING, g_vars->scene37_rings[0]->subRings[i]);
 
 		if (g_ngi->getStateId(sO_Guard_1) == g_ngi->getStateValue(sO_Guard_1, sO_On)) {
-			g_vars->scene37_plusMinus1->_statics = g_vars->scene37_plusMinus1->getStatic(ST_PMS_PLUS);
+			g_vars->scene37_plusMinus1->setCurStatics(g_vars->scene37_plusMinus1->getStatic(ST_PMS_PLUS));
 			ani->setStatic(ST_RNG_OPEN);
 		} else {
-			g_vars->scene37_plusMinus1->_statics = g_vars->scene37_plusMinus1->getStatic(ST_PMS_MINUS);
+			g_vars->scene37_plusMinus1->setCurStatics(g_vars->scene37_plusMinus1->getStatic(ST_PMS_MINUS));
 			ani->setStatic(ST_RNG_CLOSED2);
 		}
 	}
@@ -122,10 +122,10 @@ void scene37_initScene(Scene *sc) {
 		ani = g_ngi->_currentScene->findAniObjectById(ANI_RING, g_vars->scene37_rings[1]->subRings[i]);
 
 		if (g_ngi->getStateId(sO_Guard_2) == g_ngi->getStateValue(sO_Guard_2, sO_On)) {
-			g_vars->scene37_plusMinus2->_statics = g_vars->scene37_plusMinus2->getStatic(ST_PMS_PLUS);
+			g_vars->scene37_plusMinus2->setCurStatics(g_vars->scene37_plusMinus2->getStatic(ST_PMS_PLUS));
 			ani->setStatic(ST_RNG_OPEN);
 		} else {
-			g_vars->scene37_plusMinus2->_statics = g_vars->scene37_plusMinus2->getStatic(ST_PMS_MINUS);
+			g_vars->scene37_plusMinus2->setCurStatics(g_vars->scene37_plusMinus2->getStatic(ST_PMS_MINUS));
 			ani->setStatic(ST_RNG_CLOSED2);
 		}
 	}
@@ -136,10 +136,10 @@ void scene37_initScene(Scene *sc) {
 		ani = g_ngi->_currentScene->findAniObjectById(ANI_RING, g_vars->scene37_rings[2]->subRings[i]);
 
 		if (g_ngi->getStateId(sO_Guard_3) == g_ngi->getStateValue(sO_Guard_3, sO_On)) {
-			g_vars->scene37_plusMinus3->_statics = g_vars->scene37_plusMinus3->getStatic(ST_PMS_PLUS);
+			g_vars->scene37_plusMinus3->setCurStatics(g_vars->scene37_plusMinus3->getStatic(ST_PMS_PLUS));
 			ani->setStatic(ST_RNG_OPEN);
 		} else {
-			g_vars->scene37_plusMinus3->_statics = g_vars->scene37_plusMinus3->getStatic(ST_PMS_MINUS);
+			g_vars->scene37_plusMinus3->setCurStatics(g_vars->scene37_plusMinus3->getStatic(ST_PMS_MINUS));
 			ani->setStatic(ST_RNG_CLOSED2);
 		}
 	}
@@ -170,7 +170,7 @@ void sceneHandler37_updateRing(int ringNum) {
 	for (int i = 0; i < g_vars->scene37_rings[ringNum]->numSubRings; i++) {
 		ani = g_ngi->_currentScene->findAniObjectById(ANI_RING, g_vars->scene37_rings[ringNum]->subRings[i]);
 
-		if ((ani->_movement && ani->_movement->_id != MV_RNG_CLOSE) || ani->_statics->_staticsId != ST_RNG_CLOSED2) {
+		if ((ani->currMovement() && ani->currMovement()->_id != MV_RNG_CLOSE) || ani->currStatics()->_staticsId != ST_RNG_CLOSED2) {
 			ani->setStatic(ST_RNG_OPEN);
 			ani->startMovement(MV_RNG_CLOSE, 0, -1);
 		} else {
@@ -185,13 +185,13 @@ void sceneHandler37_updateRing(int ringNum) {
 		for (int j = 0; j < g_vars->scene37_rings[i]->numSubRings; j++) {
 			ani = g_ngi->_currentScene->findAniObjectById(ANI_RING, g_vars->scene37_rings[i]->subRings[j]);
 
-			debugC(2, kDebugSceneLogic, "ring[%d][%d]: mov: %d st: %d", i, j, (ani->_movement ? ani->_movement->_id : 0), ani->_statics->_staticsId);
+			debugC(2, kDebugSceneLogic, "ring[%d][%d]: mov: %d st: %d", i, j, (ani->currMovement() ? ani->currMovement()->_id : 0), ani->currStatics()->_staticsId);
 
-			if (ani->_movement) {
-				if (ani->_movement->_id == MV_RNG_CLOSE)
+			if (ani->currMovement()) {
+				if (ani->currMovement()->_id == MV_RNG_CLOSE)
 					g_vars->scene37_pipeIsOpen = false;
 			} else {
-				if (ani->_statics->_staticsId == ST_RNG_CLOSED2)
+				if (ani->currStatics()->_staticsId == ST_RNG_CLOSED2)
 					g_vars->scene37_pipeIsOpen = false;
 			}
 		}
@@ -263,7 +263,7 @@ int sceneHandler37(Command *cmd) {
 
 	case kMsgUpdate:
 		if (g_ngi->_aniMan2) {
-			int x = g_ngi->_aniMan2->_x;
+			int x = g_ngi->_aniMan2->pivotX();
 
 			g_vars->scene37_dudeX = x;
 
@@ -291,26 +291,26 @@ int sceneHandler37(Command *cmd) {
 		break;
 
 	case MSG_SC37_PULL:
-		if (g_vars->scene37_rings[0]->ani->_movement && g_vars->scene37_rings[0]->ani->_movement->_id == MV_GRD37_PULL) {
+		if (g_vars->scene37_rings[0]->ani->currMovement() && g_vars->scene37_rings[0]->ani->currMovement()->_id == MV_GRD37_PULL) {
 			if ((g_ngi->getStateId(sO_Guard_1) == g_ngi->getStateValue(sO_Guard_1, sO_On) && !g_vars->scene37_rings[0]->state)
 				|| (g_ngi->getStateId(sO_Guard_1) == g_ngi->getStateValue(sO_Guard_1, sO_Off) && g_vars->scene37_rings[0]->state)) {
-				g_vars->scene37_plusMinus1->_statics = g_vars->scene37_plusMinus1->getStatic(ST_PMS_PLUS);
+				g_vars->scene37_plusMinus1->setCurStatics(g_vars->scene37_plusMinus1->getStatic(ST_PMS_PLUS));
 			} else {
-				g_vars->scene37_plusMinus1->_statics = g_vars->scene37_plusMinus1->getStatic(ST_PMS_MINUS);
+				g_vars->scene37_plusMinus1->setCurStatics(g_vars->scene37_plusMinus1->getStatic(ST_PMS_MINUS));
 			}
-		} else if (g_vars->scene37_rings[1]->ani->_movement && g_vars->scene37_rings[1]->ani->_movement->_id == MV_GRD37_PULL) {
+		} else if (g_vars->scene37_rings[1]->ani->currMovement() && g_vars->scene37_rings[1]->ani->currMovement()->_id == MV_GRD37_PULL) {
 			if ((g_ngi->getStateId(sO_Guard_2) == g_ngi->getStateValue(sO_Guard_2, sO_On) && !g_vars->scene37_rings[1]->state)
 				|| (g_ngi->getStateId(sO_Guard_2) == g_ngi->getStateValue(sO_Guard_2, sO_Off) && g_vars->scene37_rings[1]->state)) {
-				g_vars->scene37_plusMinus2->_statics = g_vars->scene37_plusMinus2->getStatic(ST_PMS_PLUS);
+				g_vars->scene37_plusMinus2->setCurStatics(g_vars->scene37_plusMinus2->getStatic(ST_PMS_PLUS));
 			} else {
-				g_vars->scene37_plusMinus2->_statics = g_vars->scene37_plusMinus2->getStatic(ST_PMS_MINUS);
+				g_vars->scene37_plusMinus2->setCurStatics(g_vars->scene37_plusMinus2->getStatic(ST_PMS_MINUS));
 			}
-		} else if (g_vars->scene37_rings[2]->ani->_movement && g_vars->scene37_rings[2]->ani->_movement->_id == MV_GRD37_PULL) {
+		} else if (g_vars->scene37_rings[2]->ani->currMovement() && g_vars->scene37_rings[2]->ani->currMovement()->_id == MV_GRD37_PULL) {
 			if ((g_ngi->getStateId(sO_Guard_3) == g_ngi->getStateValue(sO_Guard_3, sO_On) && !g_vars->scene37_rings[2]->state)
 				|| (g_ngi->getStateId(sO_Guard_3) == g_ngi->getStateValue(sO_Guard_3, sO_Off) && g_vars->scene37_rings[2]->state)) {
-				g_vars->scene37_plusMinus3->_statics = g_vars->scene37_plusMinus3->getStatic(ST_PMS_PLUS);
+				g_vars->scene37_plusMinus3->setCurStatics(g_vars->scene37_plusMinus3->getStatic(ST_PMS_PLUS));
 			} else {
-				g_vars->scene37_plusMinus3->_statics = g_vars->scene37_plusMinus3->getStatic(ST_PMS_MINUS);
+				g_vars->scene37_plusMinus3->setCurStatics(g_vars->scene37_plusMinus3->getStatic(ST_PMS_MINUS));
 			}
 		}
 

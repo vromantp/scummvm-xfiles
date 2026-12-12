@@ -31,9 +31,10 @@
 
 namespace NGI {
 
-#define NGI_SAVEGAME_VERSION 2
+#define NGI_SAVEGAME_VERSION 4
 
 class SceneTag;
+class SplashScreenController;
 class MctlCompound;
 class CursorController;
 class InteractionController;
@@ -91,7 +92,12 @@ class GameLoader : public CObject {
 
 	bool load(MfcArchive &file) override;
 	bool loadScene(int sceneId);
-	Common::Error loadXML(const Common::Path &projectPath, const SceneTag *&start, int &width, int &height);
+	/** The steps of CGame::Create and of the splash controller */
+	Common::Error openProject(const Common::Path &projectPath, int &width, int &height);
+	Common::Error createContent();
+	Common::Error createControllers(SplashScreenController *splash);
+	/** CGame::OnShow (FCE28), called by createControllers */
+	Common::Error onShow();
 	bool setScene(int sceneId, int entranceId);
 	bool preloadScene(int sceneId, int entranceId);
 	bool unloadScene(int sceneId);
@@ -106,7 +112,7 @@ class GameLoader : public CObject {
 	PicAniInfoList savePicAniInfos(Scene *sc, int flag1, int flag2);
 
 	bool readSavegame(const char *fname);
-	bool writeSavegame(Scene *sc, const char *fname, const Common::String &description);
+	bool writeSavegame(Scene *sc, const char *fname, const Common::String &description, bool isAutosave = false);
 
 	void addVar(GameVar *var, GameVar *subvar);
 

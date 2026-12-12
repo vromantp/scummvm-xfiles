@@ -30,6 +30,21 @@ struct Vector2 {
 	float y;
 };
 
+/** Android: vector3 (a position with the depth) */
+struct Vector3 {
+	float x;
+	float y;
+	float z;
+};
+
+/** Android: vector4 (a rectangle: left, top, right, bottom) */
+struct Vector4 {
+	float x;
+	float y;
+	float z;
+	float w;
+};
+
 } // End of namespace NGI
 
 #endif // NGI_VECTOR2_H

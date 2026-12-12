@@ -20,6 +20,7 @@
  */
 
 #include "ngi/ngi.h"
+#include "ngi/dialogcontroller.h"
 #include "ngi/preloadmanager.h"
 
 #include "ngi/utils.h"
@@ -29,19 +30,20 @@
 #include "ngi/motion.h"
 #include "ngi/input.h"
 #include "ngi/behavior.h"
-#include "ngi/fullpipe/achievements.h"
-#include "ngi/fullpipe/arcadeinterface.h"
+#include "ngi/fullpipe/mobile/achievements.h"
+#include "ngi/fullpipe/mobile/arcadeinterface.h"
 #include "ngi/fullpipe/floaters.h"
-#include "ngi/fullpipe/taskmanager.h"
+#include "ngi/fullpipe/mobile/taskmanager.h"
 #include "ngi/debugger/testmode.h"
 
 #include "ngi/fullpipe/constants.h"
 #include "ngi/fullpipe/objectnames.h"
 #include "ngi/fullpipe/scenes.h"
-#include "ngi/fullpipe/fpcontroller.h"
+#include "ngi/fullpipe/mobile/fpcontroller.h"
+#include "ngi/fullpipe/mobile/waitscreen.h"
 #include "ngi/font.h"
-#include "ngi/fullpipe/tremble.h"
-#include "ngi/fullpipe/tutorialmanager.h"
+#include "ngi/fullpipe/mobile/tremble.h"
+#include "ngi/fullpipe/mobile/tutorialmanager.h"
 #include "ngi/interaction.h"
 
 namespace NGI {
@@ -544,8 +546,8 @@ int NGIEngine::getSceneFromTag(int tag) {
 
 void NGIEngine::sceneAutoScrolling() {
 	if (_aniMan2 == _aniMan && _currentScene && !_currentScene->_messageQueueId) {
-		if (800 - _mouseScreenPos.x >= 47 || _sceneRect.right >= _sceneWidth - 1 || _aniMan->_x <= _sceneRect.left + 230) {
-			if (_mouseScreenPos.x < 47 && _sceneRect.left > 0 && _aniMan->_x < _sceneRect.right - 230)
+		if (800 - _mouseScreenPos.x >= 47 || _sceneRect.right >= _sceneWidth - 1 || _aniMan->pivotX() <= _sceneRect.left + 230) {
+			if (_mouseScreenPos.x < 47 && _sceneRect.left > 0 && _aniMan->pivotX() < _sceneRect.right - 230)
 				_currentScene->_x = -10;
 		} else {
 			_currentScene->_x = 10;
@@ -553,42 +555,17 @@ void NGIEngine::sceneAutoScrolling() {
 	}
 }
 
-bool NGIEngine::initSceneLogic(Scene *scene, int entranceId) {
-	_floaters->deleteAllFlies();
-	switch (scene->_sceneId) {
-	// scenes 1, 2 and 3 run from their controllers (controllerRunsSceneLogic())
-	case SC_4:
-		scene04_initScene(scene);
-		addMessageHandler(sceneHandler04, 2);
-		return true;
-	default:
-		return false;
-	}
-}
-
 // Android calls the controller's OnUpdate(ms) every frame; the scene handler gets kMsgUpdate
 // with the elapsed milliseconds in _param.
 void NGIEngine::updateSceneLogic(uint32 elapsed) {
-	// CFPController::OnUpdate
-	if (_tremble && _currentScene) {
-		// the hint only shakes when nothing else is going on: the tutorial is completed and none is shown
-		const bool idle = _tutorialManager->isTutorialCompleted() && !isDialogShown();
-		_tremble->onUpdate(elapsed, idle);
-	}
-	if (_taskManager)
-		_taskManager->onUpdate(elapsed);
-	if (_achievementsManager)
-		_achievementsManager->onUpdate(elapsed);
 	testmode_update(elapsed);
-	// CInventoryController::OnUpdate runs the arcade interface
-	if (_arcadeInterface)
-		_arcadeInterface->update(elapsed);
 
-	if (_currentScene && _currentScene->_sceneId != SC_INTRO1)
-		sceneController(*_currentScene).onUpdate(elapsed);
+	// the controller is updated by Scene::update; it is made here at the first use of the scene
+	if (_currentScene)
+		ensureSceneController(*_currentScene);
 
 	const MessageHandler *handler = getMessageHandlerById(2);
-	if (!handler || !_currentScene || _currentScene->_sceneId == SC_INTRO1)
+	if (!handler || !_currentScene)
 		return;
 
 	Command update(0, kCmdMessage, kMsgUpdate, 0, 0, 0, 1, 0, 0, 0);
@@ -600,6 +577,13 @@ bool NGIEngine::doSetScene(const Entrance &entrance) {
 	GameVar *sceneVar;
 	Common::Point sceneDim;
 
+	// CGame::DoSetScene sets CGame +28 first and clears it at the end
+	struct SceneSetting {
+		bool &_flag;
+		explicit SceneSetting(bool &flag) : _flag(flag) { _flag = true; }
+		~SceneSetting() { _flag = false; }
+	} sceneSetting(_sceneSetting);
+
 	Scene *scene = findScene(entrance._sceneId);
 
 	if (!scene)
@@ -608,94 +592,36 @@ bool NGIEngine::doSetScene(const Entrance &entrance) {
 	if (usesXMLProject()) {
 		_inventoryScene = nullptr;
 		Scene *common = findScene(SC_COMMON);
-		Scene *intro2 = scene->_sceneId == SC_INTRO1 ? findScene(SC_INTRO2) : nullptr;
-		if (scene->_sceneId == SC_INTRO1 && (!common || !intro2))
-			return false;
 		scene->_commonQueueScene = common == scene ? nullptr : common;
-		scene->_roamingPictures.clear();
-		scene->_roamingAnis.clear();
-		for (const PicAniInfo &ref : scene->_roamingObjects) {
-			Scene *source = findScene(ref.sceneId);
-			if (!source)
-				return false;
-			if (ref.type & 2) {
-				// ADDPIC: the picture of this scene, else the source scene's, else a copy it owns
-				PictureObject *picture = scene->findPictureObjectById(ref.objectId, ref.copyId);
-				if (!picture) {
-					picture = source->findPictureObjectById(ref.objectId, ref.copyId);
-					if (!picture) {
-						PictureObject *original = source->findPictureObjectById(ref.objectId, 0);
-						if (!original)
-							return false;
-						picture = new PictureObject(original);
-						source->addPicture(picture);
-					}
-					scene->_roamingPictures.push_back(picture);
-				}
-				picture->setPos(ref.ox == -1 ? picture->_x : ref.ox, ref.oy == -1 ? picture->_y : ref.oy);
-				if (ref.priority != -1)
-					picture->_z = ref.priority;
-				if (ref.objectFlags != -1) {
-					picture->_objectFlags = ref.objectFlags;
-					picture->_flags = (picture->_flags & ~4) | ((ref.objectFlags & 1) << 2);
-				}
-				continue;
-			}
-			AniObject *actor = nullptr;
-			for (AniObject *owned : source->_aniObjects) {
-				if (owned->_id == ref.objectId && owned->_copyId == ref.copyId)
-					actor = owned;
-			}
-			if (!actor && ref.copyId) {
-				AniObject *original = source->findAniObjectById(ref.objectId, 0);
-				if (original) {
-					actor = new AniObject(original);
-					source->addAni(actor, false);
-					actor->_copyId = ref.copyId;
-				}
-			}
-			if (!actor)
-				return false;
-			if (!scene->findAniObjectById(ref.objectId, ref.copyId)) {
-				scene->_renderableAnis.push_back(actor);
-				scene->_roamingAnis.push_back(actor);
-			}
-			if (ref.staticsId)
-				actor->_statics = actor->getStatic(ref.staticsId);
-			actor->setPos(ref.ox == -1 ? actor->_x : ref.ox, ref.oy == -1 ? actor->_y : ref.oy);
-			if (ref.priority != -1)
-				actor->_z = ref.priority;
-			if (ref.objectFlags != -1) {
-				actor->_objectFlags = ref.objectFlags;
-				actor->_flags = (actor->_flags & ~4) | ((ref.objectFlags & 1) << 2);
-			}
-			if (ref.flags != -1)
-				actor->_flags = (actor->_flags & ~8) | (ref.flags ? 8 : 0);
-		}
-		_aniMan = scene->findAniObjectById(scene->_heroId, 0);
+		_aniMan = scene->_hero;
+		// CFPController::OnSceneInit (14F9C8): the hero is the ANI_MAN of SC_COMMON, a "hero" is optional
+		if (!_aniMan && !scene->_heroId && usesXMLProject() && common)
+			_aniMan = common->findAniObjectById(ANI_MAN, 0);
 		_aniMan2 = _aniMan;
 		if (scene->_heroId && !_aniMan)
 			return false;
 
-		scene->updateLoadingTotal(); // CScene::Init sums the objects after AddRoamingObjects
-
 		clearGlobalMessageQueueList1();
 		removeMessageHandler(2, -1);
-		stopAllSounds(Sound::kSpeech);
-		stopAllSounds(Sound::kEffect);
-		if (scene->_behaviorController)
-			scene->_behaviorController->onShow(*scene);
+		if (_gameVersion >= 201509) {
+			// CGame::DoSetScene (FE430): CSoundManager::StopAllSoundsByFlag over all sounds
+			_soundManager.stopAllSoundsByFlag(Sound::kSpeech);
+			_soundManager.stopAllSoundsByFlag(Sound::kEffect);
+		} else {
+			stopAllSounds(Sound::kSpeech);
+			stopAllSounds(Sound::kEffect);
+		}
 		_currSoundListCount = 0;
 		if (scene->_soundList)
 			_currSoundList1[_currSoundListCount++] = scene->_soundList.get();
-		if (intro2 && intro2->_soundList)
-			_currSoundList1[_currSoundListCount++] = intro2->_soundList.get();
 		if (scene->_commonQueueScene && common->_soundList)
 			_currSoundList1[_currSoundListCount++] = common->_soundList.get();
 
 		if (usesXMLProject()) {
-			// CGame::DoSetScene: every scene of the stack is hidden (CScene::OnHide), bottom first
+			// CGame::DoSetScene: the inventory and every scene of the stack are hidden, bottom first
 			scene->resetCurrLoadingObj();
+			if (_gameVersion >= 201509 && _inventory)
+				_inventory->onHide();
 			for (uint i = 0; i < _sceneStack.size(); i++)
 				_sceneStack[i]->onHide();
 			if (_preloadManager) {
@@ -705,9 +631,6 @@ bool NGIEngine::doSetScene(const Entrance &entrance) {
 					_waitScreen->onShow();
 				}
 				_preloadManager->setScene(scene->_sceneId);
-				// the second intro scene is shown by the first one's handler (sceneHandlerIntro_part2)
-				if (intro2)
-					_preloadManager->loadScene(SC_INTRO2);
 				if (_waitScreen)
 					_preloadManager->unloadScene(1);
 			}
@@ -718,29 +641,35 @@ bool NGIEngine::doSetScene(const Entrance &entrance) {
 		// CGame::DoSetScene: the stack holds the scene only
 		_sceneStack.clear();
 		_sceneStack.push_back(scene);
+		dialogController().onSetScene(scene->_sceneId);
+		// the pending scene ends here (+92), what OnShow sets stays for the next pass
+		if (_gameVersion >= 201509 && _gameLoader->_preloadSceneId == scene->_sceneId)
+			_gameLoader->_preloadSceneId = _gameLoader->_preloadEntranceId = 0;
+		scene->setupRoamingObjects();
+		if (_gameVersion >= 201509)
+			_render.setSrcRect(scene->_dims.x, scene->_dims.y, scene->_align, scene->_drawOffset);
 		scene->_currentEntranceId = entrance._id;
-		FPController &controller = sceneController(*scene);
-		if (scene->_sceneId != SC_INTRO1) {
-			controller.initScene();
+		if (_gameVersion >= 201509)
+			addSceneInLoadList(scene);
+		ISceneController &controller = ensureSceneController(*scene);
+		if (_gameVersion >= 201509) {
+			scene->onShow();
+		} else {
+			scene->_shown = true;
 			controller.onShow();
+			if (scene->_behaviorController)
+				scene->_behaviorController->onShow(*scene);
 		}
 		if (_aniMan && scene->_motionController) {
 			scene->_motionController->attachObject(_aniMan);
 			scene->_motionController->activate();
 		}
-		if (intro2) {
-			sceneIntro_initGui(*scene, *intro2, gameWidth());
-			sceneIntro_initMan(*scene);
-			addMessageHandler(sceneHandlerIntro, 2);
-		} else {
-			if (isAndroidFullPipe())
-				sceneController_initInventory();
-			if (!initSceneLogic(scene, entrance._id))
-				debugC(1, kDebugLoading, "Scene %d has no scene logic yet", scene->_sceneId);
-			// Every scene controller of the original ends its OnShow with CTaskManager::VisitScene
-			if (_taskManager)
-				_taskManager->visitScene(scene->_sceneId);
-		}
+		if (isAndroidFullPipe())
+			_inventoryScene = _inventory;
+		_floaters->deleteAllFlies();
+		// the OnShow of every controller but the intro's ends with CTaskManager::VisitScene
+		if (_taskManager && scene->_sceneId != SC_INTRO1 && scene->_sceneId != SC_INTRO2)
+			_taskManager->visitScene(scene->_sceneId);
 		return true;
 	}
 
@@ -792,10 +721,10 @@ bool NGIEngine::doSetScene(const Entrance &entrance) {
 
 	getGameLoaderInteractionController()->sortInteractions(scene->_sceneId);
 	_currentScene = scene;
-	scene->addAni(_aniMan, 1);
+	scene->addStaticAni(_aniMan, 1);
 	_scene2 = scene;
-	_aniMan->_movement = nullptr;
-	_aniMan->_statics = _aniMan->getStatic(ST_MAN_EMPTY);
+	_aniMan->setCurMovement(nullptr);
+	_aniMan->setCurStatics(_aniMan->getStatic(ST_MAN_EMPTY));
 	_aniMan->setPos(0, 0);
 
 	_aniMan2 = _aniMan;

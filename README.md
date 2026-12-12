@@ -1,20 +1,35 @@
 # ScummVM X-Files: an engine for *The X-Files Game* (1998)
 
 This is a fork of [ScummVM](https://www.scummvm.org/) that adds `xfiles`, an engine for *The X-Files Game*
-(Fox Interactive / HyperBole Studios, 1998), the full-motion-video adventure on seven CDs. The original runs only on
-old Windows with QuickTime 3; this engine plays the game's own files on current Windows, Linux and in the browser.
+(Fox Interactive / HyperBole Studios, 1998), the full-motion-video adventure on seven CDs. With it you can play your
+own copy of the game on current Windows, on Linux, or in a web browser, without the original program.
 
 The upstream ScummVM readme is kept unchanged as [README-original.md](README-original.md).
 
-## Aim
+**Contents:** [Why this fork exists](#why-this-fork-exists) · [Preparing the game files](#preparing-the-game-files) ·
+[How to play](#how-to-play) · [Building](#building) · [What this fork changes](#what-this-fork-changes) ·
+[How the engine was made](#how-the-engine-was-made)
 
-- Play the whole game from the original discs, with the behaviour of the original `XFiles.exe`: the engine was
-  written from a study of the original's data formats and program, and is checked against recorded runs of the
-  original.
-- Keep every change in ScummVM's style, so the media decoders and later the engine can be offered upstream.
-- The fork holds no game data. You need your own copy of the game.
+## Why this fork exists
 
-Status: the engine is new and marked *unstable* in ScummVM (it shows a warning when a game starts). The English,
+*The X-Files Game* was written for Windows 95 on HyperBole's VirtualCinema engine and needs QuickTime 3 for its
+video. Neither runs on a current system: today the game is usually played by booting a whole Windows 95 installation
+inside DOSBox. ScummVM did not support the game, and the formats it uses (the VirtualCinema databases and script,
+and several old QuickTime codecs) were not documented anywhere.
+
+This fork fills that gap:
+
+- **Play the whole game from the original discs**, behaving as the original `XFiles.exe` does: the same story logic,
+  puzzles, timings, captions and deaths, now with ScummVM's saves, scaling and platforms (and an optional widescreen
+  layout).
+- **Run it where the original can't**: native Windows and Linux builds, and a web version that reads the game folder
+  on your own disk.
+- **Do it the ScummVM way**, so the work can go upstream: the media decoders are separate commits written for that,
+  and the engine follows ScummVM's engine guidelines.
+
+The fork holds no game data: you need your own copy of the game.
+
+**Status:** the engine is young and marked *unstable* in ScummVM (a warning shows when the game starts). The English,
 French, German, Spanish and Italian Windows releases are detected; the Mac release is not.
 
 ## Preparing the game files
@@ -179,6 +194,58 @@ Changes to the Emscripten port so the game can be played from a local folder on 
 ### Build workflow
 
 - `CI`: the `build-xfiles.yml` workflow above (Windows, Linux, web, GitHub Pages, draft releases).
+
+## How the engine was made
+
+No source code of the original survives in public, so the engine was rebuilt from the outside: by reading the
+game's files and program, and by recording what the original actually does while it runs. Every behaviour in the
+engine is meant to trace back to one of those two sources rather than to guesswork.
+
+### Reverse engineering the formats and the program
+
+- **Data formats.** The databases `XFILES.HDB`/`.GAM` are NeoAccess object stores holding about 40 VirtualCinema
+  classes: scenes, views, hotspots, characters, conversations, assets, variables, and the triggers and actions that
+  make up the game's script. Each class layout was decoded and checked against every object in the files, and the
+  same goes for the `.pff` picture archives, `.HOT` timed-hotspot files and the resources in the exe and DLLs.
+  Readers were first written as Python tools, then ported to C++; the engine's dump tool (`vcdump`) prints exactly the
+  same text as the Python tools, so the two could be compared byte for byte.
+- **The program.** `XFiles.exe` was disassembled and decompiled with [Ghidra](https://ghidra-sre.org/) to learn what
+  the script's actions and roughly 200 game-specific hooks (phone, PDA, computers, tools, timed scenes ...) really
+  do, including edge cases such as timers, pausing and what happens when a click lands mid-video.
+- **Media.** The video and audio codecs the game uses that ScummVM lacked were implemented and checked against every
+  affected file of the game (against ffmpeg for the decoders), before any engine code used them.
+- **Prior work.** The decoded classes were cross-checked against the independent research in
+  [mthcore/x-files-game](https://github.com/mthcore/x-files-game), which targets another build of the game; every
+  claim taken from it was verified against our own files.
+
+### Reference runs of the original
+
+To see the original's behaviour, not only its code, the real `XFiles.exe` is run in DOSBox on Windows 95 with
+QuickTime 3, and made to report what it does:
+
+- A small logging DLL (`xfref.dll`) is **injected** by adding it to a copy of the exe's import table, so Windows 95
+  loads it at start. It hooks the Windows API calls the game makes (text drawing, fonts, timers, sound) and patches
+  jumps into internal functions of the exe (object activation, triggers, script actions, media starts and stops, saves).
+- Each event is written as a timestamped line to DOSBox's emulated **serial port**, which a script on the host
+  captures. The same serial link carries commands back into the guest, so the DLL can **replay input**: clicks, keys
+  and mouse moves arrive as real input, and a run can be scripted as a route and replayed exactly.
+- Runs were played by hand or by route through the story, from new game and from saved games, covering the
+  opening, conversations, the inventory, PDA, phone, computers, action scenes, deaths and menus.
+
+### Checking the engine against the original
+
+- The engine's interpreter writes the same kind of event log. A compare tool lines up an engine run with the
+  reference run of the same input and reports every difference in events, order and state; save games of both are
+  compared field by field.
+- Reference runs are kept as **test fixtures**: about 80 runs and 35 save states, with the event sequence and the
+  input but none of the game's content (drawn text is stored only as hashes). A sweep replays all of them on the
+  engine after each change and fails on any new difference; a separate check keeps the interpreter's output on the
+  whole database fixed.
+- The research (format notes, analysis of the exe, tools, fixtures) lives in a separate repository; nothing
+  game-derived enters this public fork.
+
+The work was done with AI assistance (Anthropic's Claude) for analysis, tooling and code, under human direction and
+review; commits note this with an `Assisted-by:` trailer, as ScummVM's [AI guidelines](AI-GUIDELINES.md) ask.
 
 ## License
 

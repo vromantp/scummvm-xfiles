@@ -22,30 +22,57 @@
 #ifndef NGI_INPUT_H
 #define NGI_INPUT_H
 
+#include "ngi/render.h"
+#include "ngi/vector2.h"
+
 namespace NGI {
 
 class Texture;
 class GameObject;
 class Scene;
+class XmlNode;
 
 void setInputDisabled(bool state);
 
-struct Cursor {
-	int pictureId;
-	Texture *picture;
-	int ofsX;
-	int ofsY;
-	int itemPictureOffsX;
-	int itemPictureOffsY;
-	int width;
-	int height;
+/** CCursor: the archive (Windows) members first, then the XML CURSOR (201509) */
+class Cursor {
+public:
+	int pictureId = 0;
+	Texture *picture = nullptr;
+	int ofsX = 0;
+	int ofsY = 0;
+	int itemPictureOffsX = 0;
+	int itemPictureOffsY = 0;
+	int width = 0;
+	int height = 0;
 
-	Cursor() { memset(this, 0, sizeof(*this)); }
+	Cursor() {}
+	/** CCursor::CCursor (F5150) */
+	explicit Cursor(const XmlNode &node);
+
+	/** CCursor::Init (F5258): finds the picture, starts the movement of "move" */
+	void init();
+	/** CCursor::Render (F52FC) */
+	void render(float x, float y);
+	/** CCursor::Load (F5498) and Unload (F54A8) */
+	uint load();
+	uint unload();
+	/** CCursor::Update (F54B8): true when the frame of the moving picture changed */
+	bool update(uint32 elapsed);
+
+	int _type = 0; // +0
+	GameObject *_object = nullptr; // +4: the picture
+	float _offsetX = 0; // +8
+	float _offsetY = 0; // +12
+	int _frame = -1; // +16: the frame of the movement, -1 without one
+	Common::String _sceneName; // +20
+	Common::String _objectName; // +24
+	Common::String _move; // +28
 };
 
 typedef Common::Array<Cursor *> CursorsArray;
 
-class CursorController {
+class CursorController : public RenderableObject {
 	//CObject obj;
 	int _flag;
 	int _inputFlags;
@@ -54,7 +81,6 @@ class CursorController {
 	int _field_14;
 	int _cursorId;
 	int _cursorIndex;
-	CursorsArray _cursorsArray;
 	Common::Rect _cursorBounds;
 	Texture *_cursorItemPicture;
 
@@ -76,7 +102,15 @@ public:
 	float _scaleY = 1.0f; // +124
 	float _offsetX = 0; // +128
 	float _offsetY = 0; // +132
+	/** +36 */
+	CursorsArray _cursorsArray;
 	Common::Array<GameObject *> _hitObjects; // +12: objects under the cursor, lowest z first
+	int _cursorType = 0; // +80
+	bool _pointerShown = true; // +116
+	Common::String _text; // +100: the text on the cursor
+	float _textOfsX = 0; // +104
+	float _textOfsY = 0; // +108
+	const class BitmapFont *_textFont = nullptr; // +112
 
  public:
 	CursorController();
@@ -87,8 +121,22 @@ public:
 	void setCursorMode(bool mode);
 
 	void render(int x, int y);
-	/** CCursorController::Render: draws the held object (no pointer images, no cursor text) */
+	/** CCursorController::Render: the held object, the pointer picture and the cursor text */
 	void render();
+	void renderObject() override { render(); }
+	/** CCursorController::SetText (F5622) */
+	void setText(const Common::String &text, float ofsX, float ofsY, const class BitmapFont *font);
+	/** CCursorController::Create (F5F88): a CURSOR child makes a CCursor */
+	void create(const XmlNode &node);
+	/** CCursorController::Init (F556C) */
+	void initPointers();
+	/** CCursorController::Load (F55FC) / Unload (F55D6): the pictures of the pointers */
+	uint load();
+	uint unload();
+	/** CCursorController::CalcCursorType (F5802) */
+	void calcCursorType();
+	/** CCursorController::Update (F5C6C) */
+	void update(uint32 elapsed);
 	void setCursor(int id);
 
 	void setObject(Texture *pic) { _cursorItemPicture = pic; }
@@ -98,6 +146,8 @@ public:
 	void onMouseMove(float x, float y);
 	/** CCursorController::RecalcCursorPos (F5718) */
 	void recalcCursorPos();
+	/** CCursorController::RecalcPos (F563E): the point of CGame::OnMouse* */
+	void recalcPos(int x, int y, float &gameX, float &gameY) const;
 	/** CCursorController::SetCursorPos (F5CA4): the OS pointer is not moved */
 	void setCursorPos(float x, float y);
 	void addCursorPos(float x, float y) { setCursorPos(_screenX + x, _screenY + y); }
@@ -107,7 +157,7 @@ public:
 	/** CCursorController::GetObjectId (F55CA): the id of the object in the cursor, 0 without one */
 	int getObjectId() const;
 	/** CCursorController::GetObjectPos (F55AA): the position of the object relative to the cursor */
-	Common::Point getObjectPos(const GameObject &object) const;
+	Vector2 getObjectPos(const GameObject &object) const;
 	/** CCursorController::AdjustCursor (F56FA) */
 	void adjustCursor(float offsetX, float offsetY, float scaleX, float scaleY);
 	/** CCursorController::RepopulateHitObjects (F5B1C): objects hit at the hot spot, lowest z first */
@@ -120,8 +170,8 @@ public:
 	int getInteractHitObjectId();
 	bool isObjectHit(const GameObject *object);
 	bool isObjectHit(int objectId);
-	/** CCursorController::IsObjectCopyHit (F5ED6): by the copy number */
-	bool isObjectCopyHit(int copyId);
+	/** CCursorController::IsObjectCopyHit (F5ED6): any copy of the object */
+	bool isObjectCopyHit(int objectId);
 };
 
 } // End of namespace NGI

@@ -27,7 +27,7 @@
 #include "ngi/input.h"
 
 #include "ngi/fullpipe/constants.h"
-#include "ngi/fullpipe/statemanager.h"
+#include "ngi/fullpipe/mobile/statemanager.h"
 
 namespace NGI {
 
@@ -35,7 +35,6 @@ void NGIEngine::initObjectStates() {
 	if (_stateManager) {
 		// CStateManager::CleanXml (SetStartStates): the 2015 start states, CLift::ResetButtons included
 		_stateManager->cleanXml();
-		setSwallowedEggsState(); // the Windows scene code of scene 3 takes the variables of the eggs here
 		return;
 	}
 

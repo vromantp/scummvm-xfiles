@@ -59,10 +59,10 @@ int scene28_updateCursor() {
 }
 
 void sceneHandler28_lift1ShowAfter() {
-	AniObject *ani = g_ngi->_currentScene->findAniObjectById(ANI_MAN_28, -1);
+	AniObject *ani = g_ngi->_currentScene->findAniObjectByCopy(ANI_MAN_28);
 
-	g_ngi->_aniMan->_statics = g_ngi->_aniMan->getStatic(ST_MAN_SIT|0x4000);
-	g_ngi->_aniMan->setPos(ani->_x + 7, ani->_y);
+	g_ngi->_aniMan->setCurStatics(g_ngi->_aniMan->getStatic(ST_MAN_SIT|0x4000));
+	g_ngi->_aniMan->setPos(ani->pivotX() + 7, ani->pivotY());
 	g_ngi->_aniMan->_z = ani->_z;
 	g_ngi->_aniMan->show1(-1, -1, -1, 0);
 }
@@ -188,10 +188,10 @@ void sceneHandler28_startWork1() {
 
 	g_ngi->_aniMan->hide();
 
-	AniObject *man = g_ngi->_currentScene->findAniObjectById(ANI_MAN_28, -1);
+	AniObject *man = g_ngi->_currentScene->findAniObjectByCopy(ANI_MAN_28);
 
-	man->_statics = man->getStatic(ST_MAN28_RIGHT);
-	man->setPos(g_ngi->_aniMan->_x, g_ngi->_aniMan->_y);
+	man->setCurStatics(man->getStatic(ST_MAN28_RIGHT));
+	man->setPos(g_ngi->_aniMan->pivotX(), g_ngi->_aniMan->pivotY());
 	man->_z = g_ngi->_aniMan->_z;
 	man->show1(-1, -1, -1, 0);
 
@@ -235,7 +235,7 @@ void sceneHandler28_lift6Start() {
 
 	g_ngi->_behaviorManager->enableAllQueuesForAni(g_ngi->_aniMan, 0);
 
-	AniObject *woman = g_ngi->_currentScene->findAniObjectById(ANI_TIOTIA, -1);
+	AniObject *woman = g_ngi->_currentScene->findAniObjectByCopy(ANI_TIOTIA);
 
 	if (woman && (woman->_flags & 4))
 		runQueue(QU_SC28_LIFT6_START2, 1);
@@ -259,9 +259,9 @@ void sceneHandler28_clickLift(int numLift) {
 	default: break;
 	}
 
-	if (abs(x - g_ngi->_aniMan->_x) > 1 || abs(472 - g_ngi->_aniMan->_y) > 1
-		|| g_ngi->_aniMan->_movement
-		|| g_ngi->_aniMan->_statics->_staticsId != ST_MAN_UP) {
+	if (abs(x - g_ngi->_aniMan->pivotX()) > 1 || abs(472 - g_ngi->_aniMan->pivotY()) > 1
+		|| g_ngi->_aniMan->currMovement()
+		|| g_ngi->_aniMan->currStatics()->_staticsId != ST_MAN_UP) {
 		debugC(2, kDebugSceneLogic, "scene28: clickLift: overwrite");
 
 		MessageQueue *mq = getCurrSceneSc2MotionController()->startMove(g_ngi->_aniMan, x, 472, 1, ST_MAN_UP);
@@ -433,7 +433,7 @@ int sceneHandler28(Command *cmd) {
 
 	case kMsgUpdate:
 		if (g_ngi->_aniMan2) {
-			int x = g_ngi->_aniMan2->_x;
+			int x = g_ngi->_aniMan2->pivotX();
 
 			if (x < g_ngi->_sceneRect.left + 200)
 				g_ngi->_currentScene->_x = x - 300 - g_ngi->_sceneRect.left;

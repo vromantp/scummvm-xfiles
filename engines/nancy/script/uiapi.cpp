@@ -27,6 +27,7 @@
 #include "engines/nancy/script/api.h"
 #include "engines/nancy/script/luabind.h"
 #include "engines/nancy/script/luastate.h"
+#include "engines/nancy/script/records.h"
 #include "engines/nancy/script/scenecontext.h"
 #include "engines/nancy/script/types.h"
 
@@ -45,7 +46,7 @@ namespace Script {
 // A description gets written out the way a chunk has it, and read by the panel
 // or control it is for.
 //
-// TODO: The textShadow field, the ways of arranging controls other than left to
+// TODO: The ways of arranging controls other than left to
 // right and right to left, and the events the controls don't send yet: mouseEnter,
 // mouseLeave, and enable and disable for a control of its own; only whole panels
 // send those.
@@ -55,6 +56,11 @@ static const char *const kPanelType = "ND.Panel";
 static const uint32 kDefaultColor = 0xFFFFFFFF;
 static const uint32 kDefaultDisabledColor = 0xC8808080;
 static const char *const kDefaultFontName = "UIFont";
+
+// A panel made by a scene is drawn among the records of that scene, at the
+// middle z, and behind the streams in front of it, e.g. the "Forgot password?"
+// popup of Nancy21 scene 4899
+static const double kScenePanelZ = 0.0;
 
 struct NamedValue {
 	const char *name;
@@ -335,7 +341,11 @@ static void writeElement(lua_State *L, int tableIndex, HorizontalAlignment defau
 	out.writeByte(wraps);
 
 	writeStateColors(L, tableIndex, "fontStates", true, out);
-	out.writeByte(0);
+
+	// Only the control's own table has it, so only its first element gets it
+	bool hasTextShadow = false;
+	readField(L, tableIndex, "textShadow", hasTextShadow);
+	out.writeByte(hasTextShadow);
 }
 
 void writeTextElement(lua_State *L, int tableIndex, const Common::String &fontName, bool isBold, uint32 color, Common::WriteStream &out) {
@@ -735,7 +745,15 @@ static int newPanel(lua_State *L, byte kind) {
 	// The panels have to go before the scripts they call into do
 	SceneContext *context = LuaState::getContext(L);
 	if (context) {
+		panel->setOwner(context);
 		context->setMakesUI();
+
+		if (!context->getStreamName().equalsIgnoreCase(State::SceneStreamManager::getUIStreamName())) {
+			// Like a record that is made, it goes after the ones of the same z
+			panel->setInViewport();
+			panel->setTieOrder(NancySceneState.getStreams().takeRecordOrder());
+			RecordGraphic::placeAmongRecords(*panel, kScenePanelZ, context->getZOffset());
+		}
 	}
 
 	*(UI::NDUI::Panel **)pushUserData(L, sizeof(UI::NDUI::Panel *), kPanelType) = panel;

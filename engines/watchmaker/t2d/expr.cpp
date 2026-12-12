@@ -45,6 +45,8 @@
 
 namespace Watchmaker {
 
+static constexpr char kPoundSymbol = (char)0xA3; // '£'
+
 // Random integer in [0, max], like the original's rand() % (max + 1).
 static int RandomInt(int max) {
 	if (max <= 0)
@@ -276,7 +278,7 @@ bool SilbRecon(char *Text, int tp, int LastVis, int NewSilb, int *CurrentSilb) {
 			if ((i != 0) && ((tp == TextLen) || ((tolower(Text[tp]) < 'a') || (tolower(Text[tp]) > 'z')))) Equal = TRUE;
 			break;
 
-		case (char)0xA3: // '£' // TODO: Create a proper constant for the Pound symbol.
+		case kPoundSymbol: // '£' 
 			if ((i == 0) && (tp > 0) && (Vocale(Text[tp - 1]))) Equal = TRUE;
 			if ((i != 0) && (Vocale(Text[tp]))) {
 				Equal = TRUE;
@@ -293,7 +295,7 @@ bool SilbRecon(char *Text, int tp, int LastVis, int NewSilb, int *CurrentSilb) {
 			break;
 
 		case '%':
-			if ((i == 0) && (tolower(Text[tp - 1]) >= 'a') && (tolower(Text[tp - 1]) <= 'z')) Equal = TRUE;
+			if ((i == 0) && (tp > 0) && (tolower(Text[tp - 1]) >= 'a') && (tolower(Text[tp - 1]) <= 'z')) Equal = TRUE;
 			if ((i != 0) && (tolower(Text[tp]) >= 'a') && (tolower(Text[tp]) <= 'z')) {
 				Equal = TRUE;
 				tp++;

@@ -46,6 +46,13 @@ namespace NGI {
 #define ANI_SC_TUTORIAL_ARROW 11025
 #define MV_SC_TUTORIAL_ARROW 11027
 #define ANI_MARK_CATALOG 23285
+#define PIC_CATALOG_UNLOCK_1 23286
+#define PIC_CATALOG_EMPTY_AVATAR 23405
+#define ST_MARK_CATALOG 23486
+#define QU_MARK_CATALOG 23488
+#define ST_MARK_CATALOG_BACK 23506
+#define SND_CMN_078 28080
+#define SND_CMN_081 23264
 #define SND_CMN_082 23540
 #define ANI_REACT 23132
 #define ST_REACT 23133
@@ -56,6 +63,9 @@ namespace NGI {
 #define PIC_ARROW_RED 23237
 #define PIC_ARROW_CHAPTER_PRESS 23404
 #define PIC_ACHIEVEMENTS_BGR 23408 // Android: the banner of an achievement
+#define PIC_ACHIEVEMENT_0 23451 // Android: the icon of an achievement that is not reached
+#define PIC_SC_ACHIEVEMENTS_FB_ICON 23470 // Android
+#define PIC_SC_ACHIEVEMENT_FB_ICON 23473 // Android
 #define MOV_ARROW_UP 23236
 #define MOV_ARROW_CHAPTER 23403
 #define SND_CMN_080 23238
@@ -236,6 +246,14 @@ namespace NGI {
 #define PIC_MAP_H37 5391
 #define PIC_MAP_H38 5392
 #define PIC_TTL_CREDITS 5172
+#define PIC_TTL_CREDITS_1 23005 // Android
+#define PIC_TTL_CREDITS_2 23006 // Android
+#define PIC_TTL_CREDITS_3 23510 // Android
+#define PIC_SC_TITLES_BGR_DN 63274 // Android
+#define PIC_SC_TITLES_BGR_DN_IOS 28113 // Android
+#define PIC_SC_TITLES_BGR_UP 23527 // Android
+#define PIC_SC_TITLES_BGR_UPFB 23528 // Android
+#define QU_TTL_EXIT 28071 // Android
 #define QU_INTR_STARTINTRO 5133
 #define SC_1 301
 #define SC_2 302
@@ -275,9 +293,18 @@ namespace NGI {
 #define SC_36 2070
 #define SC_37 2071
 #define SC_38 2072
+#define SC_ACHIEVEMENTS 23452 // Android
+#define SC_ACHIEVEMENT 23460 // Android
 #define SC_HELP 10002 // Android
 #define SC_LIFT 10003 // Android
 #define SC_NOTEBOOK 10005 // Android
+#define SC_CATALOG 10008 // Android
+#define SC_SAVELOAD 10000 // Android
+#define SC_YESNO 10001 // Android
+#define SC_TEST 903 // Android
+#define SC_REVIEW 10007 // Android
+#define SC_FB_FRIENDS 10010 // Android
+#define SC_INFO 10011 // Android
 #define SC_CHAPTER 10006 // Android
 #define SC_TUTORIAL 11000 // Android
 #define SC_COMMON 321
@@ -292,6 +319,7 @@ namespace NGI {
 #define SC_LDR 635
 #define SC_MAINMENU 4620
 #define SC_MAP 5222
+#define SC_SPLASH 2 // Android
 #define SC_TITLES 5166
 #define SND_CMN_015 3139
 #define SND_CMN_031 3516
@@ -1720,17 +1748,22 @@ namespace NGI {
 
 // Final scene
 #define ANI_FIN_COIN 5014
+#define ANI_FN3_HAND3 5036 // Android
 #define MSG_FIN_ENDFINAL 5109
 #define MSG_FIN_GOTO2 5024
 #define MSG_FIN_GOTO3 5071
 #define MSG_FIN_GOTO4 5075
 #define MSG_FIN_STARTFINAL 5025
 #define MSG_FN4_STARTMUSIC 5356
+#define MV_FNHND3_SHOWHMR 5040 // Android
 #define QU_FIN1_FALLCOIN 5018
 #define QU_FIN1_TAKECOIN 5023
 #define QU_FN2_DOFINAL 5066
 #define QU_FN3_DOFINAL 5072
 #define QU_FN4_DOFINAL 5108
+#define SND_FIN_032 5107 // Android
+#define SND_MUS_16 63293 // Android
+#define SND_MUS_17 63294 // Android
 #define ST_FCN_NORM 5017
 
 // Debug scene
@@ -1775,6 +1808,7 @@ namespace NGI {
 #define PIC_SCD_38 2228
 #define PIC_SCD_FIN 5026
 #define PIC_SCD_SEL 734
+#define PIC_SCD_BGR 63224 // Android
 
 } // End of namespace NGI
 
@@ -1904,9 +1938,126 @@ namespace NGI {
 #define TrubaLeft_fin 23274
 #define SC_CONFIRMATION 23496
 #define SC_OPTIONS 10009
+#define PIC_OPT_BGR 23514 // Android
+#define PIC_OPT_BGR_IOS 28116 // Android
 
 // Android: names of obj.h that the ported controllers use
 #define QU_EGTR_FATASK 5334
 #define PIC_SC3_CLOUD_1 23509
+
+// Android: names of obj.h that the ported controllers use
+#define QU_HGN_OPENLUKE 824
+
+// Android: names of obj.h that the ported controllers use
+#define PIC_GUM_SEL 28048
+
+// Android: names of obj.h that the ported controllers use
+#define ANI_SLONIK 827
+
+// Android: names of obj.h that the ported controllers use
+#define QU_SC16_BOYDRINK 1353
+#define QU_SC16_FALLMUG 28049
+#define PIC_MUG_SEL 28051
+#define ANI_SC16_TUMBA 28052
+#define QU_SC16_GIRLDRINK 63314
+#define ST_GRL_POPA 3277
+
+// Android: names of obj.h that the ported controllers use
+#define ANI_CLEANERS 1767
+#define ST_CLN_STAND 1769
+#define ANI_HAMMER38 2194
+
+// Android: names of obj.h that the ported controllers use
+#define ANI_STOOL_20 2463
+
+// Android: names of obj.h that the ported controllers use
+#define PIC_SC24_LADDERD 1826
+
+// Android: names of obj.h that the ported controllers use
+#define PIC_SC31_DTRUBA 2441
+
+// Android: names of obj.h that the ported controllers use
+#define ST_LEG_DOWN3 2337
+
+// Android: names of obj.h that the ported controllers use
+#define ST_BTN_UP 600
+#define ANI_FIREFIGHTER 2229
+#define PIC_HELP_9_01 23231
+#define PIC_HELP_8_01 23226
+#define PIC_KADKA_SEL 28044
+#define MV_MAN32_POUR 2413
+#define MV_MAN32_SPIN 2403
+
+// Android: names of obj.h that the ported controllers use
+#define ST_LFT28_CLOSED 4240
+#define ST_LFT28_OPEN 4241
+#define QU_WMN_SHOWBEFORE 3450
+#define QU_SC28_ENTERWMN 3451
+#define QU_SC28_WORKINSIDE 3449
+#define QU_SC28_WMN_END 3453
+#define QU_SC28_LIFT1_END 4257
+#define QU_SC28_LIFT0_FINISH 28012
+#define ANI_BIGHEAD 4938
+#define ANI_WOMAN_28 3439
+#define ANI_INV_POT 986
+#define PIC_POT_SEL 28050
+#define PIC_HELP_7_01 23223
+#define SND_MUS_28 63305
+#define SND_MUS_5 63282
+
+// Android: names of obj.h that the ported controllers use
+#define ST_MUG33_FALL 28021
+#define QU_SC33_MUGFALL 28023
+#define ANI_SC33_TUMBA 28066
+#define ST_SC33_TUMBA_STATE1 28067
+
+// Android: names of obj.h that the ported controllers use
+#define PIC_INV_STOOL 1785
+#define PIC_INV_BOX 866
+
+// Android: names of obj.h that the ported controllers use
+#define ANI_BOARD_34 2506
+#define ST_BRD34_RIGHT 2509
+
+// Android: names of obj.h that the ported controllers use
+#define ST_BOY18_FLYFROM 1479
+#define ST_GRL18_FLYFROM 1486
+#define ST_MAN18_JUMP 1512
+#define ENT_SC19_LADDER2 20006
+#define ENT_SC18_UPRIGHT 23002
+#define PIC_SC18_BIGWHEEL 23007
+#define PIC_SC19_BIGWHEEL 23008
+#define ANI_SC18_BOARD 28063
+#define ST_SC18_BOARD_STATE1 28064
+#define ST_CDI_SUGAR 1532
+
+// Android: names of obj.h that the ported controllers use
+#define PIC_INV_BOARD 1245
+#define PIC_INV_BROOM 1783
+#define PIC_INV_SWAB 1923
+#define PIC_INV_LOPAT 1924
+#define PIC_HELP_6_01 23220
+#define SND_MUS_2 63279
+
+// Android: names of obj.h that the ported controllers use
+#define ST_LUK23_CLOSED 1815
+#define SC_23_MINI 10004
+#define GD_SC23_MINI 23126
+
+// Android: names of obj.h that the ported controllers use
+#define PIC_23M_BGR 23090
+#define ANI_23M_BUTTON 23113
+#define MV_23M_BUTTON 23115
+#define ANI_23M_CALENDWHEEL 23116
+#define ST_23M_CND_0 23093
+#define ST_23M_CND_1 23094
+#define ST_23M_CND_2 23095
+#define ST_23M_CND_3 23096
+#define ST_23M_CND_4 23097
+#define ST_23M_CND_5 23098
+#define ST_23M_CND_6 23099
+#define ST_23M_CND_7 23100
+#define ST_23M_CND_8 23101
+#define ST_23M_CND_9 23102
 
 #endif /* NGI_CONSTANTS_H */

@@ -73,6 +73,7 @@ const RunawayItemAction kRestoredItemActions[] = {
 	{kMuseumLaboratory, 6, 7, 25, 0}, // Discard the battery in the wastepaper basket.
 	{kMuseumLaboratory, 9, 7, 12, 0}, // Discard the varnish in the wastepaper basket.
 	{kMuseumLaboratory, 9, 12, 26, 0}, // Return the varnish to the briefcase.
+	{kMuseumHall, 13, 10, 325}, // Use Willy's business card with the telephone.
 	{6190, 20, 4, 27, 0}, // Return the ancient stapler to the bank shelves.
 	{8220, 22, 9, 324}, // Offer tobacco leaves to Oscar outside the sheriff's office.
 };
@@ -431,19 +432,19 @@ void RunawayRoomScene::walkTo(Common::Point target, byte facing, bool scripted, 
 		findWalkPath(target);
 	}
 	_arrivalFacing = facing;
-	Common::Array<float> scales;
 	const Common::Point position = _position;
-	scales.push_back(actorWalkScale());
+	const float startScale = actorWalkScale();
 	// Sample each waypoint with the room's perspective calculation.
-	for (uint i = 0; i < _walkPath.points().size(); ++i) {
-		_position = _walkPath.points()[i];
-		scales.push_back(actorWalkScale());
+	for (RunawayWalkWaypoint &waypoint : _walkPath.waypoints()) {
+		adjustWalkWaypoint(_position, waypoint);
+		_position = waypoint.position;
+		waypoint.scale = actorWalkScale();
 	}
 	_position = position;
-	_walkPath.start(_facing, facing, scales, _game == kRunawayMuseumDemo, stop);
+	_walkPath.start(_facing, facing, startScale, _game == kRunawayMuseumDemo, stop);
 	const byte cursor = actionCursor(_pendingHotspot);
 	if (!stop && !_pendingItem && cursor >= 4 && cursor <= 7 &&
-			_walkPath.isSingleStep() && _walkPath.points()[0] == target) {
+			_walkPath.isSingleStep() && _walkPath.waypoints()[0].position == target) {
 		// WORKAROUND: The original can turn Brian back toward an exit's
 		// exact approach pixel for a single movement cel. He is close enough.
 		debugC(1, kDebugPath, "Runaway room %u: already at exit %u, keeping (%d,%d)",
@@ -1011,8 +1012,9 @@ int RunawayRoomScene::sceneViewportYOffset() const {
 void RunawayRoomScene::update(uint32 now, int scrollDirection, bool inventoryOpen) {
 	_now = now;
 	if (inventoryOpen || _inventoryOpen) {
-		_idleHead.pause(now - _lastUpdate);
-		_idleBody.pause(now - _lastUpdate);
+		// Native 0x412740 restarts the idle timer on leaving the inventory.
+		_idleHead.reset(now);
+		_idleBody.reset(now);
 		_headMovement.pause(now - _lastUpdate);
 	}
 	_inventoryOpen = inventoryOpen;

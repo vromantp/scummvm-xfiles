@@ -32,7 +32,7 @@
 			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// English GOG release, with Bink movies.
@@ -44,7 +44,31 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
+		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
+	},
+	// English CD release
+	{
+		"runaway",
+		"CD",
+		AD_ENTRY3s("data1.hdr", "2e59c0d6f67cf9ae0749a26de6818c75", 14311,
+			"data2.ps", "8aa07584175fc9d28c1aff5fa5f93a5f", 7340291,
+			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
+		Common::EN_ANY,
+		Common::kPlatformWindows,
+		ADGF_TESTING,
+		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
+	},
+	// English DVD release, with Bink movies
+	{
+		"runaway",
+		"DVD",
+		AD_ENTRY3s("data1.hdr", "e203b65d5b5f10fedb745ae6fa1dfa38", 14414,
+			"data2.ps", "8aa07584175fc9d28c1aff5fa5f93a5f", 7340291,
+			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
+		Common::EN_ANY,
+		Common::kPlatformWindows,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// Spanish DVD release, with Bink movies.
@@ -56,7 +80,32 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::ES_ESP,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
+		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
+	},
+	// Steam release with the Spanish text/voice restoration patch applied
+	// (Steam Community guide id=2859508183).
+	{
+		"runaway",
+		"Steam (Spanish patch)",
+		AD_ENTRY3s("RESOURCE.000", "0e4b508403afbd5241ff017cc1f7b665", 110312901,
+			"RESOURCE.003", "8aa07584175fc9d28c1aff5fa5f93a5f", 7340291,
+			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
+		Common::ES_ESP,
+		Common::kPlatformWindows,
+		ADGF_TESTING,
+		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
+	},
+	// Spanish FX DVD release; the free FX digital release from 2020 has the same files (bug #17528).
+	{
+		"runaway",
+		"DVD",
+		AD_ENTRY3s("RESOURCE.000", "0abe6feb35ca8730ae2b856d250f474e", 110312901,
+			"RESOURCE.003", "8aa07584175fc9d28c1aff5fa5f93a5f", 7340291,
+			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
+		Common::ES_ESP,
+		Common::kPlatformWindows,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// French DVD release, run directly from the disc. RESOURCE.003 is data2.ps;
@@ -69,7 +118,7 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::FR_FRA,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// The same French DVD release, already installed.
@@ -81,7 +130,7 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::FR_FRA,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// German Special Edition DVD, run directly from the disc.
@@ -93,7 +142,7 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::DE_DEU,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// Polish retail CD release.
@@ -105,7 +154,7 @@
 			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
 		Common::PL_POL,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// Czech release distributed on the SCORE 136 DVD.
@@ -117,7 +166,7 @@
 			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
 		Common::CS_CZE,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// Italian FX DVD release, with its cabinet resources extracted.
@@ -129,7 +178,7 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::IT_ITA,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// Hungarian DVD release, with Bink movies.
@@ -141,7 +190,7 @@
 			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
 		Common::HU_HUN,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// Hungarian DVD, read directly from the InstallShield cabinets.
@@ -152,6 +201,30 @@
 			"data2.ps", "8aa07584175fc9d28c1aff5fa5f93a5f", 7340291,
 			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
 		Common::HU_HUN,
+		Common::kPlatformWindows,
+		ADGF_TESTING,
+		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
+	},
+	// Dutch three-CD release. The interface uses English until the original captions are available.
+	{
+		"runaway",
+		"CD",
+		AD_ENTRY3s("RESOURCE.000", "561611dddd286d8d6c14b3b6d9aaf209", 110900644,
+			"RESOURCE.003", "8aa07584175fc9d28c1aff5fa5f93a5f", 7340291,
+			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
+		Common::NL_NLD,
+		Common::kPlatformWindows,
+		ADGF_UNSTABLE,
+		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
+	},
+	// The same Dutch release, read directly from the InstallShield cabinets.
+	{
+		"runaway",
+		"CD",
+		AD_ENTRY3s("data1.hdr", "6c28b1cc7f06d8ee32a25187d25b4ba9", 14366,
+			"data2.ps", "8aa07584175fc9d28c1aff5fa5f93a5f", 7340291,
+			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
+		Common::NL_NLD,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
@@ -165,7 +238,7 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::FR_FRA,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// French CD release, read directly from the InstallShield cabinets.
@@ -177,7 +250,7 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::FR_FRA,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// German CD release.
@@ -189,7 +262,7 @@
 			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
 		Common::DE_DEU,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// German CD release, read directly from the InstallShield cabinets.
@@ -201,7 +274,7 @@
 			"RESOURCE.B02", "088b730c4be3dfb4ac7c38e1fc215ef7", 8161628),
 		Common::DE_DEU,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// German Special Edition DVD with its cabinet resources extracted.
@@ -213,7 +286,7 @@
 			"RESOURCE.B02", "486eace90c76d8772d751a879466cc39", 8352653),
 		Common::DE_DEU,
 		Common::kPlatformWindows,
-		ADGF_UNSTABLE,
+		ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// English museum demo (2000), with TM2A movies and text-only dialogue.
@@ -225,7 +298,7 @@
 			"RESOURCE.000", "f1690b1de499e0555498173ad7916415", 3662162),
 		Common::EN_ANY,
 		Common::kPlatformWindows,
-		ADGF_DEMO | ADGF_UNSTABLE | GF_RUNAWAY_MUSEUM_DEMO,
+		ADGF_DEMO | ADGF_TESTING | GF_RUNAWAY_MUSEUM_DEMO,
 		GUIO3(GUIO_NOMIDI, GUIO_NOSPEECH, GAMEOPTION_RESTORED_CONTENT)
 	},
 	// Spanish chapter-three demo (July 2001 build, Micromania 80).
@@ -237,7 +310,7 @@
 			"RESOURCE.000", "231c7a354e1452246c89d816f8df4833", 34789119),
 		Common::ES_ESP,
 		Common::kPlatformWindows,
-		ADGF_DEMO | ADGF_UNSTABLE,
+		ADGF_DEMO | ADGF_TESTING,
 		GUIO1(GUIO_NOMIDI)
 	},
 	// German Runaway demo, starting in the shack (scene 5030).
@@ -249,7 +322,7 @@
 			"RESOURCE.000", "3ccd0619e1475efd4f1212b92db25843", 38045367),
 		Common::DE_DEU,
 		Common::kPlatformWindows,
-		ADGF_DEMO | ADGF_UNSTABLE,
+		ADGF_DEMO | ADGF_TESTING,
 		GUIO1(GUIO_NOMIDI)
 	},
 	// French Runaway demo (February 2003 build), also starting in scene 5030.
@@ -261,7 +334,7 @@
 			"RESOURCE.000", "16d32881d3f34fdf0da3c03c31f8f1ba", 35512149),
 		Common::FR_FRA,
 		Common::kPlatformWindows,
-		ADGF_DEMO | ADGF_UNSTABLE,
+		ADGF_DEMO | ADGF_TESTING,
 		GUIO2(GUIO_NOMIDI, GAMEOPTION_RESTORED_CONTENT)
 	},
 

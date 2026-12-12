@@ -2,28 +2,44 @@ MODULE := engines/ngi
 
 MODULE_OBJS = \
 	anihandler.o \
+	basesettings.o \
 	behavior.o \
 	console.o \
+	debugger.o \
 	determinism.o \
+	dialogcontroller.o \
 	fader.o \
 	font.o \
 	gameloader.o \
 	gfx.o \
+	gobject.o \
 	guimanager.o \
+	guitextfield.o \
 	init.o \
 	input.o \
 	interaction.o \
 	inventory.o \
 	messagehandlers.o \
+	messagequeuebuilder.o \
 	messages.o \
 	metaengine.o \
 	modal.o \
 	motion.o \
+	movetoinfo.o \
+	movieplayer.o \
 	ngi.o \
 	ngiarchive.o \
+	objectbuilder.o \
+	pathmanager.o \
+	physdraw.o \
+	physgeom.o \
 	physics.o \
+	physjoint.o \
 	preloadmanager.o \
 	region.o \
+	render.o \
+	saveext.o \
+	savefiles.o \
 	scene.o \
 	scenecontroller.o \
 	sceneobjects.o \
@@ -34,6 +50,7 @@ MODULE_OBJS = \
 	utils.o \
 	xmlnode.o \
 	xmlproject.o \
+	xmlwriter.o \
 	zcontroller.o \
 	box2d/Collision/Shapes/b2ChainShape.o \
 	box2d/Collision/Shapes/b2CircleShape.o \
@@ -80,40 +97,95 @@ MODULE_OBJS = \
 	box2d/Dynamics/b2World.o \
 	box2d/Dynamics/b2WorldCallbacks.o \
 	box2d/Rope/b2Rope.o \
+	debugger/frametimes.o \
+	debugger/loaddump.o \
+	debugger/physicstest.o \
 	debugger/testmode.o \
-	fullpipe/achievements.o \
-	fullpipe/arcadeinterface.o \
-	fullpipe/chaptercontroller.o \
-	fullpipe/chaptermanager.o \
-	fullpipe/controllerhelpers.o \
-	fullpipe/exitmanager.o \
+	debugger/xmlcheck.o \
 	fullpipe/floaters.o \
-	fullpipe/fpcontroller.o \
-	fullpipe/fpguicontroller.o \
-	fullpipe/help.o \
-	fullpipe/hintmanager.o \
-	fullpipe/inventorycontroller.o \
 	fullpipe/lift.o \
-	fullpipe/liftcontroller.o \
-	fullpipe/mainmenucontroller.o \
-	fullpipe/map.o \
-	fullpipe/mapwindowcontroller.o \
-	fullpipe/noactionlogger.o \
-	fullpipe/notebook.o \
-	fullpipe/objhelper.o \
-	fullpipe/sc01controller.o \
-	fullpipe/sc02controller.o \
-	fullpipe/sc03controller.o \
-	fullpipe/sc04controller.o \
-	fullpipe/sc06controller.o \
-	fullpipe/sc08controller.o \
-	fullpipe/sc09controller.o \
-	fullpipe/sc11controller.o \
-	fullpipe/sc14controller.o \
-	fullpipe/sc17controller.o \
-	fullpipe/sc27controller.o \
-	fullpipe/sc29controller.o \
-	fullpipe/sc38controller.o \
+	fullpipe/mobile/achievementcontroller.o \
+	fullpipe/mobile/achievements.o \
+	fullpipe/mobile/achievementscontroller.o \
+	fullpipe/mobile/achievementspage.o \
+	fullpipe/mobile/arcadeinterface.o \
+	fullpipe/mobile/catalog.o \
+	fullpipe/mobile/chaptercontroller.o \
+	fullpipe/mobile/chaptermanager.o \
+	fullpipe/mobile/confirmationdlg.o \
+	fullpipe/mobile/controllerhelpers.o \
+	fullpipe/mobile/creditscontroller.o \
+	fullpipe/mobile/debugcontroller.o \
+	fullpipe/mobile/exitmanager.o \
+	fullpipe/mobile/finalflic.o \
+	fullpipe/mobile/fpcontroller.o \
+	fullpipe/mobile/fpguicontroller.o \
+	fullpipe/mobile/fpobjectbuilder.o \
+	fullpipe/mobile/help.o \
+	fullpipe/mobile/helpwindow.o \
+	fullpipe/mobile/highlight.o \
+	fullpipe/mobile/hintmanager.o \
+	fullpipe/mobile/hypertext.o \
+	fullpipe/mobile/introcontroller.o \
+	fullpipe/mobile/inventorycontroller.o \
+	fullpipe/mobile/liftcontroller.o \
+	fullpipe/mobile/mainmenucontroller.o \
+	fullpipe/mobile/map.o \
+	fullpipe/mobile/mapwindowcontroller.o \
+	fullpipe/mobile/noactionlogger.o \
+	fullpipe/mobile/notebook.o \
+	fullpipe/mobile/objhelper.o \
+	fullpipe/mobile/platformservices.o \
+	fullpipe/mobile/savesections.o \
+	fullpipe/mobile/sc01controller.o \
+	fullpipe/mobile/sc02controller.o \
+	fullpipe/mobile/sc03controller.o \
+	fullpipe/mobile/sc04controller.o \
+	fullpipe/mobile/sc05controller.o \
+	fullpipe/mobile/sc06controller.o \
+	fullpipe/mobile/sc07controller.o \
+	fullpipe/mobile/sc08controller.o \
+	fullpipe/mobile/sc09controller.o \
+	fullpipe/mobile/sc10controller.o \
+	fullpipe/mobile/sc11controller.o \
+	fullpipe/mobile/sc12controller.o \
+	fullpipe/mobile/sc13controller.o \
+	fullpipe/mobile/sc14controller.o \
+	fullpipe/mobile/sc15controller.o \
+	fullpipe/mobile/sc16controller.o \
+	fullpipe/mobile/sc17controller.o \
+	fullpipe/mobile/sc18controller.o \
+	fullpipe/mobile/sc19controller.o \
+	fullpipe/mobile/sc20controller.o \
+	fullpipe/mobile/sc21controller.o \
+	fullpipe/mobile/sc22controller.o \
+	fullpipe/mobile/sc23controller.o \
+	fullpipe/mobile/sc24controller.o \
+	fullpipe/mobile/sc25controller.o \
+	fullpipe/mobile/sc26controller.o \
+	fullpipe/mobile/sc27controller.o \
+	fullpipe/mobile/sc28controller.o \
+	fullpipe/mobile/sc29controller.o \
+	fullpipe/mobile/sc30controller.o \
+	fullpipe/mobile/sc31controller.o \
+	fullpipe/mobile/sc32controller.o \
+	fullpipe/mobile/sc33controller.o \
+	fullpipe/mobile/sc34controller.o \
+	fullpipe/mobile/sc35controller.o \
+	fullpipe/mobile/sc36controller.o \
+	fullpipe/mobile/sc37controller.o \
+	fullpipe/mobile/sc38controller.o \
+	fullpipe/mobile/scenecontrollers.o \
+	fullpipe/mobile/scfinalcontroller.o \
+	fullpipe/mobile/scoptionscontroller.o \
+	fullpipe/mobile/settings.o \
+	fullpipe/mobile/splashscreen.o \
+	fullpipe/mobile/statemanager.o \
+	fullpipe/mobile/taskmanager.o \
+	fullpipe/mobile/tremble.o \
+	fullpipe/mobile/tutorialcontroller.o \
+	fullpipe/mobile/tutorialmanager.o \
+	fullpipe/mobile/waitscreen.o \
 	fullpipe/scene01.o \
 	fullpipe/scene02.o \
 	fullpipe/scene03.o \
@@ -155,14 +227,7 @@ MODULE_OBJS = \
 	fullpipe/sceneFinal.o \
 	fullpipe/sceneIntro.o \
 	fullpipe/sceneIntroDemo.o \
-	fullpipe/scenecontrollers.o \
-	fullpipe/scenes.o \
-	fullpipe/statemanager.o \
-	fullpipe/taskmanager.o \
-	fullpipe/tremble.o \
-	fullpipe/tutorialcontroller.o \
-	fullpipe/tutorialmanager.o \
-	fullpipe/waitscreen.o
+	fullpipe/scenes.o
 
 ifdef USE_IMGUI
 MODULE_OBJS += \

@@ -37,15 +37,12 @@ struct WalkingBearder;
 
 int defaultUpdateCursor();
 class BaseModalObject;
-void sceneController_initInventory();
 class Chapter;
 
 int sceneIntro_updateCursor();
 void sceneIntro_initScene(Scene *sc);
 void sceneIntro_initMan(Scene &scene);
-bool sceneIntro_updateAndroid(uint32 elapsed, byte &brightness);
 void sceneIntro_end();
-void sceneIntro_initGui(Scene &first, Scene &second, int width);
 int sceneHandlerIntro(Command *cmd);
 
 int sceneIntroDemo_updateCursor();
@@ -71,6 +68,7 @@ bool scene04_click(Common::Point pos);
 /** CSc04Controller::SkipArcade */
 void scene04_skipArcade();
 void scene04_initScene(Scene *sc);
+void scene04_readSettingsXml();
 int sceneHandler04(Command *cmd);
 
 void scene05_initScene(Scene *sc);

@@ -22,11 +22,14 @@
 #include "common/debug.h"
 
 #include "ngi/ngi.h"
+#include "ngi/input.h"
+#include "ngi/objects.h"
 #include "ngi/preloadmanager.h"
 #include "ngi/scene.h"
 #include "ngi/scenecontroller.h"
 #include "ngi/font.h"
 #include "ngi/statics.h"
+#include "ngi/xmlnode.h"
 
 namespace NGI {
 
@@ -48,6 +51,19 @@ bool PreloadManager::addItem(uint sceneId, uint aniId, uint movementId) {
 	item.movementId = movementId;
 	_items.push_back(item);
 	return true;
+}
+
+// CPreloadManager::AddItems (11AB0C)
+void PreloadManager::addItems(Scene *scene, const XmlNode &node) {
+	const ObjectIdList &ids = g_ngi->_gameProject->_objectIds;
+
+	for (uint i = 0; i < node.childCount(); i++) {
+		if (node[i].name() != "ITEM")
+			continue;
+		const uint aniId = ids.find(node[i].attrStr("ani", ""));
+		const uint movementId = ids.find(node[i].attrStr("move", ""));
+		addItem(scene->_sceneId, aniId, movementId);
+	}
 }
 
 // CPreloadManager::PushToPreload (11AC60)
@@ -190,7 +206,7 @@ void PreloadManager::popScene() {
 
 // CPreloadManager::StartGame (11ADDC)
 void PreloadManager::startGame() {
-	warning("STUB/untested: CCursorController::Load: the cursors are pictures of the inventory scene, they are loaded with it");
+	g_ngi->_inputController->load();
 	loadInventory();
 }
 
@@ -216,7 +232,7 @@ void PreloadManager::loadAll() {
 		if (scene->_controller)
 			scene->_controller->onResetRender();
 	}
-	warning("STUB/untested: CCursorController::Load: the cursors are pictures of the inventory scene, they are loaded with it");
+	g_ngi->_inputController->load();
 	loadInventory();
 }
 
@@ -238,7 +254,7 @@ void PreloadManager::unloadAll() {
 		if (scene->_controller)
 			scene->_controller->onLostDevice();
 	}
-	warning("STUB/untested: CCursorController::Unload: the cursors are pictures of the inventory scene, they are unloaded with it");
+	g_ngi->_inputController->unload();
 	unloadInventory();
 	unloadFonts();
 }
@@ -256,11 +272,11 @@ void PreloadManager::unloadInventory() {
 
 // CPreloadManager::LoadFonts (11A590) and UnloadFonts (11A5AC)
 void PreloadManager::loadFonts() {
-	warning("STUB/untested: CFontController::Load: the fonts are loaded when they are first used and kept");
+	_fonts += g_ngi->loadFonts();
 }
 
 void PreloadManager::unloadFonts() {
-	warning("STUB/untested: CFontController::Unload: the fonts are loaded when they are first used and kept");
+	warning("STUB/untested: CFontController::Unload: the fonts stay loaded");
 }
 
 // CPreloadManager::LoadRoamings (11A5C8)
@@ -270,8 +286,8 @@ void PreloadManager::loadRoamings() {
 
 // CPreloadManager::Render (11A238)
 void PreloadManager::render(Graphics::ManagedSurface &target, const BitmapFont &font) const {
-	const float million = 1000000.0f;
-	const float all = (float)(_fonts + _pictures + _anis + _roamings + _moves + _preloaded);
+	const double million = 1000000.0;
+	const float all = _fonts + _pictures + _anis + _roamings + _moves + _preloaded;
 	const Common::String lines[] = {
 		Common::String::format("Fonts: %f", _fonts / million),
 		Common::String::format("Pictures: %f", _pictures / million),
@@ -284,7 +300,7 @@ void PreloadManager::render(Graphics::ManagedSurface &target, const BitmapFont &
 	};
 	float y = 130.0f;
 	for (const Common::String &line : lines) {
-		font.print(target, line, 200.0f, y, 400.0f, 20.0f, BitmapFont::kAlignLeft, BitmapFont::kVerticalTop);
+		font.print(target, line, XmlColor(), 200.0f, y, 0);
 		y += y < 270.0f ? 20.0f : 0.0f;
 	}
 }

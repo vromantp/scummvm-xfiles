@@ -36,12 +36,12 @@
 namespace NGI {
 
 void scene22_initScene(Scene *sc) {
-	g_vars->scene22_bag = sc->findAniObjectById(ANI_MESHOK, -1);
+	g_vars->scene22_bag = sc->findAniObjectByCopy(ANI_MESHOK);
 
 	Scene *oldsc = g_ngi->_currentScene;
 	g_ngi->_currentScene = sc;
 
-	g_vars->scene22_giraffeMiddle = sc->findAniObjectById(ANI_GIRAFFE_MIDDLE, -1);
+	g_vars->scene22_giraffeMiddle = sc->findAniObjectByCopy(ANI_GIRAFFE_MIDDLE);
 	g_vars->scene22_dudeIsOnStool = false;
 	g_vars->scene22_interactionIsDisabled = false;
 	g_vars->scene22_craneIsOut = true;
@@ -104,11 +104,11 @@ void sceneHandler22_showStool() {
 }
 
 void sceneHandler22_hideStool() {
-	g_ngi->_currentScene->findAniObjectById(ANI_TABURETTE, -1)->hide();
+	g_ngi->_currentScene->findAniObjectByCopy(ANI_TABURETTE)->hide();
 }
 
 void sceneHandler22_onHandleDown() {
-	if (g_vars->scene22_bag->_statics->_staticsId == ST_MSH_SIT) {
+	if (g_vars->scene22_bag->currStatics()->_staticsId == ST_MSH_SIT) {
 		runQueue(QU_MSH_CRANEOUT, 1);
 		g_vars->scene22_interactionIsDisabled = false;
 	} else {
@@ -166,8 +166,8 @@ void sceneHandler22_stoolLogic(Command *cmd) {
 
 	if (g_ngi->_aniMan->isIdle() && !(g_ngi->_aniMan->_flags & 0x100)) {
 		if (cmd->_param == ANI_INV_STOOL) {
-			if (abs(841 - g_ngi->_aniMan->_x) <= 1) {
-				if (abs(449 - g_ngi->_aniMan->_y) <= 1) {
+			if (abs(841 - g_ngi->_aniMan->pivotX()) <= 1) {
+				if (abs(449 - g_ngi->_aniMan->pivotY()) <= 1) {
 					runQueue(QU_SC22_PUTSTOOL, 1);
 					g_vars->scene22_interactionIsDisabled = true;
 
@@ -178,10 +178,10 @@ void sceneHandler22_stoolLogic(Command *cmd) {
 		}
 
 		if (cmd->_param == ANI_INV_BOX) {
-			ani = g_ngi->_currentScene->findAniObjectById(ANI_TABURETTE, -1);
+			ani = g_ngi->_currentScene->findAniObjectByCopy(ANI_TABURETTE);
 			if (!ani || !(ani->_flags & 4)) {
-				if (abs(841 - g_ngi->_aniMan->_x) <= 1) {
-					if (abs(449 - g_ngi->_aniMan->_y) <= 1) {
+				if (abs(841 - g_ngi->_aniMan->pivotX()) <= 1) {
+					if (abs(449 - g_ngi->_aniMan->pivotY()) <= 1) {
 						runQueueByIdWithAni(g_ngi->_aniMan, QU_SC22_TRYBOX, 1);
 						return;
 					}
@@ -205,7 +205,7 @@ void sceneHandler22_stoolLogic(Command *cmd) {
 				return;
 
 			if (g_vars->scene22_dudeIsOnStool) {
-				if (g_ngi->_aniMan->_movement)
+				if (g_ngi->_aniMan->currMovement())
 					return;
 
 				runQueue(QU_SC22_HANDLEDOWN, 1);
@@ -214,10 +214,10 @@ void sceneHandler22_stoolLogic(Command *cmd) {
 				return;
 			}
 
-			ani = g_ngi->_currentScene->findAniObjectById(ANI_TABURETTE, -1);
+			ani = g_ngi->_currentScene->findAniObjectByCopy(ANI_TABURETTE);
 			if (ani && (ani->_flags & 4)) {
-				int x = g_ngi->_aniMan->_x;
-				int y = g_ngi->_aniMan->_y;
+				int x = g_ngi->_aniMan->pivotX();
+				int y = g_ngi->_aniMan->pivotY();
 
 				if (sqrt((double)((841 - x) * (841 - x) + (449 - y) * (449 - y)))
 					< sqrt((double)((1075 - x) * (1075 - x) + (449 - y) * (449 - y)))) {
@@ -270,8 +270,8 @@ void sceneHandler22_stoolLogic(Command *cmd) {
 
 				g_vars->scene22_interactionIsDisabled = true;
 			} else {
-				if (abs(1010 - g_ngi->_aniMan->_x) <= 1) {
-					if (abs(443 - g_ngi->_aniMan->_y) <= 1) {
+				if (abs(1010 - g_ngi->_aniMan->pivotX()) <= 1) {
+					if (abs(443 - g_ngi->_aniMan->pivotY()) <= 1) {
 						runQueue(QU_SC22_TRYHANDLE, 1);
 						return;
 					}
@@ -356,7 +356,7 @@ int sceneHandler22(Command *cmd) {
 				return 0;
 			}
 
-			if (g_ngi->_aniMan->_statics->_staticsId == ST_MAN_RIGHT && !g_ngi->_aniMan->_movement) {
+			if (g_ngi->_aniMan->currStatics()->_staticsId == ST_MAN_RIGHT && !g_ngi->_aniMan->currMovement()) {
 				sceneHandler22_fromStool(cmd);
 
 				return 0;
@@ -368,7 +368,7 @@ int sceneHandler22(Command *cmd) {
 
 	case kMsgUpdate:
 		if (g_ngi->_aniMan2) {
-			int x = g_ngi->_aniMan2->_x;
+			int x = g_ngi->_aniMan2->pivotX();
 
 			if (x <= g_ngi->_sceneWidth - 460) {
 				if (x < g_ngi->_sceneRect.left + 200)

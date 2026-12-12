@@ -1122,7 +1122,7 @@ bool ModalFinal::init(int counterdiff) {
 
 	unloadScenes();
 
-	g_ngi->_modalObject = new CreditsController();
+	g_ngi->_modalObject = new ModalCredits();
 
 	return true;
 }
@@ -1180,7 +1180,7 @@ void ModalFinal::update() {
 	}
 }
 
-CreditsController::CreditsController() {
+ModalCredits::ModalCredits() {
 	_sceneTitles = g_ngi->findScene(SC_TITLES);
 
 	_creditsPic = _sceneTitles->findPictureObjectById(PIC_TTL_CREDITS, 0);
@@ -1206,7 +1206,7 @@ CreditsController::CreditsController() {
 	keymapper->getKeymap("credits")->setEnabled(true);
 }
 
-CreditsController::~CreditsController() {
+ModalCredits::~ModalCredits() {
 	g_ngi->_gameLoader->unloadScene(SC_TITLES);
 
 	g_ngi->_sfxVolume = _sfxVolume;
@@ -1216,7 +1216,7 @@ CreditsController::~CreditsController() {
 	keymapper->getKeymap("ngi-default")->setEnabled(true);
 }
 
-bool CreditsController::handleMessage(Command *cmd) {
+bool ModalCredits::handleMessage(Command *cmd) {
 	if (cmd->_cmd == kCmdMessage && cmd->_messageNum == kMsgKeyDown && cmd->_param == kActionSkipCredits) {
 		_fadeIn = false;
 
@@ -1226,7 +1226,7 @@ bool CreditsController::handleMessage(Command *cmd) {
 	return false;
 }
 
-bool CreditsController::init(int counterdiff) {
+bool ModalCredits::init(int counterdiff) {
 	if (_fadeIn || _fadeOut) {
 		_countdown--;
 
@@ -1251,7 +1251,7 @@ bool CreditsController::init(int counterdiff) {
 	return true;
 }
 
-void CreditsController::update() {
+void ModalCredits::update() {
 	if (_fadeOut) {
 		if (_fadeIn) {
 			_sceneTitles->render();
@@ -1493,7 +1493,7 @@ bool MainMenu::init(int counterdiff) {
 		break;
 
 	case PIC_MNU_AUTHORS_L:
-		g_ngi->_modalObject = new CreditsController();
+		g_ngi->_modalObject = new ModalCredits();
 		g_ngi->_modalObject->_parentObj = this;
 
 		_hoverAreaId = 0;
@@ -1567,27 +1567,27 @@ void MainMenu::updateSoundVolume(Sound &snd) {
 	if (!snd._objectId)
 		return;
 
-	AniObject *ani = g_ngi->_currentScene->findAniObjectById(snd._objectId, -1);
+	AniObject *ani = g_ngi->_currentScene->findAniObjectByCopy(snd._objectId);
 	if (!ani)
 		return;
 
 	int a, b;
 
-	if (ani->_x >= _screct.left) {
+	if (ani->pivotX() >= _screct.left) {
 		int par, pan;
 
-		if (ani->_x <= _screct.right) {
+		if (ani->pivotX() <= _screct.right) {
 			int dx;
 
-			if (ani->_y <= _screct.bottom) {
-				if (ani->_y >= _screct.top) {
+			if (ani->pivotY() <= _screct.bottom) {
+				if (ani->pivotY() >= _screct.top) {
 					snd.attenuate(g_ngi->_sfxVolume, 0);
 
 					return;
 				}
-				dx = _screct.top - ani->_y;
+				dx = _screct.top - ani->pivotY();
 			} else {
-				dx = ani->_y - _screct.bottom;
+				dx = ani->pivotY() - _screct.bottom;
 			}
 
 			par = 0;
@@ -1601,7 +1601,7 @@ void MainMenu::updateSoundVolume(Sound &snd) {
 			a = g_ngi->_sfxVolume - (-3500);
 			b = 800 - dx;
 		} else {
-			int dx = ani->_x - _screct.right;
+			int dx = ani->pivotX() - _screct.right;
 
 			if (dx > 800) {
 				snd.attenuate(-3500, 0);
@@ -1621,7 +1621,7 @@ void MainMenu::updateSoundVolume(Sound &snd) {
 		return;
 	}
 
-	int dx = _screct.left - ani->_x;
+	int dx = _screct.left - ani->pivotX();
 	if (dx <= 800) {
 		int32 s = (800 - dx) * (g_ngi->_sfxVolume - (-3500));
 		int32 p = -3500 + s / 800;

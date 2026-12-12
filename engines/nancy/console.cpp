@@ -578,6 +578,13 @@ bool NancyConsole::Cmd_sceneID(int argc, const char **argv) {
 	}
 
 	debugPrintf("Scene: %u, Frame: %i \n", NancySceneState.getSceneInfo().sceneID, NancySceneState.getSceneInfo().frameID);
+
+	// Scenes can go by name from Lights, Camera, Curses on. These keep the number
+	// of the last numbered scene.
+	if (g_nancy->getGameType() >= kGameTypeNancyDossier1) {
+		debugPrintf("Scene name: %s\n", NancySceneState.getMainSceneName().c_str());
+	}
+
 	return true;
 }
 
@@ -792,6 +799,16 @@ void NancyConsole::recursePrintDependencies(const Action::DependencyRecord &reco
 	}
 }
 
+// The whole numbers that the scripts of Nancy19 and later keep in VarTable; null
+// outside of a scene and in the older games
+static ScriptValueData *getScriptValues() {
+	if (g_nancy->getGameType() < kGameTypeNancy19 || g_nancy->getState() != NancyState::kScene) {
+		return nullptr;
+	}
+
+	return (ScriptValueData *)NancySceneState.getPuzzleData(ScriptValueData::getTag());
+}
+
 #ifdef ENABLE_NANCY_V4
 // The records of the scripted scenes: those of every stream, or with the fields
 // the scripts gave them, those of one stream or one record of it
@@ -885,16 +902,6 @@ bool NancyConsole::Cmd_listRecords(int argc, const char **argv) {
 	}
 
 	return true;
-}
-
-// The whole numbers that the scripts of Nancy19 and later keep in VarTable; null
-// outside of a scene and in the older games
-static ScriptValueData *getScriptValues() {
-	if (g_nancy->getGameType() < kGameTypeNancy19 || g_nancy->getState() != NancyState::kScene) {
-		return nullptr;
-	}
-
-	return (ScriptValueData *)NancySceneState.getPuzzleData(ScriptValueData::getTag());
 }
 
 bool NancyConsole::Cmd_listVars(int argc, const char **argv) {
@@ -1826,9 +1833,39 @@ bool NancyConsole::Cmd_holdItem(int argc, const char **argv) {
 	return cmdExit(0, nullptr);
 }
 
+// The script variable the coin purse of a Lua game shows, as the purse control of
+// its UI scripts asks for it, or null for the Lua games without a purse
+static const char *getPurseVariable() {
+	switch (g_nancy->getGameType()) {
+	case kGameTypeNancy19:
+		return "tokens";
+	case kGameTypeNancy22:
+		return "Penny_Count";
+	case kGameTypeNancy1New:
+		return "Total_Quarters_VT";
+	case kGameTypeNancy24:
+	case kGameTypeNancy25:
+		return "PENNY_Count_VT";
+	default:
+		return nullptr;
+	}
+}
+
 bool NancyConsole::Cmd_getMoney(int argc, const char **argv) {
 	if (g_nancy->getState() != NancyState::kScene) {
 		debugPrintf("Not in the kScene state\n");
+		return true;
+	}
+
+	if (g_nancy->getGameType() >= kGameTypeNancy19) {
+		const char *purseVariable = getPurseVariable();
+		const ScriptValueData *values = getScriptValues();
+		if (!purseVariable || !values) {
+			debugPrintf("This game doesn't have a coin purse\n");
+			return true;
+		}
+
+		debugPrintf("Money: %d (variable %s)\n", values->values.getValOrDefault(purseVariable, 0), purseVariable);
 		return true;
 	}
 
@@ -1871,6 +1908,31 @@ bool NancyConsole::Cmd_setMoney(int argc, const char **argv) {
 	if (g_nancy->getState() != NancyState::kScene) {
 		debugPrintf("Not in the kScene state\n");
 		return true;
+	}
+
+	if (g_nancy->getGameType() >= kGameTypeNancy19) {
+		const char *purseVariable = getPurseVariable();
+		ScriptValueData *values = getScriptValues();
+		if (!purseVariable || !values) {
+			debugPrintf("This game doesn't have a coin purse\n");
+			return true;
+		}
+
+		if (argc != 2) {
+			debugPrintf("Sets the money in the coin purse, the script variable %s.\n", purseVariable);
+			debugPrintf("Usage: %s <value>\n", argv[0]);
+			return true;
+		}
+
+		const int32 value = atoi(argv[1]);
+		if (value < 0) {
+			debugPrintf("Invalid value %s\n", argv[1]);
+			return true;
+		}
+
+		values->values.setVal(purseVariable, value);
+		debugPrintf("Set money to %d\n", value);
+		return cmdExit(0, nullptr);
 	}
 
 	if (!hasMoneyResource()) {

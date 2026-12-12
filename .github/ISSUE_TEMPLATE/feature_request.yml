@@ -1,0 +1,53 @@
+name: Feature request
+description: Suggest an improvement to the X-Files engine, the web version or the builds.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion! The engine aims to behave like the original game: a change to how the game plays
+        should be optional, or clearly improve on the original, like the quality-of-life changes in the README
+        (widescreen layout, wheel scrolling). Requests for ScummVM in general belong at
+        [scummvm.org](https://www.scummvm.org/).
+
+        **Never attach the game's own files** (videos, `.HDB`/`.GAM` databases, `.PFF` archives, disc images): they
+        are copyrighted.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Playability or quality of life
+        - Web version
+        - Platform or build
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The problem it solves, or where in the game it would help.
+    validations:
+      required: true
+  - type: textarea
+    id: original
+    attributes:
+      label: How the original does it
+      description: If this changes something the original game does, describe how the original behaves.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: textarea
+    id: mockup
+    attributes:
+      label: Screenshot or mock-up
+      description: Optional. Drag an image here.

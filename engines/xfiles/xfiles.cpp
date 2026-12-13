@@ -32,6 +32,7 @@
 #include "gui/message.h"
 
 #include "xfiles/xfiles.h"
+#include "xfiles/debug/agent.h"
 #include "xfiles/debug/console.h"
 #include "xfiles/media/movie.h"
 #include "xfiles/media/pictures.h"
@@ -90,6 +91,18 @@ XFilesEngine::XFilesEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_shotId(0),
 	_shotView(0),
 	_shotBox(false),
+	_agent(false),
+	_agentChannel(nullptr),
+	_agentPhase(kAgentStart),
+	_agentHeld(false),
+	_agentId(0),
+	_agentStart(0),
+	_agentMs(-1),
+	_agentSettledSince(0),
+	_agentSettleMs(500),
+	_agentMaxMs(120000),
+	_agentSeed(0),
+	_agentSeq(0),
 	_nextStep(0),
 	_waitVideo(0),
 	_delayUntil(0),
@@ -123,6 +136,7 @@ XFilesEngine::XFilesEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 }
 
 XFilesEngine::~XFilesEngine() {
+	delete _agentChannel;
 	_sound.clear();
 	closeMenu();
 	closeView();
@@ -218,7 +232,9 @@ Common::Error XFilesEngine::run() {
 
 	// A scripted run's registry is fixed (B-207): the setting xfiles_prefs, not the player's settings. It is read
 	// here because Auto Set Depth picks the screen format
-	if (!ConfMan.get("xfiles_steps").empty())
+	_agentDir = ConfMan.getPath("xfiles_agent");
+	_agent = !_agentDir.empty();
+	if (!ConfMan.get("xfiles_steps").empty() || _agent)
 		_preferences.setScripted(ConfMan.get("xfiles_prefs"));
 	_preferences.setTouchDefaults(g_system->hasFeature(OSystem::kFeatureTouchscreen));
 	// The exe draws at the screen depth: 32 bits in its Quality configuration, 16 with Auto Set Depth L. ScummVM has
@@ -264,7 +280,7 @@ Common::Error XFilesEngine::run() {
 
 	_shotsDir = ConfMan.getPath("xfiles_shots");
 	_steps = Common::StringTokenizer(ConfMan.get("xfiles_steps")).split();
-	if (!_steps.empty()) {
+	if (isScripted()) {
 		_mouse = Common::Point(320, 240); // tools/ref/run.ps1 Start-Game: move 320 240
 		// xfiles_mouse=X,Y: another start point (the triage engine check uses -1,-1, under no item)
 		Common::String start = ConfMan.get("xfiles_mouse");
@@ -272,6 +288,16 @@ Common::Error XFilesEngine::run() {
 		const char *comma = start.empty() ? nullptr : parseInt(start.c_str(), x);
 		if (comma && *comma == ',' && parseInt(comma + 1, y))
 			_mouse = Common::Point(x, y);
+	}
+	if (_agent) {
+		_mouse = Common::Point(320, 240);
+		_agentChannel = new AgentChannel();
+		if (!_agentChannel->open(_agentDir)) {
+			warning("Cannot open the agent channel in %s", _agentDir.toString().c_str());
+			delete _agentChannel;
+			_agentChannel = nullptr;
+			_agent = false;
+		}
 	}
 	syncSoundSettings();
 	_fastForward = Common::StringTokenizer(ConfMan.get("xfiles_fastforward")).split();
@@ -287,7 +313,7 @@ Common::Error XFilesEngine::run() {
 	// A step list starts the game at once, without the intro and the menu. The exe has shown the menu's fade-in by
 	// then, so the X corner opens the still menu (g_menuIntroDone)
 	bool play;
-	if (_pendingLoad.valid || !_steps.empty() || !_fastForward.empty() || _loadedSave) {
+	if (_pendingLoad.valid || isScripted() || !_fastForward.empty() || _loadedSave) {
 		_menuIntroDone = true;
 		play = true;
 	} else {
@@ -297,7 +323,7 @@ Common::Error XFilesEngine::run() {
 	while (play && !shouldQuit()) {
 		_gameEnded = false;
 		runGame();
-		play = _gameEnded && _steps.empty() && !shouldQuit() && runMenu();
+		play = _gameEnded && !isScripted() && !shouldQuit() && runMenu();
 	}
 	return Common::kNoError;
 }
@@ -313,7 +339,7 @@ void XFilesEngine::endPress() {
 void XFilesEngine::dropInput() {
 	Common::Event event;
 	while (g_system->getEventManager()->pollEvent(event)) {
-		if (event.type == Common::EVENT_LBUTTONUP && _steps.empty())
+		if (event.type == Common::EVENT_LBUTTONUP && !isScripted())
 			endPress();
 	}
 }
@@ -333,7 +359,7 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 		// The widescreen canvas has black sides: canvas x to screen x (clamped to the 640 columns)
 		Common::Point canvasMouse = event.mouse;
 		event.mouse = toScreen(canvasMouse);
-		if (event.type == Common::EVENT_LBUTTONDOWN && _steps.empty()) {
+		if (event.type == Common::EVENT_LBUTTONDOWN && !isScripted()) {
 			// The click that ends the Pause Game does nothing else
 			if (_scenePaused) {
 				input.endPause = true;
@@ -341,10 +367,10 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 				input.click = true;
 				input.pos = event.mouse;
 			}
-		} else if (event.type == Common::EVENT_LBUTTONUP && _steps.empty()) {
+		} else if (event.type == Common::EVENT_LBUTTONUP && !isScripted()) {
 			input.release = true;
 			input.releasePos = event.mouse;
-		} else if (event.type == Common::EVENT_MOUSEMOVE && _steps.empty()) {
+		} else if (event.type == Common::EVENT_MOUSEMOVE && !isScripted()) {
 			// A step list (xfiles_steps) keeps the mouse where a reference
 			// run puts it, whatever the real mouse does
 			_mouse = event.mouse;
@@ -352,12 +378,12 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 			_canvasMouseScreen = _mouse;
 			if (_dragIdea && (ABS(_mouse.x - _dragStart.x) > 3 || ABS(_mouse.y - _dragStart.y) > 3))
 				_dragMoved = true;
-		} else if ((event.type == Common::EVENT_WHEELUP || event.type == Common::EVENT_WHEELDOWN) && _steps.empty()) {
+		} else if ((event.type == Common::EVENT_WHEELUP || event.type == Common::EVENT_WHEELDOWN) && !isScripted()) {
 			input.wheel += event.type == Common::EVENT_WHEELUP ? -1 : 1;
 			input.wheelPos = event.mouse;
 		} else if (event.type == Common::EVENT_RBUTTONDOWN) {
 			// A right-click is a Mouse Double-Click on the object under the mouse; a video takes it as a skip
-			input.rightClick = _steps.empty();
+			input.rightClick = !isScripted();
 			input.rightPos = event.mouse;
 		} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionEscape) {
 			if (_scenePaused) {
@@ -366,7 +392,7 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 				input.skip = true;
 				input.escape = true;
 			}
-		} else if (event.type == Common::EVENT_KEYDOWN && _script && _steps.empty()) {
+		} else if (event.type == Common::EVENT_KEYDOWN && _script && !isScripted()) {
 			if ((event.kbd.flags & Common::KBD_ALT) && event.kbd.keycode == Common::KEYCODE_p) {
 				input.pauseKey = true;
 				continue;
@@ -696,6 +722,10 @@ void XFilesEngine::createScript() {
 	_sound.attach(_data, _script);
 	_script->setTexts(_texts);
 	_script->setRandomSeed(_randomSource.getRandomNumber(0xFFFFFFFF));
+	if (_agentSeed) {
+		_script->setFixedSeeds(_agentSeed);
+		_script->setRandomSeed(_agentSeed);
+	}
 }
 
 void XFilesEngine::startNewGame() {
@@ -982,7 +1012,7 @@ bool XFilesEngine::handleEndGame() {
 	bool ask = _script->getEndGameValue() != 0 && getPreference(kPrefAutoRewind);
 	bool again = false;
 	if (ask) {
-		if (!_steps.empty()) {
+		if (isScripted()) {
 			// A scripted run has nobody to answer: the answer: step does
 			if (_stepAnswer < 0)
 				return false;
@@ -1086,6 +1116,7 @@ bool XFilesEngine::teardownGame() {
 	// Whatever asked for the pause (the menu) is gone with the game
 	_pauseDepth = _paused ? 1 : 0;
 	pauseGame(false);
+	_agentHeld = false;
 
 	_sound.attach(nullptr, nullptr);
 	delete _script;

@@ -126,7 +126,7 @@ void XFilesEngine::drawBand(Graphics::Surface &band) {
 bool XFilesEngine::canPlayTransition() const {
 	// Screen_PlayView 0x464330: the preference is on and the held item is not a tool mode of type 3 (the camera). A
 	// step list and a fast-forward have no time: they cut, so fixtures stay deterministic
-	if (!_steps.empty() || !_fastForward.empty() || !getPreference(kPrefTransitions))
+	if (isScripted() || !_fastForward.empty() || !getPreference(kPrefTransitions))
 		return false;
 	return !(_script->isHolding() && _script->getVariable(_script->getHeldVariable()) == 3);
 }

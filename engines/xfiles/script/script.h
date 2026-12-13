@@ -506,6 +506,10 @@ public:
 	};
 	/** Queued videos; the first one is on screen. */
 	const Common::Array<uint32> &getVideoQueue() const { return _media.videoQueue; }
+	/** A view change waits in a running action list (the agent channel settles on it). */
+	bool isViewChangeQueued() const;
+	/** The topics of a character view, in box order. */
+	void getBoxTopics(uint32 charViewId, Common::Array<uint32> &topics) const;
 	/** How long the first video plays, in ms; 0 for all of it. */
 	uint32 getVideoLimit() const { return _media.videoPlays.empty() ? 0 : _media.videoPlays[0].limit; }
 	/** The out point of the first video when a topic merged the next range of its file into it (ms), 0 for its own. */
@@ -792,7 +796,6 @@ private:
 	void fire(uint32 id, int event, const EventFields &fields = EventFields());
 	void fireTriggers(uint32 id, int event, const EventFields &fields);
 	void runActions(const Common::Array<uint32> &actions, int event, const EventFields &fields);
-	bool isViewChangeQueued() const;
 	void execute(const VCAction &action, int event, const EventFields &fields, LocalVariables &locals);
 	int32 getValue(const VCOperand &operand, const EventFields &fields, const LocalVariables &locals) const;
 	bool test(const VCExpression &condition, const EventFields &fields, const LocalVariables &locals) const;
@@ -890,8 +893,6 @@ private:
 	void toolPause(int32 from, int32 to);
 	/** The deactivation of the held tool object before another is taken or the item put back: the binoculars' view change back. */
 	void deactivateHeldTool();
-	/** The topics of a character view, in box order. */
-	void getBoxTopics(uint32 charViewId, Common::Array<uint32> &topics) const;
 	bool isBoxTopic(uint32 charViewId, uint32 conversationId) const;
 	bool findIdeaTopic(uint32 charViewId, uint32 iconId, uint32 &conversation) const;
 	void hideLayout(uint32 layoutId);

@@ -174,9 +174,14 @@ void XFilesEngine::runSteps() {
 	// xfref.dll holds input commands while a shot is pending (not while
 	// it waits for a video)
 	const Common::Array<uint32> &queue = _script->getVideoQueue();
-	if (_steps.empty() || (_shotDue && queue.empty()) || _waitTimer >= 0)
+	if (!isScripted() || (_shotDue && queue.empty()) || _waitTimer >= 0)
 		return;
 	if (_nextStep >= _steps.size()) {
+		// The agent control channel (agent.cpp) takes over when the step list, if any, is done
+		if (_agent) {
+			runAgent();
+			return;
+		}
 		// Done: quit once the videos have played (and a tool's delayed clip has started)
 		if (queue.empty() && _delayedPlays.empty())
 			quitGame();

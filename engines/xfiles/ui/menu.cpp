@@ -350,7 +350,7 @@ void XFilesEngine::menuChoice(MenuEntry entry) {
 
 bool XFilesEngine::saveOnExit() {
 	// A scripted run (xfiles_steps) has nobody to answer
-	if (!_script || !_steps.empty())
+	if (!_script || isScripted())
 		return true;
 	// As the X-corner menu does, put the held item back before it saves
 	if (isHolding())

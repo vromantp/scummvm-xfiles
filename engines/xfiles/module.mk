@@ -3,6 +3,7 @@ MODULE := engines/xfiles
 MODULE_OBJS = \
 	ui/captions.o \
 	features/computers.o \
+	debug/agent.o \
 	debug/console.o \
 	ui/cursors.o \
 	ui/dialogbox.o \

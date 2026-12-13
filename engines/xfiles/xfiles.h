@@ -60,6 +60,9 @@ class WinResources;
 
 namespace XFiles {
 
+class AgentChannel;
+struct AgentTarget;
+
 /** Keymap actions (metaengine.cpp initKeymaps); text keys stay raw key events. */
 enum XFilesAction : Common::CustomEventType {
 	kActionNone,
@@ -558,6 +561,36 @@ private:
 	uint32 _shotView; ///< The view the last view shot was for
 	bool _shotBox;    ///< The dialog box was on screen at the last frame
 	Common::StringArray _steps;
+
+	// The agent control channel (debug/agent.cpp, the setting xfiles_agent=DIR, docs/engine/agent-interface.md)
+	enum AgentPhase { kAgentStart, kAgentIdle, kAgentClick, kAgentRun };
+	/** A step list or an agent plays the game: no intro, menu, real input, fade or question. */
+	bool isScripted() const { return !_steps.empty() || _agent; }
+	void runAgent();
+	void agentRunning();
+	void agentCommand(const Common::String &line);
+	void agentHold(bool hold);
+	bool agentSettled() const;
+	void agentReply(const char *error);
+	void agentStartRun(int32 ms);
+	Common::String agentObservation(bool settled);
+	void scanTargets(Common::Array<AgentTarget> &out);
+	bool _agent;                  ///< xfiles_agent is set and its folder opened
+	Common::Path _agentDir;
+	AgentChannel *_agentChannel;
+	AgentPhase _agentPhase;
+	bool _agentHeld;              ///< pauseGame and pauseTimedText were taken for the agent's thinking time
+	uint32 _agentId;              ///< The command in flight
+	uint32 _agentStart;           ///< getMillis() when the command's run began
+	int32 _agentMs;               ///< Run time of the command; -1: until settled
+	uint32 _agentSettledSince;    ///< getMillis() since agentSettled held on every frame; 0: not settled
+	uint32 _agentSettleMs;
+	uint32 _agentMaxMs;
+	Common::String _agentClickStep; ///< The target of kAgentClick
+	Common::Point _agentClickAt;
+	uint32 _agentSeed;            ///< 0: none
+	Common::Array<uint32> _agentWatch;
+	uint32 _agentSeq;
 	bool _loadedSave; ///< xfiles_save: the game continues from an original .X save
 	VCSave _save;
 	PendingLoad _pendingLoad;

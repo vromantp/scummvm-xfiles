@@ -58,7 +58,7 @@ void XFilesEngine::fadeToColor(byte cr, byte cg, byte cb, uint32 holdMs) {
 	static const uint32 kFadeSteps = 8;
 	debugC(1, kDebugScript, "-- fade to colour %02x%02x%02x", cr, cg, cb);
 	_whiteHold = false;
-	if (!_steps.empty() || !_fastForward.empty())
+	if (isScripted() || !_fastForward.empty())
 		return;
 	Graphics::Surface shot;
 	shot.copyFrom(_screen);

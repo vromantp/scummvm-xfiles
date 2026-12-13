@@ -338,6 +338,8 @@ void XFilesEngine::clickCharView(uint32 id) {
 
 Common::String XFilesEngine::stepAt(const Common::Point &pos) const {
 	// The order of handleClick, without its effects; what a click does with no video playing
+	if (_menuOpen)
+		return menuStepAt(pos); // the menu takes every click
 	Interface::Hit hit = _interface->hitTest(pos);
 	if (hit.kind == Interface::kHitItem)
 		return Common::String::format("click:%u", hit.id);

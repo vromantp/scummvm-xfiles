@@ -263,10 +263,7 @@ void XFilesEngine::runSteps() {
 		}
 		if (step == "escape") {
 			// Engine only: the Escape key
-			if (_menuLayout)
-				escapeMenuLayout();
-			else if (!_menuOpen && queue.empty())
-				openGameMenu();
+			escapeKey();
 			return;
 		}
 		if (step == "pausegame") {

@@ -285,7 +285,11 @@ private:
 	/** ReturnMainMenu / ReturnFromHelp, once the layout is unshown: the menu again. */
 	void reopenMenu();
 	/** Escape over Options or Help: Game_KeyDown fires the Mouse Click of item 50464 or 49841. */
-	void escapeMenuLayout();
+	bool escapeMenuLayout();
+	/** Game_KeyDown's Escape (main-menu.md): opens the menu, or leaves Options/Help; true when it did something. */
+	bool escapeKey();
+	/** The step "menu:NAME" of a click on the menu entry at pos, empty if none. */
+	Common::String menuStepAt(const Common::Point &pos) const;
 	/**
 	 * Menu_AskSave before New and Quit, by Pref_bSaveGameOnExit: 'A' asks (yes opens the save
 	 * dialog), 'Y' writes the autosave slot, 'N' does nothing. false: the player cancelled the

@@ -500,7 +500,7 @@ void XFilesEngine::reopenMenu() {
 	debugC(1, kDebugScript, "-- menu open");
 }
 
-void XFilesEngine::escapeMenuLayout() {
+bool XFilesEngine::escapeMenuLayout() {
 	// Game_KeyDown: a shown item 50464 (Help) or 49841 (Preferences' main menu button) gets its Mouse Click
 	const Common::Array<Script::Layout> &layouts = _script->getLayouts();
 	for (uint i = 0; i < layouts.size(); i++) {
@@ -509,10 +509,27 @@ void XFilesEngine::escapeMenuLayout() {
 			if (item == kHelpBackItem || item == kOptionsBackItem) {
 				_script->press(item);
 				_script->release();
-				return;
+				return true;
 			}
 		}
 	}
+	return false;
+}
+
+bool XFilesEngine::escapeKey() {
+	if (_menuLayout)
+		return escapeMenuLayout();
+	if (_menuOpen || !_script || !_script->getVideoQueue().empty())
+		return false; // with the menu up Escape does nothing; during a video it only skips
+	openGameMenu();
+	return true;
+}
+
+Common::String XFilesEngine::menuStepAt(const Common::Point &pos) const {
+	MenuEntry entry = hitMenu(pos);
+	if (entry == kMenuNone)
+		return Common::String();
+	return Common::String::format("menu:%s", kMenuEntryNames[entry]);
 }
 
 } // End of namespace XFiles

@@ -805,10 +805,8 @@ void XFilesEngine::runGame() {
 		if (_menuReopen)
 			reopenMenu();
 		// The X corner and Escape open the menu, not during a video
-		if (input.escape && _menuLayout)
-			escapeMenuLayout();
-		else if (input.escape && !_menuOpen && _script->getVideoQueue().empty())
-			openGameMenu();
+		if (input.escape)
+			escapeKey();
 		if (_menuOpen) {
 			runMenuFrame(input);
 			continue;

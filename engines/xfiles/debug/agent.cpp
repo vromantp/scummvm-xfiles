@@ -115,8 +115,12 @@ void XFilesEngine::agentHold(bool hold) {
 bool XFilesEngine::agentSettled() const {
 	if (!_script || _pendingLoad.valid)
 		return false;
+	if (_menuReopen)
+		return false;
 	if (_menuOpen)
 		return true;
+	if (_menuLayout)
+		return !_script->isBusy();
 	if (_script->isEndGamePending())
 		return _script->getEndGameValue() != 0 && getPreference(kPrefAutoRewind);
 	const Common::Array<uint32> &queue = _script->getVideoQueue();
@@ -208,6 +212,8 @@ void XFilesEngine::scanTargets(Common::Array<AgentTarget> &out) {
 			target.kind = "ai";
 		} else if (f.step.hasPrefix("nav:")) {
 			target.kind = "nav";
+		} else if (f.step.hasPrefix("menu:")) {
+			target.kind = "menu";
 		} else {
 			const char *kind = interfaceKind(_interface->hitTest(best).kind);
 			if (!kind) {
@@ -216,7 +222,7 @@ void XFilesEngine::scanTargets(Common::Array<AgentTarget> &out) {
 			}
 			target.kind = kind;
 		}
-		if (target.step != "aiclick")
+		if (target.step != "aiclick" && !target.step.hasPrefix("menu:"))
 			target.cls = _data->getClassOf(parseIntOr0(target.step.c_str() + target.step.findFirstOf(':') + 1));
 		if (playing) {
 			// A click reaches an interface item, and the other interface kinds outside the video's rect (runMovieFrame)
@@ -246,7 +252,7 @@ Common::String XFilesEngine::agentObservation(bool settled) {
 		o += Common::String::format(",\"video\":[%u,%u]", queue[0], _video && _video->isOpen() ? _video->getTime() : 0);
 	else
 		o += ",\"video\":null";
-	o += Common::String::format(",\"menu\":%s", _menuOpen ? "true" : "false");
+	o += Common::String::format(",\"menu\":%s,\"menu_layout\":%s", _menuOpen ? "true" : "false", _menuLayout ? "true" : "false");
 	bool question = _script->isEndGamePending() && _script->getEndGameValue() != 0 && getPreference(kPrefAutoRewind);
 	o += question ? ",\"question\":\"try_again\"" : ",\"question\":null";
 
@@ -463,6 +469,65 @@ void XFilesEngine::agentCommand(const Common::String &line) {
 				_agentStart = g_system->getMillis();
 				_agentPhase = kAgentClick;
 				done = false;
+			}
+		} else if (target.hasPrefix("menu:")) {
+			// A click on a menu entry; Save and Load take a slot instead of ScummVM's dialogs
+			Common::Array<AgentTarget> targets;
+			scanTargets(targets);
+			uint i = 0;
+			while (i < targets.size() && targets[i].step != target)
+				i++;
+			if (i == targets.size()) {
+				error = "unknown target";
+			} else {
+				Common::Point point(CLIP<int>(targets[i].at.x + offset.x, 0, kScreenWidth - 1),
+									CLIP<int>(targets[i].at.y + offset.y, 0, kScreenHeight - 1));
+				MenuEntry entry = hitMenu(point);
+				if ((entry == kMenuSave || entry == kMenuLoad) && (!jsonInt(o, "slot", n) || n < 0)) {
+					error = "bad command";
+				} else {
+					_mouse = point;
+					Common::Point canvas = toCanvas(_mouse);
+					g_system->warpMouse(canvas.x, canvas.y);
+					clickMenu(point); // the log line and the click sound
+					if (entry == kMenuSave) {
+						if (!canSaveGameStateCurrently(nullptr)) {
+							error = "cannot save now";
+						} else {
+							commitCheckpoint();
+							if (saveGameState((int)n, "agent").getCode() != Common::kNoError) {
+								error = "cannot save now";
+							} else {
+								agentStartRun(ms);
+								done = false;
+							}
+						}
+					} else if (entry == kMenuLoad) {
+						agentHold(false);
+						if (loadGameState((int)n).getCode() != Common::kNoError) {
+							error = "load failed";
+						} else {
+							agentStartRun(-1);
+							done = false;
+						}
+					} else if (entry == kMenuQuit) {
+						agentReply(nullptr); // reply before quitting
+						menuChoice(entry);
+						delete json;
+						return;
+					} else {
+						menuChoice(entry);
+						agentStartRun(ms);
+						done = false;
+					}
+				}
+			}
+		} else if (target == "escape") {
+			if (escapeKey()) {
+				agentStartRun(ms);
+				done = false;
+			} else {
+				error = "unknown target";
 			}
 		} else if (target.hasPrefix("hot:")) {
 			uint kind = parseIntOr0(target.c_str() + 4);

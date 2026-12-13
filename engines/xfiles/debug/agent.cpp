@@ -309,6 +309,14 @@ Common::String XFilesEngine::agentObservation(bool settled) {
 	o += Common::String::format("],\"difficulty\":\"%c\",\"watch\":{", difficulty > 31 && difficulty < 127 ? (char)difficulty : '?');
 	for (uint i = 0; i < _agentWatch.size(); i++)
 		o += Common::String::format("%s\"%u\":%d", i ? "," : "", _agentWatch[i], _script->getVariable(_agentWatch[i]));
+	o += "},\"text\":{";
+	bool firstText = true;
+	if (_captions.hasCard()) {
+		o += Common::String::format("\"card\":[%d,%d,%d,%d]", _cardArgs[0], _cardArgs[1], _cardArgs[2], _cardArgs[3]);
+		firstText = false;
+	}
+	if (!queue.empty() && _video && _video->isOpen() && getPreference(kPrefClosedCaptioning) && !_video->getCaption().empty())
+		o += Common::String::format("%s\"caption\":[%u,%u]", firstText ? "" : ",", queue[0], _video->getTime());
 	o += "}}";
 	return o;
 }
@@ -401,6 +409,8 @@ void XFilesEngine::agentCommand(const Common::String &line) {
 			_agentSettleMs = (uint32)n;
 		if (jsonInt(o, "max_ms", n) && n > 0)
 			_agentMaxMs = (uint32)n;
+		if (o.contains("skip_videos") && o.getVal("skip_videos")->isBool())
+			_agentSkipVideos = o.getVal("skip_videos")->asBool();
 	} else if (cmd == "quit") {
 		agentReply(nullptr);
 		quitGame();
@@ -497,6 +507,24 @@ void XFilesEngine::agentCommand(const Common::String &line) {
 				agentStartRun(ms);
 				done = false;
 			}
+		} else if (target.hasPrefix("drag:")) {
+			// drag:ICON:CHARVIEW: an idea icon of the open box dropped on a character view (the step idea:ICON:CHARVIEW)
+			Common::Array<uint32> icons;
+			_script->getBoxIdeaIcons(icons);
+			uint icon = parseIntOr0(target.c_str() + 5);
+			size_t colon = target.findFirstOf(':', 5);
+			uint charView = colon == Common::String::npos ? 0 : parseIntOr0(target.c_str() + colon + 1);
+			bool found = false;
+			for (uint i = 0; i < icons.size(); i++)
+				found = found || icons[i] == icon;
+			if (!icon || !charView || !found || !_dialogBox.isOpen()) {
+				error = "unknown target";
+			} else {
+				agentHold(false);
+				_script->step(Common::String::format("idea:%u:%u", icon, charView));
+				agentStartRun(ms);
+				done = false;
+			}
 		} else if (target == "skip") {
 			if (queue.empty() || !_video || !_video->isPlaying()) {
 				error = "unknown target";
@@ -521,6 +549,11 @@ void XFilesEngine::agentCommand(const Common::String &line) {
 
 void XFilesEngine::agentRunning() {
 	uint32 now = g_system->getMillis();
+	// skip_videos: a clip with no .HOT entries has nothing to click in it; ignores the Skip Clips preference
+	const Common::Array<uint32> &queue = _script->getVideoQueue();
+	if (_agentSkipVideos && !queue.empty() && !isStillVideo(queue[0]) && _video && _video->isPlaying() &&
+		(_hotMovie != _video || _hot.isEmpty()))
+		_video->stop();
 	if (_agentMs >= 0) {
 		if (now - _agentStart >= (uint32)_agentMs)
 			agentReply(nullptr);

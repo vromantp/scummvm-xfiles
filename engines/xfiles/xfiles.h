@@ -438,6 +438,7 @@ private:
 	Common::Point _canvasMouse;
 	Common::Point _canvasMouseScreen;
 	Captions _captions;
+	int32 _cardArgs[4]; ///< The arguments of the last StartVideoText (asset, day/night, time, with time), for the agent
 	HeadCredits _headCredits;
 	Subliminal _subliminal;
 	bool _compose = true;    ///< Screen +0x950 (B-010): the picture is composed, so the words can show
@@ -591,6 +592,7 @@ private:
 	uint32 _agentSeed;            ///< 0: none
 	Common::Array<uint32> _agentWatch;
 	uint32 _agentSeq;
+	bool _agentSkipVideos; ///< set skip_videos: stop a clip that has no .HOT entries
 	bool _loadedSave; ///< xfiles_save: the game continues from an original .X save
 	VCSave _save;
 	PendingLoad _pendingLoad;

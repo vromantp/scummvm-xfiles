@@ -103,6 +103,7 @@ XFilesEngine::XFilesEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_agentMaxMs(120000),
 	_agentSeed(0),
 	_agentSeq(0),
+	_agentSkipVideos(false),
 	_nextStep(0),
 	_waitVideo(0),
 	_delayUntil(0),
@@ -1384,6 +1385,8 @@ void XFilesEngine::startVideoText(const VCAction &action, const Common::Array<in
 		warning("StartVideoText: bad arguments in #%u", action.id);
 		return;
 	}
+	for (uint i = 0; i < 4; i++)
+		_cardArgs[i] = args[i];
 	_captions.startCard(Captions::formatCard(location, args[1], args[2], args[3] == 1), gameMillis());
 }
 

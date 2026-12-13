@@ -61,8 +61,11 @@ Common::String dumpSceneTree(const VCData &data, const Common::String &nodeFilte
  * save. snapshot: the engine's full snapshot (XFilesEngine::fillSnapshot);
  * without it the game state is Script::snapshot's, with the fields only
  * the engine knows (sounds, timers, the view's clip, credits) empty.
+ * hashStrings: write each VCString as "#<first 16 hex of SHA-256>:<length>" (the
+ * drawn-text form of tools/ref/run_fixture.py) instead of its hex bytes; the
+ * agent channel sends no game text.
  */
-Common::String dumpState(const VCData &data, const Script &script, const VCSave *snapshot = nullptr);
+Common::String dumpState(const VCData &data, const Script &script, const VCSave *snapshot = nullptr, bool hashStrings = false);
 
 } // End of namespace XFiles
 

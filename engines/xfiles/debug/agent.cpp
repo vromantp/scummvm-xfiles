@@ -365,7 +365,7 @@ void XFilesEngine::agentCommand(const Common::String &line) {
 	} else if (cmd == "state") {
 		VCSave snapshot;
 		fillSnapshot(snapshot);
-		Common::String state = dumpState(*_data, *_script, &snapshot);
+		Common::String state = dumpState(*_data, *_script, &snapshot, true);
 		// Raw line breaks are only layout in JSON: drop them so that the reply stays one line
 		Common::String flat;
 		for (uint i = 0; i < state.size(); i++) {

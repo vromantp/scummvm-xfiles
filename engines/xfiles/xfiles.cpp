@@ -777,8 +777,23 @@ void XFilesEngine::runGame() {
 	// as vc_sim.py runs them, so nothing plays and no time passes; the
 	// game goes on from where they end
 	const uint cardStarts = _captions.cardStarts();
-	for (uint i = 0; i < _fastForward.size(); i++)
+	for (uint i = 0; i < _fastForward.size(); i++) {
+		// A Yes to "Try again?" restarts from the checkpoint, as handleEndGame does (the step alone only clears the question)
+		bool again = _fastForward[i] == "answer:yes" && _script->isEndGamePending() && _script->getEndGameValue() != 0 &&
+					 getPreference(kPrefAutoRewind);
 		_script->step(_fastForward[i]);
+		if (again) {
+			debugC(1, kDebugScript, "-- end game: try again");
+			if (_checkpoint.valid) {
+				_pendingLoad = _checkpoint;
+				applyPendingLoad();
+			} else {
+				restartGame();
+			}
+			if (!_script)
+				return;
+		}
+	}
 	_fastForward.clear();
 	// A location card started by a skipped step is gone: no time passed (one from before them stays)
 	if (_captions.cardStarts() != cardStarts)

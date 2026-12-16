@@ -634,7 +634,8 @@ void ComputerHooks::loginInit(char mode) {
 		// 0x4b2970: the Powerbook log-in, fields 3 and 4
 		Common::U32String name;
 		_user.clear();
-		if (_script.getTextAsset(kPwbkUserName, name))
+		// The exe reads the text without starting the asset (no asset.start of 68913 in powerbook-and-pda)
+		if (_script.getTextAsset(kPwbkUserName, name, false))
 			_user = name.encode();
 		_user.toUppercase(); // 0x45feb0 (_mbsupr)
 		_password.clear();

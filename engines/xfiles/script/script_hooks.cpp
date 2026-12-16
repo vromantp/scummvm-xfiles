@@ -728,8 +728,19 @@ void Script::addStateHooks() {
 	t.add("DisplayDBox", StateHooks::hookDisplayDBox);
 	t.add("DispEvIcons", StateHooks::hookDispEvIcons);
 
+	t.add("SaveLoadComit", [](Script &s, const HookCall &c) {
+		// The save screen's commit: the exe then closes the save (82537) and the load (82634) screens, firing their
+		// items' Object Deactivation (trigger 82818), so a second visit runs SaveLoadInit again. The save and the load
+		// themselves stay with the engine's own screens
+		if (!c.has(1) || c.args[0] != 1)
+			return false;
+		s.hideLayout(82537);
+		s.hideLayout(82634);
+		return true;
+	});
+
 	// Hooks only logged on purpose: the menu's Save and Load (B-063)
-	static const char *const kLoggedMenuHooks[] = {"SaveKeyPress", "SaveLoadComit", "SaveLoadInit", "SaveSlotSelect"};
+	static const char *const kLoggedMenuHooks[] = {"SaveKeyPress", "SaveLoadInit", "SaveSlotSelect"};
 	for (uint i = 0; i < ARRAYSIZE(kLoggedMenuHooks); i++)
 		t.addLogged(kLoggedMenuHooks[i]);
 }

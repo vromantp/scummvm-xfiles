@@ -128,12 +128,13 @@ void Script::stopShownVideos(bool dropQueued) {
 	videos.swap(_media.videoQueue);
 	Common::Array<VideoPlay> plays;
 	plays.swap(_media.videoPlays);
+	// The stop request is silent (0x4a9680 -> 0x504c90 marks the asset object, +0x174): no Object Deactivation
 	for (uint i = 0; i < clips.size(); i++)
-		endClip(clips[i], "stopped");
+		endClip(clips[i], "stopped", false);
 	for (uint i = 0; i < videos.size(); i++) {
 		log(Common::String::format("  << video #%u stopped", videos[i]));
 		if (!plays[i].viewLoop)
-			deactivateAsset(videos[i]);
+			deactivateAsset(videos[i], false);
 	}
 }
 
@@ -398,6 +399,12 @@ void Script::hotAction(int n) {
 	// 0x4b5680 (actions 0-2) sets `a` after it when no asset is left: the Rauch porch shows no NSA men then
 	if (success && (n == 1 || n == 2))
 		setViewState('a');
+	// 27 and 28: the shown videos are stopped and the screen fades before the view's deactivation runs (0x4b4a20)
+	if (n == 27 || n == 28) {
+		stopShownVideos(true);
+		if (_hooks)
+			_hooks->fadeToBlack();
+	}
 	// The current view's deactivation is queued
 	deactivateView();
 	_pos.gone = true;
@@ -409,12 +416,9 @@ void Script::hotAction(int n) {
 	if (act.stopSounds)
 		stopAllForTravel(); // 0x44d850(scene, 27): approximated by the travel sweep of the sounds
 	if (n == 27 || n == 28) {
-		// Stop the shown videos (0x4b4170(queue, 1)), fade to black, Scene_SuspendAll(scene, 1)
-		stopShownVideos(true);
-		if (_hooks) {
-			_hooks->fadeToBlack();
+		// Scene_SuspendAll(scene, 1), after the stop, the fade and the view's deactivation
+		if (_hooks)
 			_hooks->suspendScene();
-		}
 		if (n == 27) {
 			hotSuicideNote();
 			return;

@@ -960,7 +960,7 @@ private:
 	/** The travel and the stops a finished event left, once no fire() or scope is open. */
 	void settleEvent();
 	/** A placed clip (PlayAssetAt) ends: its Object Deactivation fires as at a sound's end. */
-	void endClip(uint32 id, const char *how);
+	void endClip(uint32 id, const char *how, bool fireEvent = true);
 	/** PlayAssetAt of an XG clip: it plays once with its top-left at (x, y); no hold. */
 	void startClip(const VCAsset &a, int x, int y);
 	/** StopEnvSounds (0x4cc9c0): every sound without a picture ends. */

@@ -185,12 +185,12 @@ void Script::startClip(const VCAsset &a, int x, int y) {
 		_hooks->playClip(a.id, x, y);
 }
 
-void Script::endClip(uint32 id, const char *how) {
+void Script::endClip(uint32 id, const char *how, bool fireEvent) {
 	if (!_media.clips.contains(id))
 		return;
 	_media.clips.erase(id);
 	log(Common::String::format("  << clip #%u %s", id, how));
-	deactivateAsset(id);
+	deactivateAsset(id, fireEvent);
 	_ai.soundEndPending = true;
 }
 

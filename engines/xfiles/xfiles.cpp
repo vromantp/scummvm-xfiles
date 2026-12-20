@@ -117,6 +117,7 @@ XFilesEngine::XFilesEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_viewHover(0),
 	_dragMoved(false),
 	_timersPaused(false),
+	_fastForwardClick(false),
 	_movieCursor(false),
 	_textOff(false),
 	_whiteHold(false),
@@ -782,6 +783,8 @@ void XFilesEngine::runGame() {
 		bool again = _fastForward[i] == "answer:yes" && _script->isEndGamePending() && _script->getEndGameValue() != 0 &&
 					 getPreference(kPrefAutoRewind);
 		_script->step(_fastForward[i]);
+		if (_fastForward[i].hasPrefix("dead:"))
+			fastForwardDeadClick(_fastForward[i]);
 		if (again) {
 			debugC(1, kDebugScript, "-- end game: try again");
 			if (_checkpoint.valid) {

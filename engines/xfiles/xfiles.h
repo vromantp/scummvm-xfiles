@@ -531,6 +531,7 @@ private:
 	static const uint32 kRevealHideDelay = 1000;
 	Script::OncePerProcess _onceFlags;        ///< Set pieces that play once per process: kept across a load, New and Try again
 	Common::Array<DelayedPlay> _pendingIcons; ///< Items whose icon joins the bar at `due` (asset: the VCInventory)
+	bool _fastForwardClick;                   ///< A dead:X,Y step of the fast-forward is clicking: a queued still takes the band
 	bool _movieCursor;                        ///< A picture video heads the queue: it takes the cursor hit test (B-285)
 	bool _textOff;                            ///< TextOn(0) paused the head credits and the subliminal words (a save refuses it)
 	bool _scenePaused = false;                ///< Alt+P Pause Game is on
@@ -555,6 +556,7 @@ private:
 	void stepAnswer(const Common::String &step);
 	void stepMouse(const Common::String &step);
 	void stepClickAt(const Common::String &step, const Common::Array<uint32> &queue);
+	void fastForwardDeadClick(const Common::String &step);
 	void stepState(const Common::String &step);
 	void stepSaveLoad(const Common::String &step);
 	void stepAIClick();

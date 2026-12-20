@@ -126,9 +126,10 @@ void XFilesEngine::stepMouse(const Common::String &step) {
 }
 
 void XFilesEngine::stepClickAt(const Common::String &step, const Common::Array<uint32> &queue) {
-	// Engine only: a click at a screen position (the menu's while it is up)
+	// A click at a screen position (the menu's while it is up): xclick:X,Y (engine only), dead:X,Y (steps.py: a click the
+	// exe ignores while its AI hint's still is shown; the sim does nothing, the engine must ignore it too)
 	int32 x = 0, y = 0;
-	const char *comma = parseInt(step.c_str() + 7, x);
+	const char *comma = parseInt(step.c_str() + step.findFirstOf(':') + 1, x);
 	if (comma && *comma == ',' && parseInt(comma + 1, y)) {
 		Common::Point pos(x, y);
 		_mouse = pos;
@@ -137,6 +138,24 @@ void XFilesEngine::stepClickAt(const Common::String &step, const Common::Array<u
 		else if ((queue.empty() || isStillVideo(queue[0])) && !_whiteHold) // the white takes no clicks (B-288)
 			handleClick(pos);
 	}
+}
+
+void XFilesEngine::fastForwardDeadClick(const Common::String &step) {
+	// dead:X,Y in the fast-forward (steps.py): a click the exe ignores while its AI hint's still is shown. Nothing plays
+	// there, so the still heading the script's queue stands in for the shown video; the click goes through handleClick,
+	// which must drop it (a bug that navigates shows as a difference)
+	const Common::Array<uint32> &queue = _script->getVideoQueue();
+	int32 x = 0, y = 0;
+	const char *comma = parseInt(step.c_str() + 5, x);
+	if (queue.empty() || !isStillVideo(queue[0]) || !comma || *comma != ',' || !parseInt(comma + 1, y))
+		return;
+	Common::Point pos(x, y);
+	_mouse = pos;
+	_fastForwardClick = true;
+	_movieCursor = true;
+	handleClick(pos);
+	_movieCursor = false;
+	_fastForwardClick = false;
 }
 
 void XFilesEngine::stepState(const Common::String &step) {
@@ -245,7 +264,7 @@ void XFilesEngine::runSteps() {
 			stepMouse(step);
 			continue;
 		}
-		if (step.hasPrefix("xclick:")) {
+		if (step.hasPrefix("xclick:") || step.hasPrefix("dead:")) {
 			stepClickAt(step, queue);
 			return;
 		}

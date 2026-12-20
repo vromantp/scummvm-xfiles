@@ -195,6 +195,12 @@ void XFilesEngine::runSteps() {
 	const Common::Array<uint32> &queue = _script->getVideoQueue();
 	if (!isScripted() || (_shotDue && queue.empty()) || _waitTimer >= 0)
 		return;
+	// A trailing delay step waits out its time before the end-of-steps quit
+	if (_nextStep >= _steps.size() && _delayUntil) {
+		if ((int32)(gameMillis() - _delayUntil) < 0)
+			return;
+		_delayUntil = 0;
+	}
 	if (_nextStep >= _steps.size()) {
 		// The agent control channel (agent.cpp) takes over when the step list, if any, is done
 		if (_agent) {

@@ -134,7 +134,7 @@ void XFilesEngine::stepClickAt(const Common::String &step, const Common::Array<u
 		_mouse = pos;
 		if (_menuOpen)
 			menuChoice(clickMenu(pos));
-		else if (queue.empty() && !_whiteHold) // the white takes no clicks (B-288)
+		else if ((queue.empty() || isStillVideo(queue[0])) && !_whiteHold) // the white takes no clicks (B-288)
 			handleClick(pos);
 	}
 }

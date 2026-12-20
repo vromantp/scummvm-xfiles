@@ -255,6 +255,12 @@ void XFilesEngine::handleClick(const Common::Point &pos) {
 		return;
 	}
 
+	// A shown still or playing video's sound object hits before navs, explorables and character views (0x45a0a0)
+	if (_movieCursor && movieRect().contains(pos)) {
+		debugC(1, kDebugScript, "-- click: the video takes it");
+		return;
+	}
+
 	ViewHit viewHit = hitView(pos);
 	switch (viewHit.kind) {
 	case ViewHit::kExplorable:
@@ -660,6 +666,8 @@ void XFilesEngine::handleRightClick(const Common::Point &pos) {
 		return;
 	if (_script->binocularsBlock(pos) || (_dialogBox.isOpen() && _dialogBox.contains(pos)) || hotKindAt(pos))
 		return;
+	if (_movieCursor && movieRect().contains(pos))
+		return; // a still's skip slot does nothing (B-453)
 	ViewHit viewHit = hitView(pos);
 	if (viewHit.kind == ViewHit::kCharView || viewHit.kind == ViewHit::kExplorable) {
 		debugC(1, kDebugScript, "-- dclick:%u (view)", viewHit.id);

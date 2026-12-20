@@ -857,7 +857,7 @@ void XFilesEngine::runGame() {
 		_subliminal.update(gameMillis(), *_script, getUberVariable(0), getUberVariable(1), getUberVariable(2), _compose);
 		bool still = !_script->getVideoQueue().empty() && isStillVideo(_script->getVideoQueue()[0]);
 		bool movie = !_script->getVideoQueue().empty() && !still;
-		_movieCursor = movie;
+		_movieCursor = movie || still;
 		if (movie)
 			_whiteHold = false;
 		if (movie)
@@ -939,15 +939,19 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 }
 
 void XFilesEngine::runViewFrame(Input input, bool still) {
-	// A queued still is shown over the view, which stays live (asset-play.md)
-	if (still)
+	// A shown still is the sound object of a video: it takes the band's clicks, rolls and cursor for its 3 s
+	// (asset-play.md, B-453)
+	bool stillShown = false;
+	if (still) {
 		updateQueuedStill();
+		stillShown = _video->isOpen() && !_script->getVideoQueue().empty();
+	}
 	else if (_video->isOpen()) {
 		releaseVideoHot();
 		_video->close(); // Stopped by the script
 	}
 	syncView();
-	updateInterface();
+	updateInterface(stillShown);
 	updateViewPause();
 	updateDialogBox();
 	const bool up = input.release;

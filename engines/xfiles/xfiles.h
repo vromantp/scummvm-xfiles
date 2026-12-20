@@ -318,7 +318,7 @@ private:
 	void closeView();
 	/** underMovie (B-290): the rolls are frozen while the mouse is inside the playing video's rect. */
 	void updateInterface(bool underMovie = false);
-	/** The on-screen rect of the playing picture video; empty for a still or no video (B-290). */
+	/** The on-screen rect of the playing picture video; empty with no video shown; a shown still counts (B-290, B-453). */
 	Common::Rect movieRect() const;
 	bool isBarHidden() const;
 	/** Stop or resume the view's movies under a shown layout (B-007). */

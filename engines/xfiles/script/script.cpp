@@ -84,7 +84,7 @@ static uint32 getTriggerOffset(uint32 classId) {
 Script::Script(const VCData &data) : _data(data), _hooks(nullptr), _phone(*this, data), _computer(*this), _pda(*this, data),
 	_prefs(*this), _texts(nullptr), _timerSerial(0), _random(1), _fixedSeeds(false), _seedBase(0), _restoreMode(-1),
 	_disc(1), _photosOnCamera(0), _evidenceRowShown(false), _tint(0), _restored(false), _restorePending(false),
-	_focus(0), _held(0), _currNodeVariable(0), _viewSpecialVariable(0), _fireSerial(0), _inEvent(false), _viewSerial(0),
+	_focus(0), _held(0), _currNodeVariable(0), _viewSpecialVariable(0), _inEvent(false),
 	_fireDepth(0), _nextId(0), _baseNextId(0), _traceHook(false), _traceAssetsLogged(0), _traceFlushing(false), _endGamePending(false), _endGameVar(0), _endGameValue(0), _prefArtificialIntuition(0),
 	_cookEmailCount(0), _cookEmailFlag(0), _uberParanoia(0), _journalLeft(0), _bibleLeft(0) {
 	memset(_prefVariables, 0, sizeof(_prefVariables));
@@ -282,8 +282,6 @@ void Script::fire(uint32 id, int event, const EventFields &fields) {
 }
 
 void Script::beginEvent() {
-	if (_fireDepth == 0 && !_inEvent)
-		_fireSerial++;
 	_fireDepth++;
 }
 

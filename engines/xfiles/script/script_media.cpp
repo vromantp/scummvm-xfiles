@@ -268,7 +268,7 @@ void Script::loadPreferences() {
 void Script::queueVideo(uint32 id, uint32 limit, bool loop, bool viewLoop) {
 	// A piece of the view's loop is the view's shown asset, already active: it fires neither Activation nor
 	// Deactivation (0x4ea320, B-162)
-	VideoPlay play = {limit, _dlg.nextVideoEnd, loop, _fireSerial, false, _dlg.clipsActivated || viewLoop, viewLoop, 0};
+	VideoPlay play = {limit, _dlg.nextVideoEnd, loop, false, _dlg.clipsActivated || viewLoop, viewLoop, 0};
 	_media.videoQueue.push_back(id);
 	_media.videoPlays.push_back(play);
 	if (_media.videoQueue.size() == 1) {
@@ -301,21 +301,17 @@ void Script::endVideo(const char *how) {
 		return;
 	}
 	uint32 id = _media.videoQueue.remove_at(0);
-	bool viewVideo = _media.videoPlays[0].serial == _viewSerial || _media.videoPlays[0].viewWait;
 	bool viewLoop = _media.videoPlays[0].viewLoop;
 	_media.videoPlays.remove_at(0);
 	log(Common::String::format("  << video #%u %s", id, how));
 	bool next = !_media.videoQueue.empty();
 	uint startsBefore = _media.videoStarts;
-	bool nextVideo = next && (_media.videoPlays[0].serial == _viewSerial || _media.videoPlays[0].viewWait);
 	bool nextWait = next && _media.videoPlays[0].viewWait;
-	// A held view comes at the stop of the last video it waits for, before
-	// that video's Object Deactivation (its asset object is deactivated
-	// after the view's activation); a video the view queues starts at once
-	// if the queue was empty, otherwise after the one already queued. A video queued before the view was entered
-	// that has not started yet comes first (its show event is older than the view's activation; box-click-kinds:
-	// 33401 and 20361 of a topic, then a view entered when the clip before them ended)
-	if (_pos.held && !nextWait && (!nextVideo || !viewVideo))
+	// A held view comes at the stop of the last video queued before it,
+	// before that video's Object Deactivation (its asset object is
+	// deactivated after the view's activation); a video queued after the
+	// view starts after both
+	if (_pos.held && !nextWait)
 		activateView();
 	else if (_pos.assetHeld)
 		activateViewAsset();

@@ -549,14 +549,11 @@ void Script::activateOrHoldView() {
 		activateView();
 	} else {
 		_pos.held = true;
-		// It waits for the videos queued in this event, those queued
-		// after it too (comityinn-to-warehouse: 20061 and 19937), but
-		// not for one a later event queues (newgame-to-comityinn: 19802
-		// and 19806 behind 19796) nor those queued before it that
-		// already play
-		_viewSerial = _fireSerial;
+		// The view's activation is one event in the exe's queue: it waits for every video queued before it, and
+		// comes before those queued after it (exe-map.md "Held events"). The first video already plays, unless
+		// one has just ended (videoNextPending)
 		for (uint i = 0; i < _media.videoPlays.size(); i++)
-			_media.videoPlays[i].viewWait = (i > 0 || _media.videoNextPending) && _media.videoPlays[i].serial != _viewSerial;
+			_media.videoPlays[i].viewWait = i > 0 || _media.videoNextPending;
 		log("      view held until the video ends");
 	}
 }

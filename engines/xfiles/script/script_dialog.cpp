@@ -396,9 +396,8 @@ void Script::ask(uint32 conversationId) {
 	VCConversation c;
 	if (_data.getConversation(conversationId, c) && c.recorded)
 		recordTopic(conversationId);
-	// The playlist and the triggers are one event (see _viewSerial)
+	// The playlist and the triggers are one event
 	_dlg.boxShown = false; // the box is hidden while the topic plays
-	_fireSerial++;
 	// A travel the click set waits for the stops' Object Deactivations, as the queue of the exe empties (0x493090);
 	// the scope ends after the flush
 	EventScope scope(*this);

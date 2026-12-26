@@ -492,7 +492,7 @@ public:
 	bool isBusy() const { return _fireDepth || _inEvent || _travel.pending; }
 	/**
 	 * One event spanning several fire() calls (the exe queues the runners and travels once the queue is empty,
-	 * 0x493090): they share a _fireSerial, and the travel and the stop flush wait for the end of the scope.
+	 * 0x493090): the travel and the stop flush wait for the end of the scope.
 	 */
 	class EventScope {
 	public:
@@ -1064,8 +1064,7 @@ private:
 		uint32 limit;   ///< ms to play, 0 for all
 		uint32 end;     ///< Out point override in ms, 0 for none
 		bool loop;      ///< Plays until stopped
-		uint serial;    ///< _fireSerial of the event that queued it
-		bool viewWait;  ///< Queued before a held view was entered but not started: the view waits for it
+		bool viewWait;  ///< Queued before the held view and not started: the view waits for it
 		bool activated; ///< Its Object Activation has fired already (at queueing, see queueVideo())
 		bool viewLoop;  ///< A piece of the view's loop: its asset is the view's, so it fires no Activation or Deactivation
 		uint32 start;   ///< In point override in ms from the start of the file (the binoculars' swap), 0 for none
@@ -1110,9 +1109,7 @@ private:
 		uint32 limit; ///< 750 for a piece of the view loop, 0 for an asset
 		uint32 end;   ///< Out point override after a merge
 	};
-	uint _fireSerial; ///< Counts the events fired from outside (see _viewSerial)
-	bool _inEvent;    ///< An event spans several fire() calls: they share a _fireSerial
-	uint _viewSerial; ///< _fireSerial of the event that held the view: the videos it waits for
+	bool _inEvent;    ///< An event spans several fire() calls
 	uint _fireDepth;  ///< Nesting of fire(): a pending travel runs when it returns to 0
 	struct ActionFrame {
 		const Common::Array<uint32> *actions;

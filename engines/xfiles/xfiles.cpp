@@ -822,7 +822,7 @@ void XFilesEngine::runGame() {
 			setScenePause(false);
 		if (_menuReopen)
 			reopenMenu();
-		// The X corner and Escape open the menu, not during a video
+		// Escape opens the menu, but skips during a video (the X corner also opens it there)
 		if (input.escape)
 			escapeKey();
 		if (_menuOpen) {
@@ -891,14 +891,18 @@ void XFilesEngine::runMenuFrame(const Input &input) {
 }
 
 void XFilesEngine::runMovieFrame(const Input &input) {
-	// B-290: a movie does not block the main loop. Inside the video's rect a click goes only to a live .HOT
-	// entry (B-031), else it is dropped; outside it the bar's icons and items take it. The X corner stays
-	// off during a video (user decision 2026-10-14; the exe opens the menu there)
+	// B-290: a movie does not block the main loop. The X corner opens the menu unless the video's rect holds
+	// it (docs/subsystems/main-menu.md), and the camera in hand comes before the video (camera.md). Otherwise a
+	// click inside the video's rect goes only to the items, the evidence kit and a live .HOT entry (B-031);
+	// outside it the bar's icons and items take it
 	if (input.click) {
 		_dialogBox.setShown(false); // not drawn under a movie, so it takes no click; updateDialogBox sets it again
 		Common::Rect rect = movieRect();
 		Interface::Hit hit = hitInterface(input.pos);
-		if (rect.isEmpty() || rect.contains(input.pos)) {
+		const bool overVideo = rect.isEmpty() || rect.contains(input.pos);
+		if (hit.kind == Interface::kHitNone && (inCameraRect(input.pos) || takesCorner(input.pos))) {
+			handleClick(input.pos);
+		} else if (overVideo) {
 			// Over the video: a layout's items (not those of a layout set as view), the evidence kit's icons, a live
 			// .HOT entry
 			if (hit.kind == Interface::kHitItem || hit.kind == Interface::kHitEvidence ||
@@ -962,9 +966,9 @@ void XFilesEngine::runViewFrame(Input input, bool still) {
 	updateDialogBox();
 	const bool up = input.release;
 	if (_whiteHold) {
-		// 59824 plays with the script and the input held in the exe (movie.start wait=1): nothing answers
-		// a click until its end starts the death clip (B-288)
-		input.click = false;
+		// 59824 plays with the script and the input held in the exe (movie.start wait=1): only the X corner
+		// answers a click until its end starts the death clip (B-288, B-393)
+		input.click = input.click && takesCorner(input.pos);
 		input.rightClick = false;
 		input.release = false;
 	}

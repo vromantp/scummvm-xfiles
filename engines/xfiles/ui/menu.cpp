@@ -330,7 +330,10 @@ void XFilesEngine::menuChoice(MenuEntry entry) {
 		break;
 	case kMenuSave:
 		// The menu stays up, as after the original's save
-		commitCheckpoint(); // Menu_AskSave snapshots even when the save screen is left
+		// Menu_AskSave snapshots even when the save screen is left; not while the save is refused (a video,
+		// the white), else the checkpoint would lie in the middle of the clip
+		if (canSaveGameStateCurrently())
+			commitCheckpoint();
 		saveGameDialog();
 		break;
 	case kMenuLoad:

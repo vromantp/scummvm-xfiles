@@ -363,6 +363,8 @@ private:
 	 * the band, which then starts at the corner's bottom edge.
 	 */
 	bool inMenuCorner(const Common::Point &pos) const;
+	bool takesCorner(const Common::Point &pos) const;
+	bool inCameraRect(const Common::Point &pos) const;
 	/** Debug: log the screen point that gives step (`-- point STEP X,Y`, or `off-screen`), found on a 4-pixel grid. */
 	void logStepPoint(const Common::String &step);
 

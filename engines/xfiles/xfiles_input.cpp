@@ -179,6 +179,18 @@ Interface::Hit XFilesEngine::hitInterface(const Common::Point &pos) const {
 	return _interface->hitTest(pos, _movieCursor && movieRect().contains(pos));
 }
 
+bool XFilesEngine::takesCorner(const Common::Point &pos) const {
+	// The X corner comes after the interface items, the dialog box and a playing video's rect (0x519e40)
+	return inMenuCorner(pos) && hitInterface(pos).kind == Interface::kHitNone && !_dialogBox.contains(pos) &&
+		   !(_movieCursor && movieRect().contains(pos));
+}
+
+bool XFilesEngine::inCameraRect(const Common::Point &pos) const {
+	// The camera's rect is 640 wide, not the band's 600 (0x4f2310)
+	return _script->isCameraEnabled() && pos.x >= 0 && pos.x < kScreenWidth && pos.y >= kBandTop &&
+		   pos.y < kBandTop + kBandHeight;
+}
+
 void XFilesEngine::handleClick(const Common::Point &pos) {
 	Interface::Hit hit = hitInterface(pos);
 
@@ -194,8 +206,7 @@ void XFilesEngine::handleClick(const Common::Point &pos) {
 
 	// The camera in hand takes a click in the band (kind 24 comes after the interface items, before the X corner and
 	// the dialog box)
-	if (hit.kind == Interface::kHitNone && !_interface->isModal() && _script->isCameraEnabled() && pos.x >= kBandLeft &&
-		pos.x < kBandLeft + kBandWidth && pos.y >= kBandTop && pos.y < kBandTop + kBandHeight) {
+	if (hit.kind == Interface::kHitNone && !_interface->isModal() && inCameraRect(pos)) {
 		debugC(1, kDebugScript, "-- photo:%d,%d", pos.x, pos.y);
 		_script->cameraClick(pos);
 		return;
@@ -209,7 +220,7 @@ void XFilesEngine::handleClick(const Common::Point &pos) {
 
 	// The X corner (kind 26) comes after the interface items, before the
 	// dialog box and the modal layouts
-	if (hit.kind == Interface::kHitNone && !_dialogBox.contains(pos) && inMenuCorner(pos)) {
+	if (takesCorner(pos)) {
 		openGameMenu();
 		return;
 	}
@@ -503,7 +514,7 @@ void XFilesEngine::updateCursor() {
 		_firingCursor = 0;
 	// Over AlienBlast's white no view or nav is live (AlienBlast 0x4b6220 cancels the queued activations), so the
 	// refresh (kind 16, 0x4468d0) finds nothing and shows the default cursor (observed in the original, B-284)
-	uint32 cursor = _whiteHold ? 0 : getCursorAt(_mouse);
+	uint32 cursor = _whiteHold ? (takesCorner(_mouse) ? kXCursor : 0) : getCursorAt(_mouse);
 	// With the gun (inventory value 9) in hand the default cursor is the tool sight, group 132 (screen +0x960/+0x96c,
 	// 0x5105d0, 0x4463b0), wherever the default would show
 	if (!cursor && !_whiteHold && _script->isGunHeld())
@@ -546,7 +557,7 @@ uint32 XFilesEngine::getCursorAt(const Common::Point &pos) const {
 		return 0; // Icons show the default cursor (0x46e1d0 reads a field that is always 0)
 	if (_dialogBox.contains(pos))
 		return 0; // Topics in the box show the default cursor (0x478940)
-	if (inMenuCorner(pos))
+	if (takesCorner(pos))
 		return kXCursor; // The X corner object (slot +0x68 looks up the VCCursor "X")
 	if (_interface->isModal())
 		return held;
@@ -554,8 +565,7 @@ uint32 XFilesEngine::getCursorAt(const Common::Point &pos) const {
 	if (_script->binocularsBlock(pos))
 		return 0;
 	// With the camera in hand the viewfinder is the pointer: no object's hand over the band (seen in a window)
-	if (_script->isCameraEnabled() && pos.x >= kBandLeft && pos.x < kBandLeft + kBandWidth && pos.y >= kBandTop &&
-		pos.y < kBandTop + kBandHeight)
+	if (inCameraRect(pos))
 		return 0;
 	// A live .HOT entry (HotSpotObj_Cursor 0x491b20, read from the exe only): the stiletto and fist cursors of some
 	// kinds, else the tool cursor (Screen_SetToolCursor, group 132) with the gun in hand. With none of these the

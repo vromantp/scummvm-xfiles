@@ -303,6 +303,8 @@ void XFilesEngine::playQueuedVideo(const Input &input) {
 	blit(_video->getFrame(), pos.x, pos.y);
 	// A playing movie is drawn untinted under SetLBoxTint (B-309); a tool change still latches the tint
 	relatchBandTint();
+	// The camera in hand: its picture is over the video (0x50f350)
+	drawViewfinder();
 	// Widescreen: only a 600x240 frame in the band is zoomed (B-353); a 600x400 clip is framed
 	if (_video->getWidth() == kBandWidth && _video->getHeight() == kBandHeight && pos.x == kBandLeft && pos.y == kBandTop)
 		captureBandPass();

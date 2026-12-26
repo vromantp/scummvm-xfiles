@@ -249,9 +249,9 @@ static const uint32 kSbaseItems[31] = {
 };
 // clang-format on
 
-ComputerHooks::ComputerHooks(Script &script) : _script(script), _loginState(0), _connectedBefore(false), _wrongTries(0),
-	_pwbkTries(0), _countersInVariables(-1), _forwardKind(0), _forwardCount(0), _record(0), _cookShown(false),
-	_recordShown(false), _sbaseCount(0), _photosDownloaded(0), _photoOffset(0), _photoEnlarged(-1), _photoOpen(false) {
+ComputerHooks::ComputerHooks(Script &script) : _script(script), _loginState(0), _connectedBefore(false),
+	_countersInVariables(-1), _record(0), _recordShown(false), _sbaseCount(0), _photosDownloaded(0), _photoOffset(0),
+	_photoEnlarged(-1), _photoOpen(false) {
 }
 
 void ComputerHooks::addHooks(HookTable<Script> &t) {
@@ -479,14 +479,14 @@ void ComputerHooks::forwardObject(char kind) {
 	// 0x42a120
 	static const char *const kCodes[9] = { "MKM1013", "DRC0919", "PJI0219", "JDV0823", "APS1210", "GXR1200", "JXK0223", "AXH0531",
 		"FFF0919" };
-	_forwardKind = kind;
+	_script.once().forwardKind = kind;
 	int size = _script.pda().mailFontSize();
 	if (kind == 'I') {
 		Common::U32String subject;
 		if (_record != 0 && loadText(_record, subject) && !subject.empty())
 			_script.setItemText(40437, subject, size, false, 0, Script::kAlignLeft, false, 0);
-		setFieldText(40436, Common::String(kCodes[_forwardCount]) + ".DAT", size);
-		_forwardCount = (_forwardCount + 1) % 9;
+		setFieldText(40436, Common::String(kCodes[_script.once().forwardCount]) + ".DAT", size);
+		_script.once().forwardCount = (_script.once().forwardCount + 1) % 9;
 		_script.setItemEnabled(40502, false);
 	} else if (kind == 'M') {
 		if (countersInVariables())
@@ -519,7 +519,7 @@ void ComputerHooks::emailSend(int event, const Common::Array<int32> &fields) {
 	Common::Array<uint32> recipients;
 	if (!_script.pda().mailRecipients(recipients))
 		return;
-	if (_forwardKind == 'N') {
+	if (_script.once().forwardKind == 'N') {
 		// 0x4e6ea0: the PDA notepad send; the record is the shown notepad day (0x4e71a0)
 		static const Pair kNoteMail[] = {
 			{ 45344, 63620 }, { 45345, 63664 }, { 45346, 63628 }, { 45348, 63636 }, { 45347, 63658 }, { 45349, 63638 },
@@ -559,10 +559,10 @@ void ComputerHooks::emailSend(int event, const Common::Array<int32> &fields) {
 	}
 	const Pair *table = nullptr;
 	uint tableSize = 0;
-	if (_forwardKind == 'I') {
+	if (_script.once().forwardKind == 'I') {
 		table = kInfo;
 		tableSize = ARRAYSIZE(kInfo);
-	} else if (_forwardKind == 'M') {
+	} else if (_script.once().forwardKind == 'M') {
 		table = kArticle;
 		tableSize = ARRAYSIZE(kArticle);
 	}
@@ -646,7 +646,7 @@ void ComputerHooks::loginInit(char mode) {
 		setFieldText(kLoginMaskText, Common::String());
 		// Past the tries, the fields are hidden
 		// The newer exe (0x4b2520) still tests the old static, which nothing writes, so they never hide there
-		if (!countersInVariables() && _pwbkTries > kPwbkTriesMax) {
+		if (!countersInVariables() && _script.once().pwbkTries > kPwbkTriesMax) {
 			_script.setItemEnabled(kLoginField3Item, false);
 			_script.setItemEnabled(kLoginField4Item, false);
 		}
@@ -757,11 +757,11 @@ void ComputerHooks::pwbkOK(uint32 variableId) {
 	// The newer exe (0x4b2960, database build 9) counts in variable 5326 (saved), with the same limit
 	if (countersInVariables()) {
 		_script.setVariable(kPwbkCounterVariable, _script.getVariable(kPwbkCounterVariable) + 1);
-		_pwbkTries = _script.getVariable(kPwbkCounterVariable);
+		_script.once().pwbkTries = _script.getVariable(kPwbkCounterVariable);
 	} else {
-		_pwbkTries++;
+		_script.once().pwbkTries++;
 	}
-	uint32 message = _pwbkTries <= kPwbkTriesMax ? kMessageWrongUser : kMessageLockedPwbk;
+	uint32 message = _script.once().pwbkTries <= kPwbkTriesMax ? kMessageWrongUser : kMessageLockedPwbk;
 	_script.showLayout(kPopupLayout);
 	_script.setItemEnabled(message, true);
 	loginInit('P');
@@ -928,7 +928,7 @@ void ComputerHooks::pswdConnect(uint32 variableId) {
 	bool userOk = sameText(_user, kLoginUserName);
 	if (userOk && sameText(_password, kLoginPassword)) {
 		_script.setVariable(variableId, 1);
-		_wrongTries = 0;
+		_script.once().wrongTries = 0;
 		if (countersInVariables())
 			_script.setVariable(kFbiCounterVariable, 0);
 		if (!_connectedBefore) {
@@ -943,12 +943,12 @@ void ComputerHooks::pswdConnect(uint32 variableId) {
 	if (userOk) {
 		if (countersInVariables()) {
 			_script.setVariable(kFbiCounterVariable, _script.getVariable(kFbiCounterVariable) + 1);
-			_wrongTries = _script.getVariable(kFbiCounterVariable);
+			_script.once().wrongTries = _script.getVariable(kFbiCounterVariable);
 		} else {
-			_wrongTries++;
+			_script.once().wrongTries++;
 		}
 	}
-	uint32 message = _wrongTries < kWrongTriesMax ? kMessageWrongUser : kMessageLocked;
+	uint32 message = _script.once().wrongTries < kWrongTriesMax ? kMessageWrongUser : kMessageLocked;
 	if (sameText(_user, 92074) && sameText(_password, 92076)) {
 		message = 92089;
 	} else if (sameText(_password, 92087)) {
@@ -1192,9 +1192,9 @@ void ComputerHooks::ingDisplayCook(int event, const Common::Array<int32> &fields
 	// 90360 runs (items 35551..35559 and the clip 55941); otherwise text 58350 is drawn into 58344 as for the plate
 	if (_script.getVariable(kIngCookVariable) == 0) {
 		showRecord(kIngCookRecord);
-		if (!_cookShown) {
+		if (!_script.once().cookShown) {
 			_script.runActionList(kIngCookActions, event, fields);
-			_cookShown = true;
+			_script.once().cookShown = true;
 		}
 	} else {
 		setFieldAsset(kIngResultText, kIngPlateGText, kIngPlateSize, kColorBlue);

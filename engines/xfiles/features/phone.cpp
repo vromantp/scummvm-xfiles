@@ -106,7 +106,7 @@ static const PhoneKey kPhoneKeys[] = {
 	{'9', 43270, 43272}};
 
 PhoneHooks::PhoneHooks(Script &script, const VCData &data)
-	: _script(script), _data(data), _bookSize(0), _bookIndex(0), _showsName(false), _tone(0) {
+	: _script(script), _data(data), _tone(0) {
 }
 
 void PhoneHooks::addHooks(HookTable<Script> &t) {
@@ -169,9 +169,9 @@ void PhoneHooks::button(char key, uint32 numberVar, uint32 pressedItem) {
 	// It plays its tone, stopping the previous one.
 	if (key >= '0' && key <= '9') {
 		Common::String number = _script.getString(numberVar);
-		if (number.size() < kPhoneMaxDigits || _showsName) {
-			if (_showsName) {
-				_showsName = false;
+		if (number.size() < kPhoneMaxDigits || _script.once().showsName) {
+			if (_script.once().showsName) {
+				_script.once().showsName = false;
 				number.clear();
 			}
 			number += key;
@@ -206,29 +206,29 @@ void PhoneHooks::menuInit(uint32 numberVar) {
 		if (_script.isEnabled(entries[i]))
 			_book.push_back(entries[i]);
 	}
-	_bookSize = _book.size();
-	if (_bookIndex < _book.size()) {
-		_showsName = true;
+	_script.once().bookSize = _book.size();
+	if (_script.once().bookIndex < _book.size()) {
+		_script.once().showsName = true;
 		showEntry(numberVar);
 	}
 }
 
 void PhoneHooks::flipName(bool back, uint32 numberVar) {
 	// 0x4c81c0: only while an entry is shown and the book has two or more
-	if (!_showsName || _bookSize < 2)
+	if (!_script.once().showsName || _script.once().bookSize < 2)
 		return;
 	if (back)
-		_bookIndex = (_bookIndex + _bookSize - 1) % _bookSize;
+		_script.once().bookIndex = (_script.once().bookIndex + _script.once().bookSize - 1) % _script.once().bookSize;
 	else
-		_bookIndex = (_bookIndex + 1) % _bookSize;
-	if (_bookIndex < _book.size())
+		_script.once().bookIndex = (_script.once().bookIndex + 1) % _script.once().bookSize;
+	if (_script.once().bookIndex < _book.size())
 		showEntry(numberVar);
 }
 
 void PhoneHooks::showEntry(uint32 numberVar) {
 	// An entry is a text asset, or names a string of XFilesT.dll: name lines,
 	// then the number; the number is its last 10 characters
-	uint32 entry = _book[_bookIndex];
+	uint32 entry = _book[_script.once().bookIndex];
 	Common::U32String text;
 	_script.getTextAsset(entry, text);
 	Common::U32String lines;

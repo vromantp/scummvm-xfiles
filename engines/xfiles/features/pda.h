@@ -155,12 +155,10 @@ private:
 	uint32 _scrollColor;
 	bool _scrollBold, _scrollSans;
 	Common::Array<uint32> _addressList;        ///< Enabled assets of item 45307 (0x6b8390)
-	uint _addressIndex;                        ///< 0x6b16b0
 	void addNote(uint32 id);
 	Common::Array<uint32> _notes;              ///< VCPDANotes
-	uint _noteDay, _noteDays;                  ///< 0x6b1a4c, 0x6b1a54
-	uint _noteOrder[23];                       ///< Newer exe 0x6b4a30: the day shown at each position (identity); never reset
-	/** The day at a position (the newer exe maps each through _noteOrder). */
+	uint _noteDays;                            ///< 0x6b1a54
+	/** The day at a position (the newer exe maps each through OncePerProcess::noteOrder). */
 	uint noteDay(uint pos) const;
 	/** NotePadInit of the newer exe: reorder the days by variables 5325 and 5328 to 5330, when the database has them. */
 	void applyNoteOrder();

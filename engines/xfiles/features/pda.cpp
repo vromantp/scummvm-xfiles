@@ -127,9 +127,7 @@ static void listRemove(Common::Array<uint32> &list, uint32 id) {
 PdaHooks::PdaHooks(Script &script, const VCData &data)
 	: _script(script), _data(data), _inboxTop(0), _addrTop(0), _addrMode(0), _addrDest(nullptr),
 	  _pdaFontSize(kPDAFontSize), _pdaLayout(false), _scrollItem(0),
-	  _scrollSize(kPDAFontSize), _scrollColor(0), _scrollBold(false), _scrollSans(false), _addressIndex(0), _noteDay(0), _noteDays(0) {
-	for (uint i = 0; i < kNoteDayCount; i++)
-		_noteOrder[i] = i;
+	  _scrollSize(kPDAFontSize), _scrollColor(0), _scrollBold(false), _scrollSans(false), _noteDays(0) {
 }
 
 struct PdaHooks::Handlers {
@@ -818,7 +816,7 @@ bool PdaHooks::mailRecipients(Common::Array<uint32> &ids) const {
 
 void PdaHooks::showAddress() {
 	Common::U32String text, entry;
-	if (_addressIndex < _addressList.size() && _script.getTextAsset(_addressList[_addressIndex], entry)) {
+	if (_script.once().addressIndex < _addressList.size() && _script.getTextAsset(_addressList[_script.once().addressIndex], entry)) {
 		for (uint i = 0; i < entry.size(); i++) {
 			if (entry[i] != '\r')
 				text += entry[i];
@@ -829,8 +827,8 @@ void PdaHooks::showAddress() {
 
 void PdaHooks::pdaInitAddr() {
 	buildAddressList();
-	if (_addressIndex >= _addressList.size())
-		_addressIndex = 0;
+	if (_script.once().addressIndex >= _addressList.size())
+		_script.once().addressIndex = 0;
 	showAddress();
 }
 
@@ -841,11 +839,11 @@ void PdaHooks::pdaFlipAddr(int32 n) {
 		return;
 	switch (n) {
 	case 0:
-		_addressIndex = (_addressIndex + 1) % count;
+		_script.once().addressIndex = (_script.once().addressIndex + 1) % count;
 		showAddress();
 		break;
 	case 1:
-		_addressIndex = (_addressIndex + count - 1) % count;
+		_script.once().addressIndex = (_script.once().addressIndex + count - 1) % count;
 		showAddress();
 		break;
 	case 2:
@@ -909,7 +907,7 @@ Common::U32String PdaHooks::noteDayText() const {
 	// 0x4e71a0: the scroll text starts with a blank, then each note of the day in list order
 	VCInterfaceItem item;
 	Common::Array<uint32> members;
-	if (_noteDay < kNoteDayCount && _data.getInterfaceItem(kNoteDayItems[noteDay(_noteDay)], item))
+	if (_script.once().noteDay < kNoteDayCount && _data.getInterfaceItem(kNoteDayItems[noteDay(_script.once().noteDay)], item))
 		_data.getMembers(item.assets, members);
 	Common::U32String text(" ");
 	for (uint i = 0; i < _notes.size(); i++) {
@@ -924,7 +922,7 @@ Common::U32String PdaHooks::noteDayText() const {
 void PdaHooks::showNoteDayText() {
 	setScrollText(kNoteTextItem, noteDayText(), kNoteFontSize);
 	// 0x4e71a0 also sets the record shown (0x6b9b94) to the day's item, which EmailSend 'N' reads
-	_script.computer().setRecord(_noteDay < kNoteDayCount ? kNoteDayItems[noteDay(_noteDay)] : 0);
+	_script.computer().setRecord(_script.once().noteDay < kNoteDayCount ? kNoteDayItems[noteDay(_script.once().noteDay)] : 0);
 }
 
 void PdaHooks::notesPreview(uint32 address) {
@@ -939,21 +937,21 @@ void PdaHooks::notesPreview(uint32 address) {
 	};
 	static const uint32 kHeaderItem = 40873, kWongChecked = 1980, kAddressCook = 45290;
 	uint32 header = 0, body = 0;
-	if (_noteDay == 1) {
+	if (_script.once().noteDay == 1) {
 		if (address == kAddressCook) {
 			if (_script.getVariable(kWongChecked) == 0) {
 				header = 67073;
 				body = 61776;
 			}
 		}
-	} else if (_noteDay == 4) {
+	} else if (_script.once().noteDay == 4) {
 		if (address == 45298) {
 			header = 67079;
 			body = hasNote(63288) ? 61769 : 61768;
 		}
 	} else {
 		for (uint i = 0; i < ARRAYSIZE(kPreviews); i++) {
-			if (kPreviews[i].day == _noteDay && kPreviews[i].address == address) {
+			if (kPreviews[i].day == _script.once().noteDay && kPreviews[i].address == address) {
 				header = kPreviews[i].header;
 				body = kPreviews[i].body;
 				break;
@@ -979,11 +977,11 @@ void PdaHooks::notesPreview(uint32 address) {
 		}
 		_script.setPDAText(kHeaderItem, title, kNoteFontSize, true);
 		replaceScrollText(noteDayText());
-		_script.computer().setRecord(_noteDay < kNoteDayCount ? kNoteDayItems[noteDay(_noteDay)] : 0);
+		_script.computer().setRecord(_script.once().noteDay < kNoteDayCount ? kNoteDayItems[noteDay(_script.once().noteDay)] : 0);
 	}
 	// 0x5ceaa0: mail to Mark Cook counts for iNumWillmoreEMailsToCook; on page 1 it also sets the NSA flag
 	if (address == kAddressCook) {
-		if (_noteDay == 1 && _script.getCookEmailFlag())
+		if (_script.once().noteDay == 1 && _script.getCookEmailFlag())
 			_script.setVariable(_script.getCookEmailFlag(), 1);
 		if (_script.getCookEmailCount())
 			_script.setVariable(_script.getCookEmailCount(), _script.getVariable(_script.getCookEmailCount()) + 1);
@@ -1012,15 +1010,15 @@ void PdaHooks::addrSelPDA(int32 n) {
 
 void PdaHooks::showNoteMarker() {
 	// The day label, and the marker: the day's key note is in the list (day 2 needs two more)
-	_script.setPDAText(kNoteLabelItem, Common::U32String(Common::String::format("%u", _noteDay + 1)), kNoteFontSize, true);
-	bool shown = _noteDay < kNoteDayCount && hasNote(kNoteKeys[noteDay(_noteDay)]);
-	if (shown && _noteDay == kNoteMarkerDay)
+	_script.setPDAText(kNoteLabelItem, Common::U32String(Common::String::format("%u", _script.once().noteDay + 1)), kNoteFontSize, true);
+	bool shown = _script.once().noteDay < kNoteDayCount && hasNote(kNoteKeys[noteDay(_script.once().noteDay)]);
+	if (shown && _script.once().noteDay == kNoteMarkerDay)
 		shown = hasNote(kNoteMarkerExtra[0]) && hasNote(kNoteMarkerExtra[1]);
 	_script.setItemEnabled(kNoteMarkerItem, shown);
 }
 
 uint PdaHooks::noteDay(uint pos) const {
-	return pos < kNoteDayCount ? _noteOrder[pos] : pos;
+	return pos < kNoteDayCount ? _script.once().noteOrder[pos] : pos;
 }
 
 void PdaHooks::applyNoteOrder() {
@@ -1041,16 +1039,16 @@ void PdaHooks::applyNoteOrder() {
 		count = 2;
 	// 5 is the last entry of each list
 	for (uint i = 0; i < count; i++)
-		_noteOrder[5 + i] = i + 1 == count ? 5 : kFirst[i];
+		_script.once().noteOrder[5 + i] = i + 1 == count ? 5 : kFirst[i];
 	if (_script.getVariable(kVarHaulingYard) == 1) {
-		_noteOrder[13] = 14;
-		_noteOrder[14] = 13;
+		_script.once().noteOrder[13] = 14;
+		_script.once().noteOrder[14] = 13;
 	}
 	bool identity = true;
 	Common::String order;
 	for (uint i = 0; i < kNoteDayCount; i++) {
-		identity = identity && _noteOrder[i] == i;
-		order += Common::String::format(" %u", _noteOrder[i]);
+		identity = identity && _script.once().noteOrder[i] == i;
+		order += Common::String::format(" %u", _script.once().noteOrder[i]);
 	}
 	if (!identity)
 		_script.logLine("      notepad: order" + order);
@@ -1075,13 +1073,13 @@ void PdaHooks::notePadInit() {
 
 void PdaHooks::noteFlipDay(int32 n) {
 	// 0x4e6a70
-	uint day = _noteDay;
-	if (n == 0 && _noteDay + 1 < _noteDays)
+	uint day = _script.once().noteDay;
+	if (n == 0 && _script.once().noteDay + 1 < _noteDays)
 		day++;
-	else if (n == 1 && _noteDay > 0)
+	else if (n == 1 && _script.once().noteDay > 0)
 		day--;
-	if (day != _noteDay) {
-		_noteDay = day;
+	if (day != _script.once().noteDay) {
+		_script.once().noteDay = day;
 		// Queue_Show on the scroll text's object: no enable change, no triggers
 		_script.queueShowItem(kNoteTextItem, false);
 		showNoteDayText();

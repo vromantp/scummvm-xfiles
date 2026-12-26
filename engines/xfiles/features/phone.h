@@ -63,9 +63,6 @@ private:
 	const VCData &_data;
 	// XFiles.exe globals 0x6b1900-0x6b190c, list 0x6ba5c8
 	Common::Array<uint32> _book; ///< Enabled phone book entries, filled by PhoneMenuInit
-	uint _bookSize;              ///< Kept when the book is emptied on closing
-	uint _bookIndex;             ///< The entry shown
-	bool _showsName;             ///< The display shows an entry, not a dialled number
 	uint32 _tone;                ///< The key tone playing, or 0
 };
 

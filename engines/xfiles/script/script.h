@@ -258,14 +258,35 @@ public:
 
 	/** Where C++ functions and non-blocking media go; nullptr (the default) only logs them. */
 	/** The engine ends sounds at their clip end (SoundPlayer), so a play of an asset that still has a sound object is dropped. */
-	/** GetPlayFBIShot, GetPlayBones and GetPlayCancer give 1 once per process (0x4f9ef0, 0x4f9f20, 0x4f9f70). */
+	/**
+	 * Exe statics that a load, New and Try again keep. GetPlayFBIShot, GetPlayBones and GetPlayCancer give 1 once per
+	 * process (0x4f9ef0, 0x4f9f20, 0x4f9f70).
+	 */
 	struct OncePerProcess {
 		bool fbiShot, playBones, playCancer;
-		OncePerProcess() : fbiShot(true), playBones(true), playCancer(true) {}
+		int wrongTries;     ///< 0x6b16c4: failed connections with the right user name
+		int pwbkTries;      ///< 0x6b16c0: Powerbook log-in tries
+		char forwardKind;   ///< 0x6bd814: the last ForwardObject kind
+		uint forwardCount;  ///< 0x6b1d68: the next attachment code
+		bool cookShown;     ///< 0x6b1f20: INGDisplayCook has run its action list
+		uint addressIndex;  ///< 0x6b16b0: the PDA address shown
+		uint noteDay;       ///< 0x6b1a4c: the notepad day shown
+		uint noteOrder[23]; ///< Newer exe 0x6b4a30: the day shown at each position
+		uint bookSize;      ///< 0x6b1900: kept when the phone book is emptied on closing
+		uint bookIndex;     ///< 0x6b1904: the phone book entry shown
+		bool showsName;     ///< 0x6b1908: the phone's display shows an entry, not a dialled number
+		OncePerProcess() : fbiShot(true), playBones(true), playCancer(true), wrongTries(0), pwbkTries(0), forwardKind(0),
+			forwardCount(0), cookShown(false), addressIndex(0), noteDay(0), bookSize(0), bookIndex(0), showsName(false) {
+			for (uint i = 0; i < ARRAYSIZE(noteOrder); i++)
+				noteOrder[i] = i;
+		}
 	};
 	/** The owner's flags, which outlive this Script (a load or Try again makes a new one). */
 	void setOncePerProcess(OncePerProcess *once) {
 		_once = once;
+	}
+	OncePerProcess &once() {
+		return *_once;
 	}
 
 	void setHooks(ScriptHooks *hooks) {

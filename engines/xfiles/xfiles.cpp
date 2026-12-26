@@ -942,8 +942,11 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 		playQueuedVideo(in);
 	// The bar, icon rolls and rollover text run under a movie; the rolls freeze inside the video's rect
 	updateInterface(true);
-	// The exe never hides the cursor for a movie: the refresh finds the playing video (B-285)
-	updateCursor();
+	// The exe never hides the cursor for a movie: the refresh finds the playing video (B-285). A clip that ended or
+	// was skipped in this frame is still on screen but has no rect any more: the cursor waits for what the next frame
+	// shows, else the view's hand flashes between two clips
+	if (_video->isOpen())
+		updateCursor();
 	// A playing movie: drawView does not run; the bar (open by the mouse, seen in the original 2026-11-09)
 	// and the text layers still go over it
 	_interface->drawBar(_screen, &_wide);
@@ -995,7 +998,9 @@ void XFilesEngine::runViewFrame(Input input, bool still) {
 		endPress(); // also when the white hold dropped the up
 	if (input.wheel)
 		handleWheel(input.wheelPos, input.wheel);
-	updateCursor();
+	// A clip queued but not open yet starts in the next frame and takes the cursor then (after a still, a click)
+	if (_script->getVideoQueue().empty() || _video->isOpen())
+		updateCursor();
 	drawView();
 	if (_whiteHold)
 		_screen.fillRect(Common::Rect(_screen.w, _screen.h), _screen.format.RGBToColor(255, 255, 255));

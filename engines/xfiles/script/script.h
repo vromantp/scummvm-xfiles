@@ -131,6 +131,8 @@ public:
 	 * from (B-176).
 	 */
 	virtual void checkpoint() {}
+	/** A travel needs this disc (0x492a20), right after checkpoint(). false: it is cancelled and must not run. */
+	virtual bool discReady(uint disc) { return true; }
 	/** The firing cursor after a gun click on a .HOT hotspot (0x4b4a20): an animated cursor asset. */
 	virtual void showCursorAnimation(uint32 id) {}
 	/** A travel (0x493090) shows the AI icon again if there is one: its show handler re-applies the glow from the level. */
@@ -1153,6 +1155,7 @@ private:
 		bool navViewQueued = false;                         ///< A nav click is running: its view change is queued (0x46f210)
 		bool pending = false;                               ///< SwapDisc was called in this event (0x6b19a8)
 		uint32 to[4] = {};                                  ///< Node, location, viewpoint and view of the pending travel
+		int32 disc = 0;                                     ///< The pending travel's disc, 0 for no check
 		/// enter() runs the old path's deactivations (AlienBlast drops the queued travel)
 		bool enterDeactivating = false;
 		bool dropped = false;      ///< AlienBlast ran in those deactivations: enter() activates nothing (B-204)

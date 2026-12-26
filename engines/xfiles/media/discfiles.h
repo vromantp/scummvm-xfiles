@@ -57,6 +57,12 @@ public:
 
 	void init(const Common::FSNode &gameDir);
 
+	/** True if a CD's files are there: cdN/, or merged into the game directory (NAVn.NMV is on CD n only). */
+	bool hasDisc(uint disc) const;
+
+	/** Read the directories again, for a disc added while the game runs. Open streams stay valid. */
+	void rescan();
+
 	/** True if the directory of a CD (cd1 ... cd7) exists. */
 	bool hasDiscDirectory(uint disc) const;
 

@@ -119,6 +119,7 @@ public:
 	void playPhoneTone(uint32 id) override;
 	void playShutter(uint32 id) override;
 	void checkpoint() override { commitCheckpoint(); }
+	bool discReady(uint disc) override;
 	void showCursorAnimation(uint32 id) override;
 	void reshowAIIcon() override;
 	uint32 getPhotoTime() const override;
@@ -258,6 +259,12 @@ private:
 	 * No ends the game (teardown). false: still waiting for a scripted answer. true: the game ended or restarts.
 	 */
 	bool handleEndGame();
+	/** The disc check (0x492a20): asks for a missing CD until it is there. false: cancelled. */
+	bool askForDisc(uint disc);
+	/** The check before a new game or a load. false: cancelled, the game is down to the start-up menu. */
+	bool readyForStart(uint disc);
+	/** One warning at start-up, naming the CDs that are missing. */
+	void warnMissingDiscs();
 
 	// The intro and the main menu, also the one the X corner opens during play (menu.cpp)
 	bool playIntro();

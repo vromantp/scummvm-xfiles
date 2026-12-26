@@ -76,6 +76,10 @@ struct Script::GameHooks {
 		// The last call in an event wins (0x4cfc70 replaces the pending travel)
 		for (int i = 0; i < 4; i++)
 			s._travel.to[i] = c.args[i];
+		// 0x5ebdb0: nodes 1-10, then links 11-15
+		static const byte kDiscs[15] = {1, 2, 3, 4, 4, 5, 6, 7, 7, 7, 2, 4, 5, 5, 7};
+		const int32 node = c.has(5) ? c.args[4] : 0;
+		s._travel.disc = node >= 1 && node <= 15 ? kDiscs[node - 1] : 0;
 		s._travel.pending = true;
 		return true;
 	}

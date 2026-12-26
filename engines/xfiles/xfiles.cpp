@@ -303,6 +303,7 @@ Common::Error XFilesEngine::run() {
 	}
 	syncSoundSettings();
 	_fastForward = Common::StringTokenizer(ConfMan.get("xfiles_fastforward")).split();
+	warnMissingDiscs();
 
 	_video = new Movie();
 	// -x / --save-slot: load that save before the intro, and skip the intro and the menu
@@ -769,6 +770,8 @@ void XFilesEngine::runGame() {
 			return;
 	} else {
 		createScript();
+		if (!readyForStart(_loadedSave ? _save.disc : 1))
+			return;
 		if (_loadedSave)
 			restoreGame(_save);
 		else
@@ -783,6 +786,8 @@ void XFilesEngine::runGame() {
 		bool again = _fastForward[i] == "answer:yes" && _script->isEndGamePending() && _script->getEndGameValue() != 0 &&
 					 getPreference(kPrefAutoRewind);
 		_script->step(_fastForward[i]);
+		if (_pendingLoad.valid)
+			break; // a cancelled travel: the other steps belong to the trip
 		if (_fastForward[i].hasPrefix("dead:"))
 			fastForwardDeadClick(_fastForward[i]);
 		if (again) {
@@ -878,6 +883,8 @@ void XFilesEngine::runMenuFrame(const Input &input) {
 	hoverMenu(_mouse);
 	if (input.click)
 		menuChoice(clickMenu(input.pos));
+	if (!_script)
+		return; // New without disc 1: the game is down to the start-up menu
 	if (input.release)
 		endPress();
 	if (_menuOpen) {
@@ -992,10 +999,69 @@ void XFilesEngine::runViewFrame(Input input, bool still) {
 void XFilesEngine::restartGame() {
 	// New from the menu
 	debugC(1, kDebugScript, "-- new game");
+	if (!readyForStart(1))
+		return;
 	if (!teardownGame())
 		return;
 	createScript();
 	startNewGame();
+}
+
+bool XFilesEngine::askForDisc(uint disc) {
+	if (disc < 1 || disc > 7 || _discFiles.hasDisc(disc))
+		return true;
+	if (isScripted() || !_fastForward.empty()) {
+		// Nobody to answer. xfiles_missing_disc=cancel takes Cancel, to test that path
+		const bool cancel = ConfMan.get("xfiles_missing_disc") == "cancel";
+		warning("Disc %u is missing: %s", disc, cancel ? "cancel" : "going on without it");
+		return !cancel;
+	}
+	while (!shouldQuit()) {
+		GUI::MessageDialog question(Common::U32String::format(
+										_("The files of CD %u are missing. Copy the disc into the folder cd%u of the game directory, then try again."),
+										disc, disc),
+									_("Try again"), _("Cancel"));
+		if (runDialog(question) != GUI::kMessageOK)
+			break;
+		_discFiles.rescan();
+		if (_discFiles.hasDisc(disc))
+			return true;
+	}
+	warning("Disc %u is missing: cancel", disc);
+	return false;
+}
+
+bool XFilesEngine::discReady(uint disc) {
+	if (askForDisc(disc))
+		return true;
+	// Cancel (0x493090, 3): the game restarts from the snapshot at the old position, at the top of the next frame
+	if (!_pendingLoad.valid)
+		_pendingLoad = _checkpoint;
+	return false;
+}
+
+bool XFilesEngine::readyForStart(uint disc) {
+	if (askForDisc(disc))
+		return true;
+	if (teardownGame())
+		_gameEnded = true; // back to the start-up menu
+	return false;
+}
+
+void XFilesEngine::warnMissingDiscs() {
+	Common::String missing;
+	for (uint i = 1; i <= 7; i++) {
+		if (!_discFiles.hasDisc(i))
+			missing += Common::String::format(missing.empty() ? "%u" : ", %u", i);
+	}
+	if (missing.empty())
+		return;
+	warning("Missing discs: %s", missing.c_str());
+	if (isScripted() || !_fastForward.empty())
+		return;
+	GUI::MessageDialog message(Common::U32String::format(
+		_("The files of these CDs are missing: %s. The game can start, but it needs them later."), missing.c_str()));
+	runDialog(message);
 }
 
 void XFilesEngine::applyPendingLoad() {
@@ -1004,6 +1070,8 @@ void XFilesEngine::applyPendingLoad() {
 	debugC(1, kDebugScript, "-- load");
 	PendingLoad load = _pendingLoad;
 	_pendingLoad = PendingLoad();
+	if (!readyForStart(load.save.disc))
+		return;
 	// A load is the commit Try again restarts from (the .X is copied to Temp.gam)
 	_checkpoint = load;
 	_checkpointNew = false;

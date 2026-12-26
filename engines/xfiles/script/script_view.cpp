@@ -60,11 +60,16 @@ void Script::answerEndGame(bool asked) {
 void Script::travel() {
 	if (_hooks)
 		_hooks->checkpoint(); // 0x5068b0 snapshots the game before it travels
+	_travel.pending = false;
+	if (_travel.disc) {
+		if (_hooks && !_hooks->discReady(_travel.disc))
+			return;
+		_disc = _travel.disc;
+	}
 	// 0x5068b0, 0x493090: the emotion and action icons are deactivated first (0x44d850; clears their enable
 	// flags, idea icons keep theirs), then all four old objects, whatever the new path shares, then the new
 	// four are activated. The exe also hides the inventory icon and clears the letterbox tint; the engine does
 	// not model those yet
-	_travel.pending = false;
 	spendIcons(kClassEmotionIcon);
 	spendIcons(kClassActionIcon);
 	// The AI icon is hidden at 0x5068b0 and shown again here (0x493090) before the new node: its show handler

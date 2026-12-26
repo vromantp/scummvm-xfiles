@@ -95,6 +95,15 @@ bool DiscFiles::hasDiscDirectory(uint disc) const {
 	return disc < kDiscCount && _discs[disc];
 }
 
+bool DiscFiles::hasDisc(uint disc) const {
+	return !findFile(disc, Common::String::format("nav%u.nmv", disc)).empty();
+}
+
+void DiscFiles::rescan() {
+	const Common::FSNode dir(_gameDir.getPath()); // a new node: the old one may cache
+	init(dir);
+}
+
 const Common::FSDirectory *DiscFiles::findDirectory(uint disc, const Common::Path &path) const {
 	if (!_root || disc >= kDiscCount)
 		return nullptr;

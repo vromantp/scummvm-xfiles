@@ -91,7 +91,7 @@ bool XFilesEngine::playIntro() {
 		// A load chosen in the GMM ends the intro at once
 		while (!shouldQuit() && !_video->hasEnded() && !_pendingLoad.valid) {
 			Input input = pollInput();
-			if (input.click || input.rightClick || input.skip)
+			if (input.click || input.rightClick)
 				_video->stop();
 			_video->update();
 			_screen.fillRect(Common::Rect(_screen.w, _screen.h), 0);
@@ -522,8 +522,9 @@ bool XFilesEngine::escapeMenuLayout() {
 bool XFilesEngine::escapeKey() {
 	if (_menuLayout)
 		return escapeMenuLayout();
-	if (_menuOpen || !_script || !_script->getVideoQueue().empty())
-		return false; // with the menu up Escape does nothing; during a video it only skips
+	if (_menuOpen || !_script)
+		return false; // with the menu up Escape does nothing
+	// No video test (Game_KeyDown 0x458280): the menu opens over a video, which resumes after it
 	openGameMenu();
 	return true;
 }

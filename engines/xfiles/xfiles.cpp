@@ -387,11 +387,11 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 			// A right-click is a Mouse Double-Click on the object under the mouse; a video takes it as a skip
 			input.rightClick = !isScripted();
 			input.rightPos = event.mouse;
-		} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionEscape) {
+		} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionEscape && !isScripted()) {
+			// A step list has its own `escape` step
 			if (_scenePaused) {
 				input.endPause = true;
 			} else {
-				input.skip = true;
 				input.escape = true;
 			}
 		} else if (event.type == Common::EVENT_KEYDOWN && _script && !isScripted()) {
@@ -822,7 +822,7 @@ void XFilesEngine::runGame() {
 			setScenePause(false);
 		if (_menuReopen)
 			reopenMenu();
-		// Escape opens the menu, but skips during a video (the X corner also opens it there)
+		// Escape opens the menu, also during a video (as the X corner)
 		if (input.escape)
 			escapeKey();
 		if (_menuOpen) {

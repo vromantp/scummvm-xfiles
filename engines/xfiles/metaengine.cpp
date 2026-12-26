@@ -81,7 +81,7 @@ Common::KeymapArray XFilesMetaEngine::initKeymaps(const char *target) const {
 	act->addDefaultInputMapping("JOY_B");
 	keymap->addAction(act);
 
-	act = new Action(kStandardActionSkip, _("Skip video / Game menu"));
+	act = new Action(kStandardActionSkip, _("Game menu"));
 	act->setCustomEngineActionEvent(XFiles::kActionEscape);
 	act->addDefaultInputMapping("ESCAPE");
 	act->addDefaultInputMapping("JOY_X");

@@ -58,6 +58,7 @@ QuickTimeDecoder::QuickTimeDecoder() {
 	_scaledSurface = nullptr;
 	_width = _height = 0;
 	_enableEditListBoundsCheckQuirk = false;
+	_audioOnlyBuffer = 0;
 }
 
 QuickTimeDecoder::~QuickTimeDecoder() {
@@ -387,6 +388,13 @@ void QuickTimeDecoder::updateAudioBuffer() {
 			((AudioTrackHandler *)*it)->updateBuffer();
 }
 
+bool QuickTimeDecoder::hasVideoTrack() {
+	for (TrackListIterator it = getTrackListBegin(); it != getTrackListEnd(); it++)
+		if ((*it)->getTrackType() == VideoDecoder::Track::kTrackTypeVideo)
+			return true;
+	return false;
+}
+
 void QuickTimeDecoder::scaleSurface(const Graphics::Surface *src, Graphics::Surface *dst, const Common::Rational &scaleFactorX, const Common::Rational &scaleFactorY) {
 	assert(src && dst);
 
@@ -417,7 +425,9 @@ QuickTimeDecoder::AudioTrackHandler::AudioTrackHandler(QuickTimeDecoder *decoder
 }
 
 void QuickTimeDecoder::AudioTrackHandler::updateBuffer() {
-	if (_decoder->endOfVideoTracks()) // If we have no video left (or no video), there's nothing to base our buffer against
+	if (_decoder->_audioOnlyBuffer && !_decoder->hasVideoTrack()) // No video, and the caller keeps the buffer filled
+		_audioTrack->queueAudio(Audio::Timestamp(_decoder->_audioOnlyBuffer, 1000));
+	else if (_decoder->endOfVideoTracks()) // If we have no video left (or no video), there's nothing to base our buffer against
 		_audioTrack->queueRemainingAudio();
 	else // Otherwise, queue enough to get us to the next frame plus another half second spare
 		_audioTrack->queueAudio(Audio::Timestamp(_decoder->getTimeToNextFrame() + 500, 1000));

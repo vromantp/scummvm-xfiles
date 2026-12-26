@@ -77,6 +77,18 @@ public:
 	Audio::Timestamp getDuration() const override { return Audio::Timestamp(0, _duration, _timeScale); }
 
 	void enableEditListBoundsCheckQuirk(bool enable) { _enableEditListBoundsCheckQuirk = enable; }
+
+	/**
+	 * Limit how much audio a movie without a video track decodes ahead.
+	 *
+	 * By default the first decodeNextFrame() of such a movie decodes all of
+	 * its audio at once, which can stall the caller for a long track. With a
+	 * limit, decodeNextFrame() has to be called more often than every
+	 * @p msecs while the movie plays, or its audio runs dry.
+	 *
+	 * @param msecs Audio to keep queued in milliseconds, or 0 for all of it
+	 */
+	void setAudioOnlyBuffer(uint32 msecs) { _audioOnlyBuffer = msecs; }
 	Common::String getAliasPath();
 
 	////////////////
@@ -181,6 +193,7 @@ private:
 	void init();
 
 	void updateAudioBuffer();
+	bool hasVideoTrack();
 
 	void handleObjectMouseMove(int16 x, int16 y);
 	void handleObjectMouseButton(bool isDown, int16 x, int16 y, bool repeat);
@@ -268,6 +281,7 @@ private:
 			const Common::Rational &scaleFactorX, const Common::Rational &scaleFactorY);
 
 	bool _enableEditListBoundsCheckQuirk;
+	uint32 _audioOnlyBuffer;
 
 	bool _cursorDirty;
 	Common::Point _cursorPos;

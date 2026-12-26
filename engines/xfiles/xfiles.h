@@ -273,6 +273,7 @@ private:
 	void closeMenu();
 	void updateMenu();
 	void drawMenu();
+	void darkenMenuEntries(); ///< The entries movie at the exe's brightness
 	MenuEntry hitMenu(const Common::Point &pos) const;
 	/** A click on the menu: the entry hit (it plays its sound), kMenuNone if none. */
 	MenuEntry clickMenu(const Common::Point &pos);

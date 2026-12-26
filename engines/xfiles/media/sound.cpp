@@ -97,14 +97,12 @@ void SoundPlayer::startSound(uint32 id, bool loop, bool positional, int16 x, int
 		_script->finishSound(id);
 		return;
 	}
-	// A restored sound's time is its in point (0x4a88d0)
-	if (startMs)
-		sound.movie->setStart(startMs);
 	debugC(1, kDebugScript, "-- sound #%u %s%s from %u ms", id, asset.files[0].file.c_str(), loop ? ", looped" : "",
 		startMs ? startMs : asset.files[0].start);
 	if (positional)
 		placeSound(sound, sound3D);
-	sound.movie->play(loop);
+	// A restored sound starts at its saved time; a loop goes back to the asset's start (docs/formats/saves.md)
+	sound.movie->play(loop, startMs ? (int32)startMs : -1);
 	_sounds[id] = sound;
 	Common::Array<uint32>::iterator it = Common::find(_soundOrder.begin(), _soundOrder.end(), id);
 	if (it != _soundOrder.end())

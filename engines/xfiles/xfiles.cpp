@@ -872,6 +872,10 @@ void XFilesEngine::runGame() {
 			runMovieFrame(input);
 		else
 			runViewFrame(input, still);
+		// Options or Help was left in this frame: what was drawn is the bare game view. The layout stays on
+		// screen until the menu is up
+		if (_menuReopen)
+			continue;
 		present();
 		updateShots();
 		runSteps();
@@ -926,8 +930,9 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 	if (in.rightClick) {
 		Common::Rect rect = movieRect();
 		if (!rect.isEmpty() && rect.contains(in.rightPos)) {
-			// The video's sound object takes it (SoundObj_OnSkip 0x44da00) unless a live .HOT entry is over it
-			if (!(_hotMovie == _video && hotKindAt(in.rightPos)) && getPreference(kPrefSkipClips))
+			// The video's sound object takes it (SoundObj_OnSkip 0x44da00), also under a live .HOT entry: the hit
+			// test leaves those out for a right press (0x51ad80)
+			if (getPreference(kPrefSkipClips))
 				in.skip = true;
 		} else {
 			handleRightClick(in.rightPos);

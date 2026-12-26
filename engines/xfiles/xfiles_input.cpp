@@ -679,7 +679,8 @@ void XFilesEngine::handleRightClick(const Common::Point &pos) {
 	}
 	if (hit.kind != Interface::kHitNone || _menuLayout || _interface->isModal())
 		return;
-	if (_script->binocularsBlock(pos) || (_dialogBox.isOpen() && _dialogBox.contains(pos)) || hotKindAt(pos))
+	// No .HOT entries: the hit test leaves them out for a right press (0x51ad80)
+	if (_script->binocularsBlock(pos) || (_dialogBox.isOpen() && _dialogBox.contains(pos)))
 		return;
 	if (_movieCursor && movieRect().contains(pos))
 		return; // a still's skip slot does nothing (B-453)

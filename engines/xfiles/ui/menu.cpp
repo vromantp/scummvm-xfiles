@@ -459,6 +459,8 @@ void XFilesEngine::runMenuLayout(uint32 layout) {
 			if (hit.kind == Interface::kHitItem)
 				_script->press(hit.id);
 		}
+		if (_menuReopen)
+			break; // the layout is gone: no black frame before the menu
 		_sound.update(getPreference(kPref3DSound));
 		updateInterface();
 		Interface::Hit hover = _interface->hitTest(_mouse);

@@ -967,9 +967,10 @@ void ComputerHooks::pswdConnect(uint32 variableId) {
 }
 
 void ComputerHooks::ingInit() {
-	// 0x407b90: font 4 size 14, item 36320 hidden (0x42abc0), the kept buffer drawn, the focus on the query
+	// 0x407b90: font 4 size 14, item 36320 hidden (0x42abc0), the empty string drawn (the query itself is kept,
+	// computers-search.md), the focus on the query
 	_script.setItemEnabled(kIngHiddenItem, false);
-	setFieldText(kIngText, _query);
+	_script.clearItemText(kIngText);
 	_script.setFocus(kIngText);
 }
 

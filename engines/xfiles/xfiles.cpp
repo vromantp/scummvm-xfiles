@@ -895,13 +895,16 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 	// entry (B-031), else it is dropped; outside it the bar's icons and items take it. The X corner stays
 	// off during a video (user decision 2026-10-14; the exe opens the menu there)
 	if (input.click) {
+		_dialogBox.setShown(false); // not drawn under a movie, so it takes no click; updateDialogBox sets it again
 		Common::Rect rect = movieRect();
+		Interface::Hit hit = hitInterface(input.pos);
 		if (rect.isEmpty() || rect.contains(input.pos)) {
-			// A shown layout's item is over the video (key 0x7ff10 against the view group 0x80800), so it takes the
-			// click first; hitTest tries the items before the bar's icons
-			if ((_hotMovie == _video && hotKindAt(input.pos)) || _interface->hitTest(input.pos).kind == Interface::kHitItem)
+			// Over the video: a layout's items (not those of a layout set as view), the evidence kit's icons, a live
+			// .HOT entry
+			if (hit.kind == Interface::kHitItem || hit.kind == Interface::kHitEvidence ||
+					(_hotMovie == _video && hotKindAt(input.pos)))
 				handleClick(input.pos);
-		} else if (_interface->hitTest(input.pos).kind != Interface::kHitNone) {
+		} else if (hit.kind != Interface::kHitNone) {
 			handleClick(input.pos);
 		}
 	}

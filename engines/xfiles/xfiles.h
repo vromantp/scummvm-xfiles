@@ -356,6 +356,8 @@ private:
 	void clickCharView(uint32 id);
 	/** The step a click at pos gives, as handleClick resolves it ("click:ID", "nav:ID", "ask:ID", "aiclick"), or empty. */
 	Common::String stepAt(const Common::Point &pos) const;
+	/** Interface::hitTest, without the items of a layout set as view where a video or shown still covers them. */
+	Interface::Hit hitInterface(const Common::Point &pos) const;
 	/**
 	 * In the X corner (XCorner_ctor's rectangle). Widescreen with the band zoomed: only as low as keeps its cursor above
 	 * the band, which then starts at the corner's bottom edge.

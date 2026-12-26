@@ -174,8 +174,13 @@ static bool containsPoint(const VCRect &r, const Common::Point &pos) {
 	return pos.x >= r.left && pos.x < r.right && pos.y >= r.top && pos.y < r.bottom;
 }
 
+Interface::Hit XFilesEngine::hitInterface(const Common::Point &pos) const {
+	// The items of a layout set as view come after a playing video or shown still in the exe's hit order
+	return _interface->hitTest(pos, _movieCursor && movieRect().contains(pos));
+}
+
 void XFilesEngine::handleClick(const Common::Point &pos) {
-	Interface::Hit hit = _interface->hitTest(pos);
+	Interface::Hit hit = hitInterface(pos);
 
 	if (hit.kind == Interface::kHitItem) {
 		debugC(1, kDebugScript, "-- click:%u (interface item)", hit.id);
@@ -531,7 +536,7 @@ uint32 XFilesEngine::getCursorAt(const Common::Point &pos) const {
 		return 0;
 	uint32 held = isHolding() ? _interface->getHeldCursor() : 0;
 	// B-290: the bar is live under a playing video (its icons show the crosshair as their own cursor)
-	Interface::Hit hit = _interface->hitTest(pos);
+	Interface::Hit hit = hitInterface(pos);
 	if (hit.kind == Interface::kHitItem) {
 		// IfaceItem_ShowCursor (0x4469e0): the item's own, also with an item in hand
 		VCInterfaceItem item;
@@ -657,7 +662,7 @@ void XFilesEngine::handleRightClick(const Common::Point &pos) {
 	// A right button press is a Mouse Double-Click on the first object the hit test finds (0x4969b0), the exe's only
 	// one (docs/engine/playback.md "The right button and the video skip"; the run logs show trigger event=1 right
 	// after msg=rdown). The layers over the view take it first; a character view or explorable fires its triggers
-	Interface::Hit hit = _interface->hitTest(pos);
+	Interface::Hit hit = hitInterface(pos);
 	if (hit.kind == Interface::kHitItem || hit.kind == Interface::kHitInventory) {
 		handleDoubleClick(hit);
 		return;

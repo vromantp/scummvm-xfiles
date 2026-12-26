@@ -769,13 +769,15 @@ uint32 Interface::labelButton(uint32 id, const Common::Point &pos) const {
 	return id;
 }
 
-Interface::Hit Interface::hitTest(const Common::Point &pos) const {
+Interface::Hit Interface::hitTest(const Common::Point &pos, bool skipView) const {
 	Hit hit;
 	hit.kind = kHitNone;
 	hit.id = 0;
 	// A dimmed item (under a modal layout or FadeBack(1)) is hit as a lit one: the suspension only tints it, and
 	// HitTestObject (0x519e40) drops only objects with the pause flag +0xc (set by the game menu's Scene_SuspendAll)
 	for (uint i = _items.size(); i-- > 0;) {
+		if (skipView && _items[i].view)
+			continue; // under a playing video's sound object (HitTestObject 0x519e40: 0x45a0a0 before 0x439d10)
 		if (_items[i].rect.contains(pos)) {
 			hit.kind = kHitItem;
 			hit.id = labelButton(_items[i].id, pos);

@@ -183,11 +183,11 @@ Common::Error XFilesEngine::loadGameStream(Common::SeekableReadStream *stream) {
 	VCTitle title;
 	if (_data && _data->getTitle(title) && origin.build && origin.build != title.build) {
 		warning("The save is of database build %d, this game is build %d", origin.build, title.build);
-		return Common::Error(Common::kReadingFailed, "this save is of another database build");
+		return Common::Error(Common::kReadingFailed, _s("this save is of another database build"));
 	}
 	if (!origin.language.empty() && origin.language != Common::getLanguageCode(getLanguage())) {
 		warning("The save is of language %s, this game is %s", origin.language.c_str(), Common::getLanguageCode(getLanguage()));
-		return Common::Error(Common::kReadingFailed, "this save is of another language");
+		return Common::Error(Common::kReadingFailed, _s("this save is of another language"));
 	}
 	VCView view;
 	if (!_data || !_data->getView(load.save.position[3], view)) {

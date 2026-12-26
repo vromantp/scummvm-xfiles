@@ -428,7 +428,7 @@ bool XFilesEngine::loadMostRecentSave() {
 	}
 	Common::Error status = loadGameState(best);
 	if (status.getCode() != Common::kNoError) {
-		GUI::MessageDialog errorDialog(status.getDesc());
+		GUI::MessageDialog errorDialog(status.getTranslatedDesc());
 		errorDialog.runModal();
 		return false;
 	}

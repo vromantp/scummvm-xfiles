@@ -299,11 +299,11 @@ private:
 	/** The step "menu:NAME" of a click on the menu entry at pos, empty if none. */
 	Common::String menuStepAt(const Common::Point &pos) const;
 	/**
-	 * Menu_AskSave before New and Quit, by Pref_bSaveGameOnExit: 'A' asks (yes opens the save
-	 * dialog), 'Y' writes the autosave slot, 'N' does nothing. false: the player cancelled the
-	 * save, so New or Quit must not go on.
+	 * Menu_AskSave before New and Quit, by Pref_bSaveGameOnExit: 'A' asks (New: whether to save, yes
+	 * opens the save dialog; Quit: only to confirm), 'Y' writes the autosave slot, 'N' does nothing.
+	 * false: the player cancelled, so New or Quit must not go on.
 	 */
-	bool saveOnExit();
+	bool saveOnExit(bool quit);
 	/** The start-up menu's Previous: load the most recent save (autosave included). false if there is none. */
 	bool loadMostRecentSave();
 

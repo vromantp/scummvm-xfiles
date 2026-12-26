@@ -343,11 +343,11 @@ void XFilesEngine::menuChoice(MenuEntry entry) {
 		applyPreferences(true);
 		break;
 	case kMenuQuit:
-		if (saveOnExit())
+		if (saveOnExit(true))
 			quitGame();
 		break;
 	case kMenuNew:
-		if (saveOnExit())
+		if (saveOnExit(false))
 			restartGame();
 		break;
 	case kMenuSave:
@@ -373,7 +373,7 @@ void XFilesEngine::menuChoice(MenuEntry entry) {
 	}
 }
 
-bool XFilesEngine::saveOnExit() {
+bool XFilesEngine::saveOnExit(bool quit) {
 	// A scripted run (xfiles_steps) has nobody to answer
 	if (!_script || isScripted())
 		return true;
@@ -391,14 +391,20 @@ bool XFilesEngine::saveOnExit() {
 	}
 	if (mode != 'A')
 		return true;
+	if (quit) {
+		// The original offers to save here too; this only confirms, in the words of Mohawk's menus (translated already)
+		GUI::MessageDialog confirm(_("Are you sure you want to quit? All unsaved progress will be lost."), _("Quit"), _("Cancel"));
+		// A load chosen in the GMM meanwhile wins
+		return confirm.runModal() == GUI::kMessageOK && !_pendingLoad.valid;
+	}
 	GUI::MessageDialog question(_("Do you want to save your game first?"), _("Yes"), _("No"));
 	bool yes = question.runModal() == GUI::kMessageOK;
-	// A load chosen in the GMM meanwhile wins: New or Quit is dropped
+	// A load chosen in the GMM meanwhile wins: New is dropped
 	if (_pendingLoad.valid)
 		return false;
 	if (!yes)
 		return true;
-	// A game that cannot be saved just now does not hold up New or Quit
+	// A game that cannot be saved just now does not hold up New
 	return !canSaveGameStateCurrently() || saveGameDialog();
 }
 

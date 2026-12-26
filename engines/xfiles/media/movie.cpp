@@ -31,6 +31,9 @@
 
 namespace XFiles {
 
+// Sound files are decoded this far ahead: a whole song at once stalls the game (the stereo, 72106-72108: over a second)
+static const uint32 kSoundBufferMs = 5000;
+
 Audio::Mixer::SoundType Movie::getSoundType(const Common::String &file) {
 	// XFiles.exe gives each file type a sound type (table at 0x65c380) and
 	// sets the volume from the matching preference (0x469fb0): .amv sound
@@ -62,6 +65,7 @@ bool Movie::open(const DiscFiles &files, const VCAsset &asset) {
 			continue;
 		_decoder = new Video::QuickTimeDecoder();
 		_decoder->setSoundType(getSoundType(f.file));
+		_decoder->setAudioOnlyBuffer(kSoundBufferMs);
 		if (!_decoder->loadStream(stream)) {
 			warning("Movie: cannot decode %s (asset #%u)", f.file.c_str(), asset.id);
 			delete _decoder;

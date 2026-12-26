@@ -63,8 +63,8 @@ public:
 	const Common::Array<uint32> &getNotes() const { return _notes; }
 	/** EnablePDANote (0x4e6660): a note is kept; one of the next day opens that day. */
 	void enablePDANote(uint32 id);
-	/** 0x4be560: the current scroll text gets another text, in its style; nothing if there is none. */
-	void replaceScrollText(const Common::U32String &text);
+	/** 0x4be560: the current scroll text gets another text, in its style (at `size` if given); nothing if there is none. */
+	void replaceScrollText(const Common::U32String &text, int size = 0);
 	/** The mail font size, 14 or (after EmailInit('P')) 12. */
 	int mailFontSize() const { return _pdaFontSize; }
 	/** EmailSend's recipients (0x475760): the PDA list, else "to" then the "cc" not in "to"; false if "to" and the PDA list are empty. */

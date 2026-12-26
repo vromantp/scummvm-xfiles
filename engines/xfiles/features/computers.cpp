@@ -75,6 +75,8 @@ static const uint32 kIngCaret = 64481;
 static const uint32 kIngHiddenItem = 36320;
 static const uint32 kIngReturnActions = 40838;
 static const uint kIngMax = 30;
+/** ING records and media articles (0x467070, 0x465d40). */
+static const int kRecordFontSize = 14;
 /** The caret: x = 332 + the text's width, y = 252 (0x4867e0). */
 static const int kIngCaretX = 332;
 static const int kIngCaretY = 252;
@@ -494,7 +496,7 @@ void ComputerHooks::forwardObject(char kind) {
 		Common::U32String body;
 		if (_record != 0)
 			loadText(_record, body);
-		_script.pda().replaceScrollText(body);
+		_script.pda().replaceScrollText(body, size);
 		_script.setItemEnabled(40502, false);
 	}
 }
@@ -1043,7 +1045,7 @@ void ComputerHooks::showRecord(uint index) {
 	_script.setItemEnabled(entry.showB, true);
 	Common::U32String text;
 	loadText(entry.text ? entry.text : kIngDefaultRecord, text);
-	_script.pda().replaceScrollText(text);
+	_script.pda().replaceScrollText(text, kRecordFontSize);
 	Common::Array<uint32> members;
 	itemMembers(entry.field, members);
 	for (uint i = 0; i < ARRAYSIZE(kIngFields); i++) {
@@ -1219,7 +1221,7 @@ void ComputerHooks::mediaSearch(int event, const Common::Array<int32> &fields) {
 			found = true;
 			Common::U32String article;
 			loadText(members[0], article);
-			_script.pda().replaceScrollText(article);
+			_script.pda().replaceScrollText(article, kRecordFontSize);
 			_record = members[0];
 			_script.setItemEnabled(kMediaHiddenItem, true);
 			_script.runActionList(kIngFoundActions, event, fields);
@@ -1231,7 +1233,7 @@ void ComputerHooks::mediaSearch(int event, const Common::Array<int32> &fields) {
 		_script.runActionList(kIngNotFoundActions, event, fields);
 		Common::U32String text;
 		loadText(kIngNotFound, text);
-		_script.pda().replaceScrollText(text);
+		_script.pda().replaceScrollText(text, kRecordFontSize);
 		_record = 0;
 		_script.setItemEnabled(kMediaHiddenItem, false);
 	}

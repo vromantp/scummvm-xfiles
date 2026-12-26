@@ -449,7 +449,9 @@ void PdaHooks::setScrollText(uint32 item, const Common::U32String &text, int siz
 	_script.setPDAText(item, text, size, false, color, bold, sans);
 }
 
-void PdaHooks::replaceScrollText(const Common::U32String &text) {
+void PdaHooks::replaceScrollText(const Common::U32String &text, int size) {
+	if (size)
+		_scrollSize = size;
 	if (_scrollItem)
 		_script.setPDAText(_scrollItem, text, _scrollSize, false, _scrollColor, _scrollBold, _scrollSans);
 }

@@ -134,6 +134,7 @@ Cursors::Cursor *Cursors::getCursor(uint32 cursorId) {
 		cursor = new Cursor();
 		cursor->hotX = vc.hotX;
 		cursor->hotY = vc.hotY;
+		cursor->blackBackground = cursorId == kXCursorId;
 		if (!loadPictureFrames(_data, _files, assets[0], _format, cursor->frames, cursor->durations)) {
 			delete cursor;
 			cursor = nullptr;
@@ -157,6 +158,43 @@ void Cursors::showDefault() {
 	delete cursor;
 }
 
+/**
+ * Makes the black around an opaque picture transparent. The dark pixels reached from the border fade with their
+ * brightness, so the picture's soft edge stays and looks the same as before over black; dark pixels inside stay opaque.
+ */
+static void clearBlackBackground(Graphics::Surface &argb) {
+	static const int kOpaque = 64; // brightness from which a pixel belongs to the picture
+	Common::Array<bool> done(argb.w * argb.h, false);
+	Common::Array<Common::Point> open;
+	for (int y = 0; y < argb.h; y++) {
+		for (int x = 0; x < argb.w; x++) {
+			if (x == 0 || y == 0 || x == argb.w - 1 || y == argb.h - 1)
+				open.push_back(Common::Point(x, y));
+		}
+	}
+	while (!open.empty()) {
+		const Common::Point p = open.back();
+		open.pop_back();
+		if (p.x < 0 || p.y < 0 || p.x >= argb.w || p.y >= argb.h || done[p.y * argb.w + p.x])
+			continue;
+		done[p.y * argb.w + p.x] = true;
+		byte r, g, b;
+		argb.format.colorToRGB(argb.getPixel(p.x, p.y), r, g, b);
+		const int brightness = MAX(r, MAX(g, b));
+		if (brightness >= kOpaque)
+			continue;
+		const int alpha = brightness * 255 / kOpaque;
+		uint32 color = 0;
+		if (alpha)
+			color = argb.format.ARGBToColor(alpha, MIN(r * 255 / alpha, 255), MIN(g * 255 / alpha, 255), MIN(b * 255 / alpha, 255));
+		argb.setPixel(p.x, p.y, color);
+		open.push_back(Common::Point(p.x + 1, p.y));
+		open.push_back(Common::Point(p.x - 1, p.y));
+		open.push_back(Common::Point(p.x, p.y + 1));
+		open.push_back(Common::Point(p.x, p.y - 1));
+	}
+}
+
 const Graphics::Surface &Cursors::getArgbFrame(Cursor &cursor, uint frame) {
 	Graphics::Surface *&argb = cursor.argb[frame];
 	if (!argb) {
@@ -172,6 +210,8 @@ const Graphics::Surface &Cursors::getArgbFrame(Cursor &cursor, uint frame) {
 				argb->setPixel(x, y, argb->format.ARGBToColor(alpha ? alpha[y * src.w + x] : 255, r, g, b));
 			}
 		}
+		if (cursor.blackBackground && !alpha)
+			clearBlackBackground(*argb);
 	}
 	return *argb;
 }

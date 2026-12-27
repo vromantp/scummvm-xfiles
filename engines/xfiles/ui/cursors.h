@@ -54,6 +54,8 @@ public:
 	void init(const Graphics::PixelFormat &format);
 	/** Passed to show(): the tool cursor, group 132 of XFiles.exe (Screen_SetToolCursor, shown with the gun in hand). */
 	static const uint32 kToolCursorId = 0x7fffff84;
+	/** The VCCursor named "X" of the X corner. */
+	static const uint32 kXCursorId = 25541;
 	/** Show a VCCursor; 0 shows the default cursor. */
 	void show(uint32 cursorId);
 	/**
@@ -67,6 +69,7 @@ public:
 private:
 	struct Cursor {
 		int16 hotX, hotY;
+		bool blackBackground; ///< Opaque pictures on black, made transparent with translucency (not in the exe)
 		Common::Array<PictureAsset *> frames;
 		Common::Array<Graphics::Surface *> argb; ///< Per frame, made when first shown with translucency
 		Common::Array<uint32> durations;   ///< ms per frame

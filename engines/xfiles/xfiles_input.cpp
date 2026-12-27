@@ -34,8 +34,6 @@ namespace XFiles {
 
 // The X corner, XCorner_ctor's rectangle (right and bottom exclusive)
 static const int kMenuCornerLeft = 501, kMenuCornerBottom = 34;
-// Its cursor, the VCCursor named "X"
-static const uint32 kXCursor = 25541;
 
 void XFilesEngine::updateInterface(bool underMovie) {
 	bool hiddenBar = isBarHidden();
@@ -166,7 +164,7 @@ bool XFilesEngine::inMenuCorner(const Common::Point &pos) const {
 	int bottom = kMenuCornerBottom;
 	// The zoomed band starts at canvas y kZoomTop, the corner's y is the canvas y: the X cursor must not hang into it
 	if (_bandZoomed)
-		bottom = MIN<int>(bottom, kZoomTop - _cursors->extentBelow(kXCursor) + 1);
+		bottom = MIN<int>(bottom, kZoomTop - _cursors->extentBelow(Cursors::kXCursorId) + 1);
 	return pos.x >= kMenuCornerLeft && pos.x < kScreenWidth && pos.y >= 0 && pos.y < bottom;
 }
 
@@ -519,7 +517,7 @@ void XFilesEngine::updateCursor() {
 		_firingCursor = 0;
 	// Over AlienBlast's white no view or nav is live (AlienBlast 0x4b6220 cancels the queued activations), so the
 	// refresh (kind 16, 0x4468d0) finds nothing and shows the default cursor (observed in the original, B-284)
-	uint32 cursor = _whiteHold ? (takesCorner(_mouse) ? kXCursor : 0) : getCursorAt(_mouse);
+	uint32 cursor = _whiteHold ? (takesCorner(_mouse) ? Cursors::kXCursorId : 0) : getCursorAt(_mouse);
 	// With the gun (inventory value 9) in hand the default cursor is the tool sight, group 132 (screen +0x960/+0x96c,
 	// 0x5105d0, 0x4463b0), wherever the default would show
 	if (!cursor && !_whiteHold && _script->isGunHeld())
@@ -563,7 +561,7 @@ uint32 XFilesEngine::getCursorAt(const Common::Point &pos) const {
 	if (_dialogBox.contains(pos))
 		return 0; // Topics in the box show the default cursor (0x478940)
 	if (takesCorner(pos))
-		return kXCursor; // The X corner object (slot +0x68 looks up the VCCursor "X")
+		return Cursors::kXCursorId; // The X corner object (slot +0x68 looks up the VCCursor "X")
 	if (_interface->isModal())
 		return held;
 	// The binoculars in hand take the hover in their rect: no nav or object cursor (the exe's small crosshair is not drawn)

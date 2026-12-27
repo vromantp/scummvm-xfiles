@@ -219,6 +219,8 @@ private:
 	/** Screen point to canvas point (the inverse of toScreen). */
 	Common::Point toCanvas(const Common::Point &screen) const;
 	void blit(const Graphics::Surface &src, int x, int y);
+	/** A video of at least 600x400: centred on the screen, over the icons (0x472790, 0x488f50). */
+	static bool isFullScreen(const Movie &movie);
 	Common::Point getBandPosition(const Movie &movie) const;
 	/** The gun in hand over a live .HOT entry of the shootout (kinds 221-223) at a screen position; its kind or 0. */
 	uint32 hotKindAt(const Common::Point &pos) const;

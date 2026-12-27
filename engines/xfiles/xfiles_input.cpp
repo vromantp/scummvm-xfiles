@@ -176,7 +176,12 @@ static bool containsPoint(const VCRect &r, const Common::Point &pos) {
 
 Interface::Hit XFilesEngine::hitInterface(const Common::Point &pos) const {
 	// The items of a layout set as view come after a playing video or shown still in the exe's hit order
-	return _interface->hitTest(pos, _movieCursor && movieRect().contains(pos));
+	Interface::Hit hit = _interface->hitTest(pos, _movieCursor && movieRect().contains(pos));
+	// A full-screen video hides the inventory and idea icons (0x4a7b00, 0x4d1690)
+	if (_movieCursor && !movieRect().isEmpty() && _video->isOpen() && isFullScreen(*_video) &&
+			(hit.kind == Interface::kHitInventory || hit.kind == Interface::kHitIdea))
+		hit = Interface::Hit();
+	return hit;
 }
 
 bool XFilesEngine::takesCorner(const Common::Point &pos) const {

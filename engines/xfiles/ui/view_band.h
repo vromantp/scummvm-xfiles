@@ -38,6 +38,9 @@ enum {
 	kBandHeight = 240,
 	kBandRight = kBandLeft + kBandWidth,
 	kBandBottom = kBandTop + kBandHeight,
+	// A video at least this large plays full screen (0x472790)
+	kFullVideoWidth = 600,
+	kFullVideoHeight = 400,
 	// The zoomed band on the widescreen canvas (B-353): 1.25x, at (52, 34)
 	kZoomLeft = 52,
 	kZoomTop = 34,

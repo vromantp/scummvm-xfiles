@@ -602,7 +602,14 @@ void XFilesEngine::blit(const Graphics::Surface &src, int x, int y) {
 	_screen.copyRectToSurface(src, r.left, r.top, Common::Rect(r.left - x, r.top - y, r.right - x, r.bottom - y));
 }
 
+bool XFilesEngine::isFullScreen(const Movie &movie) {
+	// The exe leaves stills out; no still in the data is this large
+	return movie.getWidth() >= kFullVideoWidth && movie.getHeight() >= kFullVideoHeight;
+}
+
 Common::Point XFilesEngine::getBandPosition(const Movie &movie) const {
+	if (isFullScreen(movie))
+		return Common::Point((kScreenWidth - (int)movie.getWidth()) / 2, (kScreenHeight - (int)movie.getHeight()) / 2);
 	return Common::Point(kBandLeft + (kBandWidth - (int)movie.getWidth()) / 2, kBandTop + (kBandHeight - (int)movie.getHeight()) / 2);
 }
 
@@ -938,8 +945,12 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 			handleRightClick(in.rightPos);
 		}
 	}
+	bool fullScreen = _video->isOpen() && isFullScreen(*_video);
 	if (!_script->getVideoQueue().empty())
 		playQueuedVideo(in);
+	// A clip that ended in this frame is closed but still on screen
+	if (_video->isOpen())
+		fullScreen = isFullScreen(*_video);
 	// The bar, icon rolls and rollover text run under a movie; the rolls freeze inside the video's rect
 	updateInterface(true);
 	// The exe never hides the cursor for a movie: the refresh finds the playing video (B-285). A clip that ended or
@@ -948,8 +959,10 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 	if (_video->isOpen())
 		updateCursor();
 	// A playing movie: drawView does not run; the bar (open by the mouse, seen in the original 2026-11-09)
-	// and the text layers still go over it
-	_interface->drawBar(_screen, &_wide);
+	// and the text layers still go over it. A full-screen video hides the inventory and idea icons and leaves
+	// the others out of its rect (Screen_PlaySound 0x488240)
+	if (!fullScreen)
+		_interface->drawBar(_screen, &_wide);
 	_captions.drawCard(_screen);
 	_wide.mark(WideLayout::kCard, _screen);
 	_headCredits.draw(_screen);

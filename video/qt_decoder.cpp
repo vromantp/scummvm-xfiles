@@ -184,6 +184,15 @@ Common::QuickTimeParser::SampleDesc *QuickTimeDecoder::readSampleDesc(Common::Qu
 					if (colorIndex < 0)
 						colorIndex = 0;
 				}
+
+				// Cinepak stores luma, where 0 is black, not indexes into QuickTime's
+				// greyscale color table, where 0 is white
+				if (format == MKTAG('c', 'v', 'i', 'd')) {
+					for (uint16 j = 0; j < colorCount; j++) {
+						byte luma = j * 255 / (colorCount - 1);
+						entry->_palette.set(j, luma, luma, luma);
+					}
+				}
 			} else if (entry->_colorTableId & 0x08) {
 				// if flag bit 3 is set, use the default palette
 				//uint16 colorCount = 1 << colorDepth;

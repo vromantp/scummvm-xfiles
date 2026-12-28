@@ -626,6 +626,11 @@ uint32 QuickTimeDecoder::VideoTrackHandler::getNextFrameStartTime() const {
 		if (frameTime < editStartTime)
 			return editStartTime.msecs();
 	} else {
+		// The edit's start is rounded to the track's time scale: never report a time before it
+		Audio::Timestamp editStartTime(0, _parent->editList[_curEdit].timeOffset, _decoder->_timeScale);
+		if (frameTime < editStartTime)
+			return editStartTime.msecs();
+
 		Audio::Timestamp nextEditStartTime(0, _parent->editList[_curEdit].timeOffset + _parent->editList[_curEdit].trackDuration, _decoder->_timeScale);
 		if (frameTime > nextEditStartTime)
 			return nextEditStartTime.msecs();

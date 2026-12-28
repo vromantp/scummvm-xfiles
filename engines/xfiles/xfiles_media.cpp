@@ -280,6 +280,9 @@ void XFilesEngine::playQueuedVideo(const Input &input) {
 			}
 			_viewPaused = true;
 		}
+		// The view is already active: its own triggers started the clip, and the exe then never animates the change
+		if (_script->isViewActive())
+			_script->clearTransition();
 		if (uint32 end = _script->getVideoEnd())
 			_video->setEnd(end);
 		_video->play(_script->isVideoLooped(), _script->getVideoStart() ? (int32)_script->getVideoStart() : -1);

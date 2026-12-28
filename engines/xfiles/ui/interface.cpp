@@ -673,11 +673,19 @@ void Interface::freeItems() {
 	_viewFlags.clear();
 }
 
-void Interface::setSuspended(bool suspended) {
+void Interface::setSuspended(bool suspended, const Script &script) {
 	_suspended = suspended;
 	_suspendedItems.clear();
-	if (suspended) {
-		for (uint i = 0; i < _items.size(); i++)
+	if (!suspended)
+		return;
+	// _items is as of the last update(): a layout the same click has hidden is still drawn this frame, but its objects
+	// are gone in the exe, so it is not dimmed (the PDA map would flash dark)
+	const Common::Array<Script::Layout> &layouts = script.getLayouts();
+	for (uint i = 0; i < _items.size(); i++) {
+		bool listed = false;
+		for (uint j = 0; j < layouts.size() && !listed; j++)
+			listed = Common::find(layouts[j].items.begin(), layouts[j].items.end(), _items[i].id) != layouts[j].items.end();
+		if (listed)
 			_suspendedItems.push_back(_items[i].id);
 	}
 }

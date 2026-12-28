@@ -1212,7 +1212,7 @@ bool XFilesEngine::teardownGame() {
 	_subliminal.stop();
 	_compose = true; // start-up and the menu set the flag (0x4903fb, 0x44e204)
 	_composeClip = 0;
-	_interface->setSuspended(false);
+	_interface->setSuspended(false, *_script);
 	_dragIdea = 0;
 	_hover.kind = Interface::kHitNone;
 	_hover.id = 0;
@@ -1359,7 +1359,7 @@ void XFilesEngine::addHooks() {
 		// HitTestObject tests stays clear, so a dimmed interface item still rolls and takes clicks
 		if (!c.has(1))
 			return false;
-		e._interface->setSuspended(c.args[0] != 0);
+		e._interface->setSuspended(c.args[0] != 0, *e._script);
 		return true;
 	});
 	t.add("FadeToBlack", [](XFilesEngine &e, const HookCall &c) {

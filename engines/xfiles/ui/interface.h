@@ -128,7 +128,7 @@ public:
 	 * FadeBack(b) (Scene_SuspendObjects 0x40be40): a flag, not a count. While set the view, icons and bar take
 	 * no input, as under a modal layout. Its tint dims the view and the items (B-007).
 	 */
-	void setSuspended(bool suspended);
+	void setSuspended(bool suspended, const Script &script);
 	/** The mouse moved into the inventory bar during the last update(). */
 	bool hasEnteredBar() const { return _enteredBar; }
 	/** The bar was shown at the last update() (Obj_IsShown of the bar). */

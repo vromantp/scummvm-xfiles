@@ -43,6 +43,18 @@ static const ADExtraGuiOptionsMap optionsList[] = {
 		}
 	},
 
+	{
+		GAMEOPTION_HINTS,
+		{
+			_s("Hints"),
+			_s("Press the hint key (F1 by default) to see what to do next. Not every part of the game has hints."),
+			"xfiles_hints",
+			false,
+			0,
+			0
+		}
+	},
+
 	AD_EXTRA_GUI_OPTIONS_TERMINATOR
 };
 
@@ -85,6 +97,13 @@ Common::KeymapArray XFilesMetaEngine::initKeymaps(const char *target) const {
 	act->setCustomEngineActionEvent(XFiles::kActionEscape);
 	act->addDefaultInputMapping("ESCAPE");
 	act->addDefaultInputMapping("JOY_X");
+	keymap->addAction(act);
+
+	// Never a letter: letters are text entry on the computers
+	act = new Action("HINT", _("Hint"));
+	act->setCustomEngineActionEvent(XFiles::kActionHint);
+	act->addDefaultInputMapping("F1");
+	act->addDefaultInputMapping("JOY_Y");
 	keymap->addAction(act);
 
 	return Keymap::arrayOf(keymap);

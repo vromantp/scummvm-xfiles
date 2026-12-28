@@ -27,6 +27,7 @@
 namespace XFiles {
 
 #define GAMEOPTION_WIDESCREEN GUIO_GAMEOPTIONS1
+#define GAMEOPTION_HINTS GUIO_GAMEOPTIONS2
 
 enum XFilesDebugChannels {
 	kDebugDatabase = 1,

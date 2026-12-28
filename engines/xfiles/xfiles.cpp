@@ -352,6 +352,7 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 	input.click = false;
 	input.skip = false;
 	input.escape = false;
+	input.hint = false;
 	input.rightClick = false;
 	input.release = false;
 	input.pauseKey = false;
@@ -394,6 +395,12 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 				input.endPause = true;
 			} else {
 				input.escape = true;
+			}
+		} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType == kActionHint && !isScripted()) {
+			if (_scenePaused) {
+				input.endPause = true;
+			} else {
+				input.hint = true;
 			}
 		} else if (event.type == Common::EVENT_KEYDOWN && _script && !isScripted()) {
 			if ((event.kbd.flags & Common::KBD_ALT) && event.kbd.keycode == Common::KEYCODE_p) {
@@ -746,6 +753,7 @@ void XFilesEngine::startNewGame() {
 	// No commit yet: Try again restarts from XFiles.gam
 	_checkpointNew = true;
 	_checkpoint = PendingLoad();
+	_hintAsked = false;
 	_script->start();
 }
 
@@ -841,6 +849,11 @@ void XFilesEngine::runGame() {
 			runMenuFrame(input);
 			continue;
 		}
+		// The Options and Help layouts have no hints; a hint asked while a script runs waits for its end
+		if (input.hint && !_menuLayout)
+			_hintAsked = true;
+		if (_hintAsked && !_script->isBusy() && _script->isViewActive())
+			showHint();
 		updateTimers();
 		_sound.update(getPreference(kPref3DSound));
 		_captions.update(gameMillis());
@@ -1093,6 +1106,7 @@ void XFilesEngine::applyPendingLoad() {
 	debugC(1, kDebugScript, "-- load");
 	PendingLoad load = _pendingLoad;
 	_pendingLoad = PendingLoad();
+	_hintAsked = false;
 	if (!readyForStart(load.save.disc))
 		return;
 	// A load is the commit Try again restarts from (the .X is copied to Temp.gam)

@@ -66,7 +66,8 @@ struct AgentTarget;
 /** Keymap actions (metaengine.cpp initKeymaps); text keys stay raw key events. */
 enum XFilesAction : Common::CustomEventType {
 	kActionNone,
-	kActionEscape
+	kActionEscape,
+	kActionHint
 };
 
 class Movie;
@@ -167,6 +168,7 @@ private:
 		Common::Point pos;
 		bool skip;
 		bool escape;
+		bool hint;
 		bool rightClick; ///< The right button went down
 		Common::Point rightPos;
 		bool release; ///< The left button went up
@@ -358,6 +360,8 @@ private:
 	void handleClick(const Common::Point &pos);
 	/** Mouse wheel notches (up negative): the dialog box's topics, a scroll text, the inbox, the address book, the photos. */
 	void handleWheel(const Common::Point &pos, int notches);
+	/** The hint box (option xfiles_hints): what to do next, from features/hints.cpp. It writes nothing to the game. */
+	void showHint();
 	/** handleClick with the dialog box open: a topic, a click inside, outside or on an icon. true: the click is used up. */
 	bool clickDialogBox(const Interface::Hit &hit, const Common::Point &pos);
 	/** AIIconObj's click (0x5091d0). */
@@ -549,6 +553,7 @@ private:
 	bool _movieCursor;                        ///< A picture video heads the queue: it takes the cursor hit test (B-285)
 	bool _textOff;                            ///< TextOn(0) paused the head credits and the subliminal words (a save refuses it)
 	bool _scenePaused = false;                ///< Alt+P Pause Game is on
+	bool _hintAsked = false;                  ///< The hint key was pressed: the box opens once no script runs
 	bool _whiteHold;                          ///< AlienBlast's white stays on screen until a video or another fade (B-287)
 	bool _barRevealed;                        ///< The reveal shows the hidden bar until _barRevealEnd
 	uint32 _barRevealEnd;                     ///< gameMillis()

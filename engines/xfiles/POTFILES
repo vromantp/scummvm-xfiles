@@ -1,4 +1,6 @@
+engines/xfiles/features/hints.cpp
 engines/xfiles/metaengine.cpp
 engines/xfiles/saveload.cpp
 engines/xfiles/ui/menu.cpp
 engines/xfiles/xfiles.cpp
+engines/xfiles/xfiles_input.cpp

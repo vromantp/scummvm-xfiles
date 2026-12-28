@@ -20,11 +20,15 @@
  */
 
 #include "audio/mixer.h"
+#include "common/config-manager.h"
 #include "common/events.h"
 #include "common/formats/winexe.h"
 #include "common/system.h"
+#include "common/translation.h"
+#include "gui/message.h"
 
 #include "xfiles/xfiles.h"
+#include "xfiles/features/hints.h"
 #include "xfiles/media/movie.h"
 #include "xfiles/script/script.h"
 #include "xfiles/script/vcdata.h"
@@ -755,6 +759,32 @@ void XFilesEngine::updateDialogBox() {
 void XFilesEngine::askTopic(uint32 conversation) {
 	debugC(1, kDebugScript, "-- ask:%u", conversation);
 	_script->ask(conversation);
+}
+
+void XFilesEngine::showHint() {
+	_hintAsked = false;
+	if (!ConfMan.hasKey("xfiles_hints") || !ConfMan.getBool("xfiles_hints"))
+		return;
+	Common::Array<Hint> hints;
+	findHints(ScriptHintState(*_data, *_script), hints);
+	uint shown = 0;
+	while (!shouldQuit() && !_pendingLoad.valid) {
+		const Common::U32String text = hints.empty() ? _("There is no hint at the moment.") : _(hints[shown].text);
+		int result;
+		if (hints.size() > 1) {
+			GUI::MessageDialog box(text, _("Another hint"), _("Close"));
+			result = runDialog(box);
+		} else {
+			GUI::MessageDialog box(text, _("Close"));
+			runDialog(box);
+			break;
+		}
+		if (result != GUI::kMessageOK)
+			break;
+		shown = (shown + 1) % hints.size();
+	}
+	// The click that closed the box is not the game's
+	dropInput();
 }
 
 } // End of namespace XFiles

@@ -9,6 +9,7 @@ MODULE_OBJS = \
 	ui/dialogbox.o \
 	media/discfiles.o \
 	features/headcredits.o \
+	features/hints.o \
 	media/hot.o \
 	ui/interface.o \
 	ui/itemtext.o \

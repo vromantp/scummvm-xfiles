@@ -97,9 +97,10 @@ void XFilesEngine::syncView() {
 	// A restored time whose clip is not among the players is dropped
 	_pendingClipTime = -1;
 	_pendingClip = 0;
+	// Decode each layer's first frame now: a view that cuts in would be presented black for one frame
+	for (uint i = 0; i < _layers.size(); i++)
+		_layers[i]->update();
 	if (animate) {
-		for (uint i = 0; i < _layers.size(); i++)
-			_layers[i]->update();
 		Graphics::Surface newBand;
 		drawBand(newBand);
 		playTransition(mode, oldBand, newBand);

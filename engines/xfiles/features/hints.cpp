@@ -108,10 +108,18 @@ const HintRule kRules[] = {
 	{ "3f", 3, kHintReq, 0, "10785", "e271=1|e269=1|e266=1", "v1956=1&v2046>2|v1956=0&v2046>1", _s("Have your evidence from the boat and ship analysed at the crime lab.") },
 	{ "3g", 3, kHintReq, 0, "303", "v3567=1", "v5122=1", _s("Check in with your partner at the field office.") },
 	{ "3h", 3, kHintEnd, 0, "-", "v5122=1&v2047=1&v1956=1&v2046>2|v5122=1&v2047=1&v1956=0&v2046>1", "-", _s("Go back to the field office or your apartment.") },
+	{ "4a", 4, kHintReq, 0, "303,3825", "-", "v1711=1", _s("Find out whose fingerprints were on the ship: search the databases from a computer.") },
+	{ "4b", 4, kHintReq, 0, "3825", "v1711=1", "v4988=0", _s("Go to your apartment and see whether your partner turns up.") },
+	{ "4c", 4, kHintReq, 0, "3825", "v4988=0", "v2049=1", _s("Have it out with your partner at your apartment.") },
+	{ "4z", 4, kHintEnd, 1282, "-", "v2049=1&e1282=1", "-", _s("Take another look at the warehouse.") },
 	{ "5a", 5, kHintReq, 0, "3825", "e3062=0", "e3062=1", _s("Talk things over with Astadourian at your apartment.") },
 	{ "5b", 5, kHintReq, 1277, "10611", "-", "v2050=1", _s("Visit the coroner's office.") },
 	{ "5c", 5, kHintReq, 3062, "6850", "-", "v1992=1", _s("Investigate the hauling yard.") },
 	{ "5d", 5, kHintEnd, 0, "-", "v2050=1&v1992=1", "-", _s("It has been a long day: go home and get some sleep.") },
+	{ "11a", 11, kHintReq, 0, "1713,2572", "-", "v4171=1", _s("Something is going on at the warehouse tonight: get inside unseen and watch.") },
+	{ "11z", 11, kHintEnd, 0, "-", "v4171=1", "-", _s("There is nothing more to see at the warehouse: go home and get some sleep.") },
+	{ "12a", 12, kHintReq, 0, "2735", "-", "v2575=1", _s("Search the truck at the warehouse, and get out before you are caught.") },
+	{ "12z", 12, kHintEnd, 0, "-", "v2575=1", "-", _s("The truck is gone: go home and get some sleep.") },
 // End of the generated table
 };
 

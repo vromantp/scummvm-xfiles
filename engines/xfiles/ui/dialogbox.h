@@ -76,8 +76,9 @@ public:
 	/** The script's box is shown (hidden while a topic plays): a hidden box is not drawn and takes no clicks. */
 	void setShown(bool shown) { _shown = shown; }
 
-	/** The topics of both tabs, in order; the scroll position is kept. */
-	void setTopics(const Common::Array<Topic> &talk, const Common::Array<Topic> &history);
+	/** The topics of both tabs, in order, and whether the script's box is shown. A hidden box that is shown again picks
+	 *  its tab (Talk while a topic is not asked yet); else the tab and the scroll position are kept. */
+	void setTopics(const Common::Array<Topic> &talk, const Common::Array<Topic> &history, bool shown);
 
 	/** A click at pos; topic is set for kHitTopic. */
 	/** Engine addition (B-357): a wheel notch over the topic list steps the scroll like the arrows. true: used up. */
@@ -121,7 +122,6 @@ private:
 	uint32 _charView;
 	bool _shown;
 	bool _historyTab;
-	bool _tabAuto;                     ///< Just opened: the first topic list picks the tab
 	uint _scroll;            ///< First row shown
 	bool _loaded;            ///< Every picture loaded; open() does nothing otherwise
 	Common::Array<Topic> _talk, _history;

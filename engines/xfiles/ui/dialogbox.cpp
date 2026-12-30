@@ -78,7 +78,7 @@ static void drawBlended(Graphics::Surface &dst, const Graphics::Surface &src, in
 	}
 }
 
-DialogBox::DialogBox() : _smooth(true), _font(nullptr), _charView(0), _shown(true), _historyTab(false), _tabAuto(false), _scroll(0), _loaded(false) {
+DialogBox::DialogBox() : _smooth(true), _font(nullptr), _charView(0), _shown(true), _historyTab(false), _scroll(0), _loaded(false) {
 	for (uint i = 0; i < kPicCount; i++)
 		_pictures[i] = nullptr;
 }
@@ -133,8 +133,8 @@ void DialogBox::open(uint32 charView, const Common::Rect &charRect) {
 		x = kBandLeft;
 	_pos = Common::Point(x, kBoxTop);
 	_charView = charView;
+	_shown = false; // the first setTopics() shows it and picks the tab
 	_historyTab = false;
-	_tabAuto = true;
 	_scroll = 0;
 }
 
@@ -144,17 +144,18 @@ void DialogBox::close() {
 	_history.clear();
 }
 
-void DialogBox::setTopics(const Common::Array<Topic> &talk, const Common::Array<Topic> &history) {
-	bool hadTalk = !_talk.empty();
+void DialogBox::setTopics(const Common::Array<Topic> &talk, const Common::Array<Topic> &history, bool shown) {
 	_talk = talk;
 	_history = history;
+	// DBox_SetShown 0x43ead0 picks the tab at every show of the box: Talk while an enabled topic is not asked yet
+	// (0x435820), else History. In between only a click on a tab changes it
+	if (shown && !_shown) {
+		_historyTab = _talk.empty();
+		_scroll = 0;
+	}
 	if (_history.empty())
 		_historyTab = false;
-	// With no unasked topic left the box shows History, on opening and when the last topic was just asked (B-170, seen in
-	// the original; the exe's own rule is not read)
-	else if (_talk.empty() && (_tabAuto || hadTalk))
-		_historyTab = true;
-	_tabAuto = false;
+	_shown = shown;
 	_scroll = MIN(_scroll, getMaxScroll());
 }
 
@@ -280,9 +281,8 @@ DialogBox::Hit DialogBox::click(const Common::Point &pos, uint32 &topic) {
 		int row = getTopicAt(pos.y - _pos.y - kListY);
 		if (row >= 0) {
 			topic = getTopics()[row].id;
-			// The box comes back on the Talk tab, also after a topic of the History
-			_historyTab = false;
-			_scroll = 0;
+			// The ask hides the box (0x46d0d0); setTopics() picks the tab when it is shown again
+			_shown = false;
 			return kHitTopic;
 		}
 	}

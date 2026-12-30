@@ -754,8 +754,7 @@ void XFilesEngine::updateDialogBox() {
 		else
 			talk.push_back(topic);
 	}
-	_dialogBox.setTopics(talk, history);
-	_dialogBox.setShown(_script->isBoxShown());
+	_dialogBox.setTopics(talk, history, _script->isBoxShown());
 }
 
 void XFilesEngine::askTopic(uint32 conversation) {

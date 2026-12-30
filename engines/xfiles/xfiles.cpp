@@ -929,6 +929,9 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 	// it (docs/subsystems/main-menu.md), and the camera in hand comes before the video (camera.md). Otherwise a
 	// click inside the video's rect goes only to the items, the evidence kit and a live .HOT entry (B-031);
 	// outside it the bar's icons and items take it
+	// updateDialogBox does not run here: the box a topic or an idea hid picks its tab when it is shown again
+	if (!_script->isBoxShown())
+		_dialogBox.setShown(false);
 	if (input.click) {
 		_dialogBox.setShown(false); // not drawn under a movie, so it takes no click; updateDialogBox sets it again
 		Common::Rect rect = movieRect();

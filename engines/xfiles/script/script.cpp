@@ -293,7 +293,8 @@ void Script::endEvent() {
 void Script::settleEvent() {
 	// XFiles.exe carries out a pending travel (0x493090) once the event queue
 	// is empty: after the action list and the triggers it set off
-	// The Object Deactivation of a sound a Stop action stopped comes on a later pass (0x4336e0, B-112)
+	// The Object Deactivation of a sound, clip or video a Stop action stopped comes on a later pass (0x4336e0,
+	// asset-play.md "A stop")
 	// Not between a click's playlist and its triggers (one event, see _inEvent): ask() flushes after them
 	while (_fireDepth == 0 && (_travel.pending || (!_inEvent && !_media.pendingStops.empty()))) {
 		if (_travel.pending)
@@ -309,6 +310,11 @@ void Script::flushStops() {
 	for (uint i = 0; i < ids.size(); i++) {
 		endSound(ids[i], "stopped");
 		endClip(ids[i], "stopped");
+		if (!_media.videoQueue.empty() && _media.videoQueue[0] == ids[i]) {
+			// One event: the held view, the Deactivation and the next video run before a travel they set
+			EventScope scope(*this);
+			endVideo("stopped");
+		}
 	}
 }
 

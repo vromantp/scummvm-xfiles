@@ -42,15 +42,17 @@ void Script::playAsset(uint32 id, byte mode, const VCAction *sound3D) {
 	if (mode == kModePlayOnce || mode == kModePlayLoop)
 		cover('S', id);
 	// Action_DoAsset 0x47a4e0 drops a play (once or loop) of an asset that still has a sound object (0x491380),
-	// until a stop or the next main-loop pass after its end removes it. Only where sound ends are known
+	// until the main-loop pass after its stop or end removes it (flushStops). Only where sound ends are known
 	if (_media.soundEnds && (mode == kModePlayOnce || mode == kModePlayLoop) && isPlaying(id))
 		return;
-	// Without known sound ends nothing drops the play, so the stopped sound ends before it restarts
+	// Without known sound ends nothing drops the play, so the stopped asset ends before it restarts
 	if (!_media.soundEnds && (mode == kModePlayOnce || mode == kModePlayLoop) && Common::find(_media.pendingStops.begin(),
 		_media.pendingStops.end(), id) != _media.pendingStops.end()) {
-		_media.pendingStops.erase(Common::find(_media.pendingStops.begin(), _media.pendingStops.end(), id));
+		forgetStop(id);
 		endSound(id, "stopped");
 		endClip(id, "stopped");
+		if (!_media.videoQueue.empty() && _media.videoQueue[0] == id)
+			endVideo("stopped");
 	}
 	bool video = isVideoAsset(a);
 	Common::String file = a.files.empty() ? Common::String() : formatFile(a.files[0]);
@@ -106,15 +108,14 @@ void Script::playAsset(uint32 id, byte mode, const VCAction *sound3D) {
 			if (!hasObject)
 				_hooks->stopViewAsset(id);
 		}
-		if ((_media.sounds.contains(id) || _media.clips.contains(id)) && Common::find(_media.pendingStops.begin(),
-			_media.pendingStops.end(), id) == _media.pendingStops.end())
-			_media.pendingStops.push_back(id);
-		// A video stopped while it plays ends; one still waiting never starts
+		if (_media.sounds.contains(id) || _media.clips.contains(id))
+			postStop(id);
+		// A video stopped while it plays ends like a sound, after the event; one still waiting never starts
 		for (uint i = _media.videoQueue.size(); i-- > 0; ) {
 			if (_media.videoQueue[i] != id) {
 				continue;
 			} else if (i == 0) {
-				endVideo("stopped");
+				postStop(id);
 			} else {
 				// Nothing deactivates it, so its use of the asset object ends without an event
 				if (_media.videoPlays[i].activated && !_media.videoPlays[i].viewLoop)
@@ -135,14 +136,24 @@ void Script::releaseHeldSounds() {
 	}
 }
 
+void Script::postStop(uint32 id) {
+	if (Common::find(_media.pendingStops.begin(), _media.pendingStops.end(), id) == _media.pendingStops.end())
+		_media.pendingStops.push_back(id);
+}
+
+void Script::forgetStop(uint32 id) {
+	Common::Array<uint32>::iterator it = Common::find(_media.pendingStops.begin(), _media.pendingStops.end(), id);
+	if (it != _media.pendingStops.end())
+		_media.pendingStops.erase(it);
+}
+
 void Script::finishSound(uint32 id) {
 	// XFiles.exe deactivates an ended sound object on a main-loop pass (asset-play.md), never inside an action list:
 	// FadeToBlack's wait (0x5521c0) and AlienBlast's fade (0x5103b0) run no main pass. So an end the engine sees
 	// while an event runs is posted like a Stop's, and settleEvent fires its Object Deactivation after the event
 	if (_fireDepth || _inEvent) {
-		if ((_media.sounds.contains(id) || _media.clips.contains(id)) && Common::find(_media.pendingStops.begin(),
-			_media.pendingStops.end(), id) == _media.pendingStops.end())
-			_media.pendingStops.push_back(id);
+		if (_media.sounds.contains(id) || _media.clips.contains(id))
+			postStop(id);
 		return;
 	}
 	endSound(id, "ended");
@@ -303,6 +314,7 @@ void Script::endVideo(const char *how) {
 	uint32 id = _media.videoQueue.remove_at(0);
 	bool viewLoop = _media.videoPlays[0].viewLoop;
 	_media.videoPlays.remove_at(0);
+	forgetStop(id); // it ended some other way before the flush: a later play of the asset is not stopped
 	log(Common::String::format("  << video #%u %s", id, how));
 	bool next = !_media.videoQueue.empty();
 	uint startsBefore = _media.videoStarts;

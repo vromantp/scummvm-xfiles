@@ -975,8 +975,12 @@ private:
 	// Item texts (itemtext.cpp)
 
 	void endSound(uint32 id, const char *how);
-	/** The Object Deactivation of the sounds and clips a Stop action stopped, once the event is over (B-112). */
+	/** The Object Deactivation of the sounds, clips and video a Stop action stopped, once the event is over. */
 	void flushStops();
+	/** A stop whose Object Deactivation flushStops() fires, noted once per asset. */
+	void postStop(uint32 id);
+	/** The asset ended or was dropped some other way: flushStops() leaves it alone. */
+	void forgetStop(uint32 id);
 	/** EventScope: a new event serial when none runs, then the nesting up; its end settles the event. */
 	void beginEvent();
 	void endEvent();
@@ -1205,7 +1209,7 @@ private:
 		Common::HashMap<uint32, bool> sounds;      ///< Sounds playing (asset objects active)
 		Common::HashMap<uint32, bool> clips;       ///< Graphic clips placed by PlayAssetAt and playing
 		Common::HashMap<uint32, uint> assetActive; ///< Asset ID -> users of its asset object, see activateAsset()
-		Common::Array<uint32> pendingStops;        ///< Stopped sounds and clips whose Object Deactivation waits for the event's end
+		Common::Array<uint32> pendingStops;        ///< Stopped sounds, clips and video whose Object Deactivation waits for the event's end
 	};
 	Media _media;
 

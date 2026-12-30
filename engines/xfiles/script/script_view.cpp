@@ -133,6 +133,9 @@ void Script::stopShownVideos(bool dropQueued) {
 	videos.swap(_media.videoQueue);
 	Common::Array<VideoPlay> plays;
 	plays.swap(_media.videoPlays);
+	// A dropped video's stop still waiting must not stop a later play of its asset
+	for (uint i = 0; i < videos.size(); i++)
+		forgetStop(videos[i]);
 	// The stop request is silent (0x4a9680 -> 0x504c90 marks the asset object, +0x174): no Object Deactivation
 	for (uint i = 0; i < clips.size(); i++)
 		endClip(clips[i], "stopped", false);

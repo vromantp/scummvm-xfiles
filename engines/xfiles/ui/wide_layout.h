@@ -61,12 +61,12 @@ public:
 	void begin(const Graphics::Surface &screen);
 	/**
 	 * Keep the last frame's records of the panes outside the band, for frames that redraw the band alone (a view
-	 * transition, a fade). zoomed: that frame was presented zoomed, else there are no records to keep. Call before
+	 * transition). zoomed: that frame was presented zoomed, else there are no records to keep. Call before
 	 * the first begin.
 	 */
 	void holdPanes(bool zoomed);
-	/** Add the held records to the recording, their pixels faded step / steps of the way to colour (r, g, b). */
-	void putPanes(const Graphics::PixelFormat &format, uint step = 0, uint steps = 1, byte r = 0, byte g = 0, byte b = 0);
+	/** Add the held records to the recording. */
+	void putPanes();
 	/** Stop recording; the records stay for the mouse and the shots until the next begin. */
 	void end() { _active = false; }
 	/** Forget the records and the recording (the canvas size changed, B-356). */

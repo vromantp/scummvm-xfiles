@@ -48,6 +48,19 @@ void XFilesEngine::fadeToBlack() {
 	fadeToColor(0, 0, 0, kFadeBlackHold);
 }
 
+// dst = src step / steps of the way to colour (cr, cg, cb)
+static void blendToColor(Graphics::Surface &dst, const Graphics::Surface &src, uint step, uint steps, byte cr, byte cg, byte cb) {
+	const uint32 scale = steps - step;
+	const Graphics::PixelFormat &fmt = src.format;
+	for (int y = 0; y < src.h; y++) {
+		for (int x = 0; x < src.w; x++) {
+			byte r, g, b;
+			fmt.colorToRGB(src.getPixel(x, y), r, g, b);
+			dst.setPixel(x, y, fmt.RGBToColor((r * scale + cr * step) / steps, (g * scale + cg * step) / steps, (b * scale + cb * step) / steps));
+		}
+	}
+}
+
 void XFilesEngine::fadeToColor(byte cr, byte cg, byte cb, uint32 holdMs) {
 	// 0x4ccb50: 0x5103b0 fades the whole screen (interface bar too) to colour 0x12 (black; 500 ms, then 1000 ms in
 	// 8 steps: read as start delay and length, unverified), then 2000 ms black, with the script held. The exe also
@@ -57,15 +70,22 @@ void XFilesEngine::fadeToColor(byte cr, byte cg, byte cb, uint32 holdMs) {
 	static const uint32 kFadeLength = 1000;
 	static const uint32 kFadeSteps = 8;
 	debugC(1, kDebugScript, "-- fade to colour %02x%02x%02x", cr, cg, cb);
-	_whiteHold = false;
-	if (isScripted() || !_fastForward.empty())
+	if (isScripted() || !_fastForward.empty()) {
+		_whiteHold = false;
 		return;
+	}
 	Graphics::Surface shot;
 	shot.copyFrom(_screen);
+	// Widescreen: the whole canvas as last presented fades, the sides and the panes with the picture (B-475)
+	Graphics::Surface shotCanvas, canvas;
+	if (_wideDx) {
+		composeWide(shotCanvas, _bandZoomed);
+		canvas.copyFrom(shotCanvas);
+	}
+	_whiteHold = false;
 	uint32 start = g_system->getMillis();
 	uint32 total = kStartDelay + kFadeLength + holdMs;
 	uint32 lastStep = 0;
-	_wide.holdPanes(_bandZoomed); // widescreen: the panes outside the band fade with the picture
 	while (!shouldQuit()) {
 		uint32 elapsed = g_system->getMillis() - start;
 		if (elapsed >= total)
@@ -81,20 +101,22 @@ void XFilesEngine::fadeToColor(byte cr, byte cg, byte cb, uint32 holdMs) {
 			step = (elapsed - kStartDelay) * kFadeSteps / kFadeLength;
 		if (step != lastStep || elapsed == 0) {
 			lastStep = step;
-			uint32 scale = kFadeSteps - step;
-			const Graphics::PixelFormat &fmt = _screen.format;
-			for (int y = 0; y < shot.h; y++) {
-				for (int x = 0; x < shot.w; x++) {
-					byte r, g, b;
-					fmt.colorToRGB(shot.getPixel(x, y), r, g, b);
-					_screen.setPixel(x, y, fmt.RGBToColor((r * scale + cr * step) / kFadeSteps, (g * scale + cg * step) / kFadeSteps,
-						(b * scale + cb * step) / kFadeSteps));
-				}
-			}
+			blendToColor(_screen, shot, step, kFadeSteps, cr, cg, cb);
+			if (_wideDx)
+				blendToColor(canvas, shotCanvas, step, kFadeSteps, cr, cg, cb);
 		}
-		captureBandPass(); // widescreen: the zoomed band stays zoomed under the fade
-		_wide.putPanes(_screen.format, lastStep, kFadeSteps, cr, cg, cb);
-		present();
+		if (_wideDx) {
+			g_system->copyRectToScreen(canvas.getPixels(), canvas.pitch, 0, 0, canvas.w, canvas.h);
+			g_system->updateScreen();
+			g_system->delayMillis(10);
+		} else {
+			present();
+		}
+	}
+	if (_wideDx) {
+		_bandZoomed = true; // the sides hold the colour: the next framed present clears them
+		canvas.free();
+		shotCanvas.free();
 	}
 	shot.free();
 }

@@ -546,6 +546,11 @@ void XFilesEngine::composeWide(Graphics::Surface &canvas, bool zoomed) {
 	// The framed screen at the frame offset; zoomed, the band pass scaled 1.25x (bilinear: it is video) on black, and
 	// the UI pass's elements pasted at the places WideLayout gives them (B-354)
 	canvas.create(kWideWidth, kScreenHeight, _screen.format);
+	if (_whiteHold && !_menuOpen) {
+		// AlienBlast's white covers the whole screen, the sides too (B-475)
+		canvas.fillRect(Common::Rect(canvas.w, canvas.h), canvas.format.RGBToColor(255, 255, 255));
+		return;
+	}
 	canvas.fillRect(Common::Rect(canvas.w, canvas.h), 0);
 	const int bpp = _screen.format.bytesPerPixel;
 	if (!zoomed) {
@@ -578,8 +583,10 @@ void XFilesEngine::composeWide(Graphics::Surface &canvas, bool zoomed) {
 }
 
 void XFilesEngine::present() {
-	if (_wideDx && _bandCaptured) {
-		_wide.mark(WideLayout::kOther, _screen);
+	// The white hold takes the whole canvas also when a shown layout leaves the screen framed
+	if (_wideDx && (_bandCaptured || (_whiteHold && !_menuOpen))) {
+		if (_bandCaptured)
+			_wide.mark(WideLayout::kOther, _screen);
 		_wide.end();
 		Graphics::Surface canvas;
 		composeWide(canvas, true);

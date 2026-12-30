@@ -59,12 +59,21 @@ public:
 
 	/** Start recording a zoomed frame: the screen as the band pass left it. */
 	void begin(const Graphics::Surface &screen);
+	/**
+	 * Keep the last frame's records of the panes outside the band, for frames that redraw the band alone (a view
+	 * transition, a fade). zoomed: that frame was presented zoomed, else there are no records to keep. Call before
+	 * the first begin.
+	 */
+	void holdPanes(bool zoomed);
+	/** Add the held records to the recording, their pixels faded step / steps of the way to colour (r, g, b). */
+	void putPanes(const Graphics::PixelFormat &format, uint step = 0, uint steps = 1, byte r = 0, byte g = 0, byte b = 0);
 	/** Stop recording; the records stay for the mouse and the shots until the next begin. */
 	void end() { _active = false; }
 	/** Forget the records and the recording (the canvas size changed, B-356). */
 	void reset() {
 		_active = false;
 		_layers.clear();
+		_held.clear();
 		_prev.free();
 		_mouseOffset = Common::Point();
 	}
@@ -108,11 +117,13 @@ private:
 
 	static Common::Point offsetOf(Element element);
 	static bool interactive(Element element);
+	static bool outsideBand(Element element);
 	static Common::Point boxOffset(const Common::Rect &box);
 
 	bool _active;
 	Graphics::Surface _prev;
 	Common::Array<Layer> _layers;
+	Common::Array<Layer> _held; ///< holdPanes
 	Common::Point _mouseOffset;
 	int _ideasTop;
 };

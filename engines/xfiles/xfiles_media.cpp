@@ -65,6 +65,7 @@ void XFilesEngine::fadeToColor(byte cr, byte cg, byte cb, uint32 holdMs) {
 	uint32 start = g_system->getMillis();
 	uint32 total = kStartDelay + kFadeLength + holdMs;
 	uint32 lastStep = 0;
+	_wide.holdPanes(_bandZoomed); // widescreen: the panes outside the band fade with the picture
 	while (!shouldQuit()) {
 		uint32 elapsed = g_system->getMillis() - start;
 		if (elapsed >= total)
@@ -92,6 +93,7 @@ void XFilesEngine::fadeToColor(byte cr, byte cg, byte cb, uint32 holdMs) {
 			}
 		}
 		captureBandPass(); // widescreen: the zoomed band stays zoomed under the fade
+		_wide.putPanes(_screen.format, lastStep, kFadeSteps, cr, cg, cb);
 		present();
 	}
 	shot.free();

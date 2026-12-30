@@ -71,6 +71,44 @@ bool WideLayout::interactive(Element element) {
 		   element == kInventory || element == kKit || element == kBox;
 }
 
+bool WideLayout::outsideBand(Element element) {
+	// Not the dialog box, head credits, captions, subliminal word and dragged idea: over the band or drawn every tick
+	return element == kAIIcon || element == kIdeas || element == kIdeaText || element == kEvidence || element == kEmotions ||
+		   element == kActions || element == kInventory || element == kKit || element == kCard;
+}
+
+void WideLayout::holdPanes(bool zoomed) {
+	_held.clear();
+	if (!zoomed)
+		return;
+	for (uint i = 0; i < _layers.size(); i++) {
+		if (outsideBand(_layers[i].element))
+			_held.push_back(_layers[i]);
+	}
+}
+
+void WideLayout::putPanes(const Graphics::PixelFormat &format, uint step, uint steps, byte r, byte g, byte b) {
+	if (!_active)
+		return;
+	const int bpp = format.bytesPerPixel;
+	for (uint i = 0; i < _held.size(); i++) {
+		_layers.push_back(_held[i]);
+		if (!step)
+			continue;
+		Common::Array<byte> &px = _layers.back().px;
+		for (uint at = 0; at < px.size(); at += bpp) {
+			byte pr, pg, pb;
+			format.colorToRGB(bpp == 4 ? READ_UINT32(&px[at]) : READ_UINT16(&px[at]), pr, pg, pb);
+			uint32 color = format.RGBToColor((pr * (steps - step) + r * step) / steps, (pg * (steps - step) + g * step) / steps,
+				(pb * (steps - step) + b * step) / steps);
+			if (bpp == 4)
+				WRITE_UINT32(&px[at], color);
+			else
+				WRITE_UINT16(&px[at], color);
+		}
+	}
+}
+
 void WideLayout::begin(const Graphics::Surface &screen) {
 	_active = true;
 	_layers.clear();

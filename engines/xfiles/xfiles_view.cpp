@@ -150,6 +150,9 @@ void XFilesEngine::playTransition(int mode, const Graphics::Surface &oldBand, co
 	_script->getTransitionCentre(centre);
 	int wipeX = centre.x; // the hotspot's screen x, taken as a band x (the exe does not subtract the band's left)
 
+	// Widescreen: the panes outside the band stay (the exe redraws the band only)
+	_wide.holdPanes(_bandZoomed);
+
 	uint32 start = g_system->getMillis();
 	int slidePos = 0; // S, the old picture's offset
 	for (int tick = 0;; tick++) {
@@ -220,6 +223,7 @@ void XFilesEngine::playTransition(int mode, const Graphics::Surface &oldBand, co
 		// A held tool's overlay stays over the moving picture (night vision: else it drops out for the transition)
 		drawToolOverlay();
 		captureBandPass();
+		_wide.putPanes(_screen.format);
 		_headCredits.draw(_screen); // fixed on top, out of the slid picture (B-247)
 		_wide.mark(WideLayout::kCredits, _screen);
 		present();

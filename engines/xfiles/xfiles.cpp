@@ -888,6 +888,9 @@ void XFilesEngine::runGame() {
 		_movieCursor = movie || still;
 		if (movie)
 			_whiteHold = false;
+		// Before the frame's clicks: the difficulty may have changed in the menu
+		if (_hotMovie)
+			_hot.update(_hotMovie->getTime(), _script->getPreferenceValue(kPrefActionSceneDifficulty));
 		if (movie)
 			runMovieFrame(input);
 		else

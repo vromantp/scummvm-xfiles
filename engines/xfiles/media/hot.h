@@ -33,8 +33,13 @@ struct VCAsset;
 /** One entry of a clip's .HOT file: a timed hotspot over the clip (docs/formats/hot.md). */
 struct HotEntry {
 	uint32 kind;
-	Common::Rect rect; ///< In clip coordinates, adjusted for the action scene difficulty
+	int x1, y1, x2, y2; ///< The rectangle as stored, in clip coordinates
+	Common::Rect rect;  ///< The same, adjusted for the action scene difficulty
 	uint32 startMs, endMs;
+
+	bool isLive(uint32 timeMs) const { return timeMs >= startMs && timeMs < endMs; }
+	/** Set rect for the preference's character (E, H, S). */
+	void adjust(int32 difficulty);
 };
 
 /**
@@ -44,9 +49,13 @@ struct HotEntry {
  */
 class HotFile {
 public:
-	/** Load the entries of the asset's first file that has a .HOT; false if there is none. difficulty: the preference's character (E, H,
-	 * S). */
+	/** Load the entries of the asset's first file that has a .HOT; false if there is none. difficulty: see HotEntry::adjust. */
 	bool load(const DiscFiles &files, const VCAsset &asset, int32 difficulty);
+	/**
+	 * Follow the difficulty, once per frame. The exe reads it when an entry's window starts (0x419e10), so an entry
+	 * whose window is open at timeMs keeps the rectangle it started with.
+	 */
+	void update(uint32 timeMs, int32 difficulty);
 	void clear() { _entries.clear(); }
 	bool isEmpty() const { return _entries.empty(); }
 	const Common::Array<HotEntry> &getEntries() const { return _entries; }

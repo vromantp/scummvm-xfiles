@@ -34,6 +34,22 @@ namespace XFiles {
 static const int kFrameWidth = 600;
 static const int kFrameHeight = 240;
 
+void HotEntry::adjust(int32 difficulty) {
+	// 0x419e10 (docs/formats/hot.md): "E" (the default) grows each side by 15 % of the width or height, cut off, and
+	// clips to the frame; "H" moves each side in by 12.5 %, a side of 10 px or less not at all, no clip; "S" and
+	// anything else leave it
+	int w = x2 - x1, h = y2 - y1;
+	if (difficulty == 'E') {
+		int dx = w * 15 / 100, dy = h * 15 / 100;
+		rect = safeRect(MAX(x1 - dx, 0), MAX(y1 - dy, 0), MIN(x2 + dx, kFrameWidth), MIN(y2 + dy, kFrameHeight));
+	} else if (difficulty == 'H') {
+		int dx = w > 10 ? w * 125 / 1000 : 0, dy = h > 10 ? h * 125 / 1000 : 0;
+		rect = safeRect(x1 + dx, y1 + dy, x2 - dx, y2 - dy);
+	} else {
+		rect = safeRect(x1, y1, x2, y2);
+	}
+}
+
 bool HotFile::load(const DiscFiles &files, const VCAsset &asset, int32 difficulty) {
 	_entries.clear();
 	for (uint i = 0; i < asset.files.size(); i++) {
@@ -52,24 +68,13 @@ bool HotFile::load(const DiscFiles &files, const VCAsset &asset, int32 difficult
 		for (uint32 n = 0; n < count && stream->size() - stream->pos() >= 20; n++) {
 			HotEntry e;
 			e.kind = stream->readUint32LE();
-			int x1 = stream->readUint16LE(), y1 = stream->readUint16LE();
-			int x2 = stream->readUint16LE(), y2 = stream->readUint16LE();
+			e.x1 = stream->readUint16LE();
+			e.y1 = stream->readUint16LE();
+			e.x2 = stream->readUint16LE();
+			e.y2 = stream->readUint16LE();
 			e.startMs = stream->readUint32LE();
 			e.endMs = stream->readUint32LE();
-			// The action scene difficulty adjusts the rectangle (0x419e10, docs/formats/hot.md): "E" (the default)
-			// grows each side by 15 % of the width or height, cut off, and clips to the frame; "H" moves each
-			// side in by 12.5 %, a side of 10 px or less not at all, no clip; "S" and anything else leave it.
-			// H and S are read from the exe only (B-031 run (a))
-			int w = x2 - x1, h = y2 - y1;
-			if (difficulty == 'E') {
-				int dx = w * 15 / 100, dy = h * 15 / 100;
-				e.rect = safeRect(MAX(x1 - dx, 0), MAX(y1 - dy, 0), MIN(x2 + dx, kFrameWidth), MIN(y2 + dy, kFrameHeight));
-			} else if (difficulty == 'H') {
-				int dx = w > 10 ? w * 125 / 1000 : 0, dy = h > 10 ? h * 125 / 1000 : 0;
-				e.rect = safeRect(x1 + dx, y1 + dy, x2 - dx, y2 - dy);
-			} else {
-				e.rect = safeRect(x1, y1, x2, y2);
-			}
+			e.adjust(difficulty);
 			_entries.push_back(e);
 		}
 		debugC(2, kDebugScript, "HotFile: %s, %u entries", name.c_str(), _entries.size());
@@ -78,10 +83,23 @@ bool HotFile::load(const DiscFiles &files, const VCAsset &asset, int32 difficult
 	return false;
 }
 
+void HotFile::update(uint32 timeMs, int32 difficulty) {
+	for (uint i = 0; i < _entries.size(); i++) {
+		HotEntry &e = _entries[i];
+		if (e.isLive(timeMs))
+			continue;
+		Common::Rect old = e.rect;
+		e.adjust(difficulty);
+		if (e.rect != old)
+			debugC(2, kDebugScript, "HotFile: %u ms, entry %u (kind %u) now %d,%d,%d,%d", timeMs, i, e.kind, e.rect.left, e.rect.top,
+				e.rect.right, e.rect.bottom);
+	}
+}
+
 const HotEntry *HotFile::find(uint32 timeMs, const Common::Point &clipPos) const {
 	for (uint i = 0; i < _entries.size(); i++) {
 		const HotEntry &e = _entries[i];
-		if (timeMs >= e.startMs && timeMs < e.endMs && e.rect.contains(clipPos))
+		if (e.isLive(timeMs) && e.rect.contains(clipPos))
 			return &e;
 	}
 	return nullptr;

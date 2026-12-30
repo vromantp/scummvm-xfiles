@@ -211,8 +211,8 @@ bool XFilesEngine::canSaveGameStateCurrently(Common::U32String *msg) {
 		return false;
 	}
 	// Moments the save would not hold: the Try again question (the autosave runs from its dialog), the white fade
-	// of AlienBlast, a clip PlayAssetAt placed, a tool's reaction due in 2 s and timed text turned off by TextOn(0)
-	if (_script && (_script->isEndGamePending() || _whiteHold || _sound.hasClips() || !_delayedPlays.empty() || _textOff))
+	// of AlienBlast, a clip PlayAssetAt placed and a tool's reaction due in 2 s
+	if (_script && (_script->isEndGamePending() || _whiteHold || _sound.hasClips() || !_delayedPlays.empty()))
 		return false;
 	return _script && !_pendingLoad.valid && _script->isViewActive() && !_script->isBusy() && _script->getVideoQueue().empty()
 		&& !_video->isOpen() &&

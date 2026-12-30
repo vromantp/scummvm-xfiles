@@ -550,7 +550,6 @@ private:
 	Common::Array<DelayedPlay> _pendingIcons; ///< Items whose icon joins the bar at `due` (asset: the VCInventory)
 	bool _fastForwardClick;                   ///< A dead:X,Y step of the fast-forward is clicking: a queued still takes the band
 	bool _movieCursor;                        ///< A picture video heads the queue: it takes the cursor hit test (B-285)
-	bool _textOff;                            ///< TextOn(0) paused the head credits and the subliminal words (a save refuses it)
 	bool _scenePaused = false;                ///< Alt+P Pause Game is on
 	bool _hintAsked = false;                  ///< The hint key was pressed: the box opens once no script runs
 	bool _whiteHold;                          ///< AlienBlast's white stays on screen until a video or another fade (B-287)

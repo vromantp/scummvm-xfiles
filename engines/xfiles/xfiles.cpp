@@ -119,7 +119,6 @@ XFilesEngine::XFilesEngine(OSystem *syst, const ADGameDescription *gameDesc) : E
 	_timersPaused(false),
 	_fastForwardClick(false),
 	_movieCursor(false),
-	_textOff(false),
 	_whiteHold(false),
 	_barRevealed(false),
 	_barRevealEnd(0),
@@ -758,7 +757,6 @@ void XFilesEngine::startNewGame() {
 }
 
 void XFilesEngine::restoreGame(const VCSave &save) {
-	_textOff = false;
 	flushPendingIcons();
 	_script->restore(save);
 	// The view's clip plays from the saved time (0x51d200), the head
@@ -1197,7 +1195,6 @@ bool XFilesEngine::teardownGame() {
 		_scenePaused = false;
 	}
 	_whiteHold = false;
-	_textOff = false;
 	VCData *savedData = nullptr;
 	if (_loadedSave) {
 		// The save is a modified copy of XFiles.gam: read the original before anything is deleted, so that a
@@ -1368,7 +1365,6 @@ void XFilesEngine::addHooks() {
 		// else resumes (0x49fae0)
 		if (!c.has(1))
 			return false;
-		e._textOff = !c.args[0];
 		e.pauseTimedText(!c.args[0]);
 		return true;
 	});

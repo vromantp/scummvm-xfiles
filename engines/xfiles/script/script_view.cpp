@@ -291,25 +291,33 @@ void Script::clickAIHint() {
 	uint n = actions.size();
 	uint start = _ai.cursor < n ? _ai.cursor : 0;
 	uint i = start;
+	Common::Array<VCAction> queued;
 	do {
 		VCAction a;
-		bool run = _data.getAction(actions[i], a);
-		LocalVariables locals;
 		EventFields fields;
-		if (run && a.conditional && !test(a.condition, fields, locals))
-			run = false;
+		bool run = _data.getAction(actions[i], a) && (!a.conditional || test(a.condition, fields, _ai.locals));
 		i = (i + 1) % n;
 		if (run) {
 			// The exe closes the open dialog box first for a Play Once of a kind 1 or 2 asset (0x447340; which
 			// media kinds is not read: every Play Once closes it here)
 			if (a.type == kActionAsset && a.mode == kModePlayOnce)
 				closeBox();
-			execute(a, kEventMouseClick, fields, locals);
+			queued.push_back(a);
 			if (a.type != kActionStatement)
 				break;
 		}
 	} while (i != start);
 	_ai.cursor = i;
+	// The queued actions run after the walk and test their condition again (0x433540)
+	LocalVariables locals = _ai.locals;
+	for (uint j = 0; j < queued.size(); j++) {
+		EventFields fields;
+		if (queued[j].conditional && !test(queued[j].condition, fields, locals))
+			continue;
+		execute(queued[j], kEventMouseClick, fields, locals);
+		if (queued[j].type == kActionStatement)
+			_ai.locals = locals;
+	}
 }
 
 bool Script::isHintAvailable() {
@@ -323,9 +331,8 @@ bool Script::isHintAvailable() {
 		VCAction a;
 		if (!_data.getAction(actions[i], a))
 			continue;
-		LocalVariables locals;
 		EventFields fields;
-		if (!a.conditional || test(a.condition, fields, locals))
+		if (!a.conditional || test(a.condition, fields, _ai.locals))
 			return true;
 	}
 	return false;

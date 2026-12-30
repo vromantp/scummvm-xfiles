@@ -1221,6 +1221,7 @@ private:
 		bool soundEndPending = false; ///< A sound object ended since the last aiSoundEndCheck; not saved
 		bool suspended = false;       ///< The AI icon's suspension (0x4a04f0), set by recheckAIIcon; not saved
 		bool glowOn = false;          ///< The glow flag (0x6b2aa8): SetAIGlow(1) sets it with level 0
+		LocalVariables locals;        ///< The hint trigger's local variables, kept between clicks; not saved
 	};
 	Hint _ai;
 

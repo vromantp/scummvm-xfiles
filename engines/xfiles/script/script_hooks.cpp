@@ -557,6 +557,7 @@ struct Script::StateHooks {
 			s._ai.trigger = c.args[0];
 			s._ai.list = c.args[1];
 			s._ai.cursor = 0;
+			s._ai.locals.clear();
 			s.recheckAIIcon();
 		}
 		return false;
@@ -686,6 +687,7 @@ void Script::addStateHooks() {
 	t.add("ClearAIList", [](Script &s, const HookCall &c) {
 		s._ai.trigger = s._ai.list = 0;
 		s._ai.cursor = 0;
+		s._ai.locals.clear();
 		s.recheckAIIcon();
 		return false;
 	});

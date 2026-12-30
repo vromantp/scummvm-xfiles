@@ -87,6 +87,7 @@ void Script::applyStateValues(const VCSave &save) {
 	_ai.list = save.hintList;
 	_ai.trigger = save.hintTrigger;
 	_ai.cursor = 0;
+	_ai.locals.clear();
 	_ai.glow = save.hintGlow;
 	_ai.glowOn = _ai.glow != 0;
 	memcpy(_flashlight, save.flashlight, sizeof(_flashlight));

@@ -287,6 +287,13 @@ void Script::clickAIHint() {
 		debugC(1, kDebugScript, "-- click: AI icon, no hint list");
 		return;
 	}
+	// Not in the original: the walks that would show nothing are skipped
+	uint cursor = _ai.cursor;
+	LocalVariables visibleLocals = _ai.locals;
+	if (findVisibleHint(cursor, visibleLocals)) {
+		_ai.cursor = cursor;
+		_ai.locals = visibleLocals;
+	}
 	EventScope scope(*this); // the whole walk is one event (S2#6)
 	uint n = actions.size();
 	uint start = _ai.cursor < n ? _ai.cursor : 0;
@@ -1318,7 +1325,7 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 		}
 	}
 
-	if (!modal && getPreferenceValue(kPrefArtificialIntuition) != 0 && !_ai.suspended && (_ai.glowOn || isHintAvailable()))
+	if (!modal && getPreferenceValue(kPrefArtificialIntuition) != 0 && !isAISuspended() && (_ai.glowOn || isHintAvailable()))
 		add("aiclick");
 
 	if (_focus) {

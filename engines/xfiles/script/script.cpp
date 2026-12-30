@@ -391,6 +391,95 @@ bool Script::isViewChangeQueued() const {
 	return false;
 }
 
+bool Script::isHintVisible(const VCAction &a, const LocalVariables &locals, int depth) const {
+	if (a.type == kActionStatement)
+		return a.statement.lhs.kind != kOperandLocal;
+	if (a.type != kActionFunction || (a.function != "DoActionList" && a.function != "DoActionListID") || a.args.size() < 2)
+		return true;
+	// The list runs with local variables of its own (runActions)
+	Common::Array<uint32> members;
+	if (depth > 8 || !_data.getMembers(getValue(a.args[1], EventFields(), locals), members))
+		return true;
+	LocalVariables own;
+	for (uint i = 0; i < members.size(); i++) {
+		VCAction member;
+		if (!_data.getAction(members[i], member) || (member.conditional && !test(member.condition, EventFields(), own)))
+			continue;
+		if (isHintVisible(member, own, depth + 1))
+			return true;
+		if (member.type == kActionStatement) {
+			if (member.statement.op != kStatAssign)
+				return true;
+			own[member.statement.lhs.value] = getValue(member.statement.rhs, EventFields(), own);
+		}
+	}
+	return false;
+}
+
+bool Script::findVisibleHint(uint &cursor, LocalVariables &locals) const {
+	// Not in the original, on purpose: the exe lights the AI icon whenever a condition of the hint list holds
+	// (0x508c40), also when a click on it then does nothing
+	Common::Array<uint32> members;
+	if (!_ai.list || !_data.getMembers(_ai.list, members) || members.empty())
+		return false;
+	uint n = members.size();
+	Common::Array<VCAction> actions(n);
+	Common::Array<bool> known(n, false);
+	for (uint i = 0; i < n; i++)
+		known[i] = _data.getAction(members[i], actions[i]);
+
+	uint pos = cursor < n ? cursor : 0;
+	LocalVariables vars = locals;
+	for (uint walk = 0; walk < 2 * n + 2; walk++) {
+		uint i = pos;
+		Common::Array<uint> queued;
+		do {
+			const VCAction &a = actions[i];
+			bool run = known[i] && (!a.conditional || test(a.condition, EventFields(), vars));
+			uint member = i;
+			i = (i + 1) % n;
+			if (run) {
+				queued.push_back(member);
+				if (a.type != kActionStatement)
+					break;
+			}
+		} while (i != pos);
+
+		LocalVariables next = vars;
+		bool changed = false;
+		for (uint j = 0; j < queued.size(); j++) {
+			const VCAction &a = actions[queued[j]];
+			if (a.conditional && !test(a.condition, EventFields(), next))
+				continue;
+			// Only an assignment to a local is followed (the data has no other operator there)
+			if (isHintVisible(a, next) || (a.type == kActionStatement && a.statement.op != kStatAssign)) {
+				cursor = pos;
+				locals = vars;
+				return true;
+			}
+			if (a.type == kActionStatement) {
+				uint32 local = a.statement.lhs.value;
+				int32 value = getValue(a.statement.rhs, EventFields(), next);
+				changed = changed || !next.contains(local) || next[local] != value;
+				next[local] = value;
+			}
+		}
+		if (!changed && i == pos)
+			break;
+		pos = i;
+		vars = next;
+	}
+	return false;
+}
+
+void Script::updateHintSilent() {
+	if (isBusy())
+		return;
+	uint cursor = _ai.cursor;
+	LocalVariables locals = _ai.locals;
+	_ai.silent = !_ai.glowOn && _ai.list && isHintAvailable() && !findVisibleHint(cursor, locals);
+}
+
 int32 Script::getValue(const VCOperand &operand, const EventFields &fields, const LocalVariables &locals) const {
 	switch (operand.kind) {
 	case kOperandVariable:

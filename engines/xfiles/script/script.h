@@ -615,8 +615,10 @@ public:
 	void clickAIHint();
 	/** 0x508c40: a hint is available when the glow flag is set or an action of the hint list has a condition that holds. */
 	bool isHintAvailable();
-	/** The AI icon is suspended (slot +0x20 with 1, 0x4a04f0): grey, no hit. */
-	bool isAISuspended() const { return _ai.suspended; }
+	/** The AI icon is suspended (slot +0x20 with 1, 0x4a04f0): grey, no hit. Also while no click can show anything. */
+	bool isAISuspended() const { return _ai.suspended || _ai.silent; }
+	/** Keeps the AI icon dim while no click on it can show anything (not in the original); unchanged while busy. */
+	void updateHintSilent();
 	/** 0x508e40 (SetAIList, ClearAIList, the travel re-show, the icon's making): suspended without a hint, else resumed. */
 	void recheckAIIcon() { _ai.suspended = !isHintAvailable(); }
 	/** 0x509520 (a modal layout closes): resumes the icon, only with a hint; never suspends. */
@@ -815,6 +817,13 @@ protected:
 private:
 	typedef Common::HashMap<uint32, int32> LocalVariables;
 
+	/** Whether running the hint action would show or change anything besides local variables. */
+	bool isHintVisible(const VCAction &action, const LocalVariables &locals, int depth = 0) const;
+	/**
+	 * Walks the hint list as clickAIHint does, running nothing, until a walk would show something. Then cursor and
+	 * locals are the ones before that walk. False, with both unchanged, when no number of clicks would show anything.
+	 */
+	bool findVisibleHint(uint &cursor, LocalVariables &locals) const;
 	uint32 getTriggers(uint32 id) const;
 	void fire(uint32 id, int event, const EventFields &fields = EventFields());
 	void fireTriggers(uint32 id, int event, const EventFields &fields);
@@ -1220,6 +1229,7 @@ private:
 		int32 glow = 0;               ///< AI_GlowLevel: the last SetAIGlow above 1, else 0 (the save keeps this)
 		bool soundEndPending = false; ///< A sound object ended since the last aiSoundEndCheck; not saved
 		bool suspended = false;       ///< The AI icon's suspension (0x4a04f0), set by recheckAIIcon; not saved
+		bool silent = false;          ///< No click can show anything (not in the original); not saved
 		bool glowOn = false;          ///< The glow flag (0x6b2aa8): SetAIGlow(1) sets it with level 0
 		LocalVariables locals;        ///< The hint trigger's local variables, kept between clicks; not saved
 	};

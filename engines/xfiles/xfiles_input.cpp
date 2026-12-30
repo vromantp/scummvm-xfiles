@@ -48,6 +48,7 @@ void XFilesEngine::updateInterface(bool underMovie) {
 		_script->resumeAIIcon();
 	_wasModal = modal;
 	_script->aiSoundEndCheck();
+	_script->updateHintSilent();
 	_interface->setAISuspended(_script->isAISuspended());
 	_interface->update(*_script, _mouse, getPreference(kPrefClosedCaptioning), hiddenBar, getPreference(kPrefRolloverText));
 	// Roll Into and Roll Out Of for the icons and layout items under the

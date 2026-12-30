@@ -181,6 +181,7 @@ void XFilesEngine::stepSaveLoad(const Common::String &step) {
 void XFilesEngine::stepAIClick() {
 	// Engine only: a click on the AI icon (a glowing one goes to its view, else the next hint)
 	debugC(1, kDebugScript, "-- click: AI icon (step)");
+	_script->updateHintSilent();
 	if (_script->isAISuspended()) {
 		debugC(1, kDebugScript, "   suspended: no hit");
 		return;

@@ -126,7 +126,11 @@ Interface::Graphic::~Graphic() {
 bool Interface::Graphic::loadFrames(const VCData &data, const DiscFiles &files, uint32 assetId, const Graphics::PixelFormat &format) {
 	Common::Array<PictureAsset *> frames;
 	Common::Array<uint32> durations;
-	if (!_picture || !loadPictureFrames(data, files, assetId, format, frames, durations))
+	// An asset of one entry is not decoded again
+	VCAsset asset;
+	if (!_picture || !data.getAsset(assetId, asset) || asset.files.empty() || asset.files[0].end <= asset.files[0].start)
+		return false;
+	if (!loadPictureFrames(data, files, assetId, format, frames, durations))
 		return false;
 	if (frames.size() < 2) {
 		for (uint i = 0; i < frames.size(); i++)
@@ -626,7 +630,11 @@ void Interface::syncItems(const Script &script) {
 				item.layer = data.layer & 0xff; // only the low byte is the drawing layer
 				item.rect = toRect(data.rect);
 				// The picture is the first enabled asset of the list (0x41fe60)
-				item.graphic = loadAsset(script.firstEnabled(data.assets));
+				const uint32 asset = script.firstEnabled(data.assets);
+				item.graphic = loadAsset(asset);
+				// A .pff of several entries loops with the archive's durations (0x40b6c0 case 2)
+				if (item.graphic && item.graphic->loadFrames(_data, _files, asset, _format))
+					item.graphic->play(true);
 				item.hasText = false;
 			}
 			item.layoutIndex = i;

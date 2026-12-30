@@ -514,11 +514,14 @@ XFilesEngine::ViewHit XFilesEngine::hitView(const Common::Point &pos, bool skipC
 }
 
 void XFilesEngine::updateCursor() {
+	// The red sight of a gun hit is a flash that the click's own refresh ends (see showCursorAnimation): it
+	// stays for this one call, and the next one picks the cursor as usual
+	if (_firingCursor) {
+		_firingCursor = 0;
+		return;
+	}
 	// An object shows its VCCursor while the mouse is over it (vtable slot
 	// +0x68, called on Roll Into and Roll Out Of); 0 is the default cursor
-	// The firing cursor stays until the hit view is gone (the next view, see showCursorAnimation)
-	if (_firingCursor && _script->getView() != _firingView)
-		_firingCursor = 0;
 	// Over AlienBlast's white no view or nav is live (AlienBlast 0x4b6220 cancels the queued activations), so the
 	// refresh (kind 16, 0x4468d0) finds nothing and shows the default cursor (observed in the original, B-284)
 	uint32 cursor = _whiteHold ? (takesCorner(_mouse) ? Cursors::kXCursorId : 0) : getCursorAt(_mouse);
@@ -540,15 +543,14 @@ void XFilesEngine::reshowAIIcon() {
 }
 
 void XFilesEngine::showCursorAnimation(uint32 id) {
-	// HotSpot_ClickAction (0x4b4a20) activates the VCCursor (slot +0x70): it is the cursor until an object under the
-	// mouse shows one, in practice after the hit view is replaced
+	// HotSpot_ClickAction (0x4b4a20) activates the VCCursor (slot +0x70) and redraws the screen at once; the click's
+	// own refresh (Event_MouseClick 0x4412e0) replaces it with the normal cursor before the clip starts
 	_firingCursor = id;
-	_firingView = _script->getView();
+	_cursors->show(id);
+	_cursors->update(getPreference(kPrefTranslucency));
 }
 
 uint32 XFilesEngine::getCursorAt(const Common::Point &pos) const {
-	if (_firingCursor)
-		return _firingCursor;
 	// An idea icon being dragged is the pointer: no character's lips over it
 	if (_dragIdea && _dragMoved)
 		return 0;

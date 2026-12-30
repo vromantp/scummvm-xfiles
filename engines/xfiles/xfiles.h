@@ -403,8 +403,7 @@ private:
 	HotFile _viewHot;         ///< The held view's .HOT entries while a clip has _hot
 	Movie *_viewHotMovie = nullptr;
 	bool _wasModal = false;   ///< A layout had the input at the last frame (its closing resumes the AI icon, 0x509520)
-	uint32 _firingCursor = 0; ///< The VCCursor a gun hit shows (73520, the red sight), 0 for none
-	uint32 _firingView = 0;   ///< The view that was current at the hit
+	uint32 _firingCursor = 0; ///< The VCCursor a gun hit flashes (73520, the red sight) until the next cursor refresh, 0 for none
 	/** The second click of a double-click: Mouse Double-Click instead of Mouse Click. */
 	void handleDoubleClick(const Interface::Hit &hit);
 	void handleRightClick(const Common::Point &pos);

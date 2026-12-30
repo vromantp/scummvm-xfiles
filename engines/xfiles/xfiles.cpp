@@ -1232,7 +1232,6 @@ bool XFilesEngine::teardownGame() {
 	_hover.id = 0;
 	_wasModal = false;
 	_firingCursor = 0;
-	_firingView = 0;
 	_bandTintOn = false;
 	_bandTintTool = 0;
 	_movieCursor = false;

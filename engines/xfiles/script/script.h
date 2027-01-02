@@ -759,6 +759,8 @@ public:
 	void setItemText(uint32 item, const Common::U32String &text, int size, bool bold, uint32 color, TextAlign align,
 					 bool shadow, int wrapWidth, int face = kFaceMono);
 	void showLayout(uint32 layoutId);
+	/** scGameLanguage = the text asset (SetLanguage, 0x48b680), false if it has no text. */
+	bool setLanguage(uint32 textId, uint32 variableId);
 	/** iUberParanoia += n (0x4bf500). */
 	void addUberParanoia(int32 n);
 	/** What an Enable action does to its target (an asset, item, icon...), for code that enables one itself (0x4083d0). */

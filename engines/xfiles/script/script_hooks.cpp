@@ -352,18 +352,10 @@ struct Script::InterfaceHooks {
 	}
 
 	static bool hookSetLanguage(Script &s, const HookCall &c) {
-		// (text, var): 0x48b680 reads the text asset (0x45f690: a file asset's file first) and writes it
-		// into the string variable only if it differs (0x41bcb0)
+		// (text, var)
 		if (!c.has(2))
 			return false;
-		Common::U32String text;
-		if (!s.readTextFile(c.args[0], text) && !s.getTextAsset(c.args[0], text))
-			return false;
-		Common::String value = text.encode(Common::kWindows1252);
-		uint32 variable = c.action.args[1].value;
-		if (s.getString(variable) != value)
-			s.setString(variable, value);
-		return true;
+		return s.setLanguage(c.args[0], c.action.args[1].value);
 	}
 
 	static bool hookRelocateIFace(Script &s, const HookCall &c) {
@@ -516,6 +508,18 @@ struct Script::InterfaceHooks {
 		return true;
 	}
 };
+
+bool Script::setLanguage(uint32 textId, uint32 variableId) {
+	// 0x48b680 reads the text asset (0x45f690: a file asset's file first) and writes it into the string variable
+	// only if it differs (0x41bcb0)
+	Common::U32String text;
+	if (!readTextFile(textId, text) && !getTextAsset(textId, text))
+		return false;
+	Common::String value = text.encode(Common::kWindows1252);
+	if (getString(variableId) != value)
+		setString(variableId, value);
+	return true;
+}
 
 void Script::addInterfaceHooks() {
 	HookTable<Script> &t = _hookTable;

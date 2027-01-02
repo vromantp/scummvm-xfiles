@@ -475,6 +475,9 @@ void XFilesEngine::runMenuLayout(uint32 layout) {
 	closeMenu();
 	createScript();
 	_script->loadPreferences(); // Prefs hooks need the registered variables
+	// The newer exe sets scGameLanguage before the title; the Options layouts read it
+	if (_script->computer().countersInVariables())
+		_script->setLanguage(69098, 3997);
 	_menuReopen = false;
 	_menuLayout = true;
 	_script->displayLayout(layout);

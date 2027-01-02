@@ -28,8 +28,10 @@ namespace XFiles {
 // The text of interface items: the layout of the exe's 0x4be2c0 (Courier New or Arial, wrapped, a line per
 // newline) for the phone, the PDA and the computers, and the reading of text assets and text files
 
-/** Pixels from line to line (font.metrics of pda-usage-run1: 11 gives 14 (0x481160), 12 gives 15,
- * 14 gives 17; the phone's 15 gives 17). */
+/**
+ * Pixels from line to line: 12 gives 15 and 14 gives 17 (font.metrics of pda-usage-run1; the phone's 15 gives 17),
+ * 11 (0x481160) gives 14, measured with GDI as no run has that size (docs/subsystems/pda.md).
+ */
 static int lineHeightOf(int size, int face) {
 	if (face == Script::kFaceHand)
 		return 22; // ZonkersHand 14: GDI height 22

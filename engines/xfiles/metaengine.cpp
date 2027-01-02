@@ -106,6 +106,34 @@ Common::KeymapArray XFilesMetaEngine::initKeymaps(const char *target) const {
 	act->addDefaultInputMapping("JOY_Y");
 	keymap->addAction(act);
 
+	act = new Action(kStandardActionMoveLeft, _("Turn left"));
+	act->setCustomEngineActionEvent(XFiles::kActionLeft);
+	act->allowKbdRepeats();
+	act->addDefaultInputMapping("LEFT");
+	act->addDefaultInputMapping("JOY_LEFT");
+	keymap->addAction(act);
+
+	act = new Action(kStandardActionMoveRight, _("Turn right"));
+	act->setCustomEngineActionEvent(XFiles::kActionRight);
+	act->allowKbdRepeats();
+	act->addDefaultInputMapping("RIGHT");
+	act->addDefaultInputMapping("JOY_RIGHT");
+	keymap->addAction(act);
+
+	act = new Action(kStandardActionMoveUp, _("Go forward"));
+	act->setCustomEngineActionEvent(XFiles::kActionUp);
+	act->allowKbdRepeats();
+	act->addDefaultInputMapping("UP");
+	act->addDefaultInputMapping("JOY_UP");
+	keymap->addAction(act);
+
+	act = new Action(kStandardActionMoveDown, _("Go back"));
+	act->setCustomEngineActionEvent(XFiles::kActionDown);
+	act->allowKbdRepeats();
+	act->addDefaultInputMapping("DOWN");
+	act->addDefaultInputMapping("JOY_DOWN");
+	keymap->addAction(act);
+
 	return Keymap::arrayOf(keymap);
 }
 

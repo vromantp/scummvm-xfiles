@@ -177,6 +177,17 @@ static bool containsPoint(const VCRect &r, const Common::Point &pos) {
 	return pos.x >= r.left && pos.x < r.right && pos.y >= r.top && pos.y < r.bottom;
 }
 
+/** Whether the best object so far stays against the next one (0x50bb70): strictly better only. */
+static bool isArrowTargetBetter(int dir, const VCRect &best, const VCRect &next) {
+	if (dir == 0)
+		return best.left < next.left;
+	if (dir == 1)
+		return best.right > next.right;
+	int distBest = ABS(best.left + (best.right - best.left) / 2 - 320) + ABS(best.top + (best.bottom - best.top) / 2 - 240);
+	int distNext = ABS(next.left + (next.right - next.left) / 2 - 320) + ABS(next.top + (next.bottom - next.top) / 2 - 240);
+	return distBest < distNext;
+}
+
 Interface::Hit XFilesEngine::hitInterface(const Common::Point &pos) const {
 	// The items of a layout set as view come after a playing video or shown still in the exe's hit order
 	Interface::Hit hit = _interface->hitTest(pos, _movieCursor && movieRect().contains(pos));
@@ -318,6 +329,68 @@ void XFilesEngine::handleWheel(const Common::Point &pos, int notches) {
 		}
 		if (!_script->wheelScroll(pos, down))
 			break;
+	}
+}
+
+void XFilesEngine::handleArrow(int dir) {
+	// 0x457da0, docs/exe/view-transitions.md "Arrow keys"
+	const uint32 kNavBeep = 62422;
+	if (!_script->getVideoQueue().empty() || !_script->isViewActive())
+		return;
+	uint32 best = 0;
+	bool bestIsNav = false;
+	if (_script->heldToolType() != 1) {
+		// One shown layout may be the Letter, a cabinet or the bulletin board; with two, all three tests are true
+		if (_interface->showsLayoutOtherThan(57082) && _interface->showsLayoutOtherThan(58553) &&
+			_interface->showsLayoutOtherThan(72504))
+			return;
+		VCView view;
+		if (!_data->getView(_script->getView(), view))
+			return;
+		const uint32 cursor = 284 + dir;
+		VCRect bestRect = {0, 0, 0, 0};
+		// Explorables first; navs only when no explorable fits
+		for (int pass = 0; pass < 2 && !best; pass++) {
+			Common::Array<uint32> ids;
+			_data->getMembers(pass ? view.navs : view.explorables, ids);
+			for (uint i = 0; i < ids.size(); i++) {
+				VCRect rect;
+				uint32 objectCursor;
+				if (!_script->isEnabled(ids[i]))
+					continue;
+				if (pass) {
+					VCNav nav;
+					VCHotSpot hotSpot;
+					if (!_data->getNav(ids[i], nav) || !_data->getHotSpot(nav.hotSpot, hotSpot))
+						continue;
+					rect = hotSpot.rect;
+					objectCursor = hotSpot.cursor;
+				} else {
+					VCExplorable e;
+					if (!_data->getExplorable(ids[i], e))
+						continue;
+					rect = e.rect;
+					objectCursor = e.cursor;
+				}
+				// On equal values the later object wins
+				if (objectCursor != cursor || (best && isArrowTargetBetter(dir, bestRect, rect)))
+					continue;
+				best = ids[i];
+				bestRect = rect;
+				bestIsNav = pass == 1;
+			}
+		}
+	}
+	if (!best) {
+		debugC(1, kDebugScript, "-- arrow:%d (beep)", dir);
+		_sound.play(kNavBeep, kModeStop, false, 0, 0, false);
+		_sound.play(kNavBeep, kModePlayOnce, false, 0, 0, false);
+	} else if (bestIsNav) {
+		_script->setClickPoint(_mouse);
+		_script->step(Common::String::format("nav:%u", best));
+	} else {
+		debugC(1, kDebugScript, "-- click:%u (arrow, explorable)", best);
+		_script->click(best);
 	}
 }
 

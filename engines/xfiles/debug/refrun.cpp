@@ -294,6 +294,11 @@ void XFilesEngine::runSteps() {
 			escapeKey();
 			return;
 		}
+		if (step.hasPrefix("arrow:")) {
+			// Engine only: an arrow key, 0 left, 1 right, 2 up, 3 down
+			handleArrow(step.lastChar() - '0');
+			return;
+		}
 		if (step == "pausegame") {
 			// Engine only: Alt+P
 			setScenePause(!_scenePaused);

@@ -67,7 +67,11 @@ struct AgentTarget;
 enum XFilesAction : Common::CustomEventType {
 	kActionNone,
 	kActionEscape,
-	kActionHint
+	kActionHint,
+	kActionLeft,
+	kActionRight,
+	kActionUp,
+	kActionDown
 };
 
 class Movie;
@@ -177,6 +181,7 @@ private:
 		bool endPause; ///< A key, a click or Escape ends the Pause Game
 	int wheel;            ///< Wheel notches this frame: up negative, down positive (B-357)
 	Common::Point wheelPos;
+	int arrow; ///< An arrow key: 0 left, 1 right, 2 up, 3 down; -1 none
 	};
 
 	/** The main menu's entries, in order from the top. */
@@ -362,6 +367,8 @@ private:
 	void handleClick(const Common::Point &pos);
 	/** Mouse wheel notches (up negative): the dialog box's topics, a scroll text, the inbox, the address book, the photos. */
 	void handleWheel(const Common::Point &pos, int notches);
+	/** An arrow key (0 left, 1 right, 2 up, 3 down): the view's object with that cursor, or the nav beep. */
+	void handleArrow(int dir);
 	/** The hint box (option xfiles_hints): what to do next, from features/hints.cpp. It writes nothing to the game. */
 	void showHint();
 	/** handleClick with the dialog box open: a topic, a click inside, outside or on an icon. true: the click is used up. */

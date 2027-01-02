@@ -363,6 +363,7 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 	input.pauseKey = false;
 	input.endPause = false;
 	input.wheel = 0;
+	input.arrow = -1;
 	Common::Event event;
 	while (g_system->getEventManager()->pollEvent(event)) {
 		// The widescreen canvas has black sides: canvas x to screen x (clamped to the 640 columns)
@@ -412,6 +413,12 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 			} else {
 				input.hint = true;
 			}
+		} else if (event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && event.customType >= kActionLeft &&
+				   event.customType <= kActionDown && !isScripted()) {
+			if (_scenePaused)
+				input.endPause = true;
+			else
+				input.arrow = event.customType - kActionLeft;
 		} else if (event.type == Common::EVENT_KEYDOWN && _script && !isScripted()) {
 			if ((event.kbd.flags & Common::KBD_ALT) && event.kbd.keycode == Common::KEYCODE_p) {
 				input.pauseKey = true;
@@ -1046,6 +1053,8 @@ void XFilesEngine::runViewFrame(Input input, bool still) {
 		endPress(); // also when the white hold dropped the up
 	if (input.wheel)
 		handleWheel(input.wheelPos, input.wheel);
+	if (input.arrow >= 0 && !_whiteHold && !_menuOpen)
+		handleArrow(input.arrow);
 	// A clip queued but not open yet starts in the next frame and takes the cursor then (after a still, a click)
 	if (_script->getVideoQueue().empty() || _video->isOpen())
 		updateCursor();

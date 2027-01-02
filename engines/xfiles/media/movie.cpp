@@ -58,29 +58,28 @@ Movie::~Movie() {
 
 bool Movie::open(const DiscFiles &files, const VCAsset &asset) {
 	close();
-	for (uint i = 0; i < asset.files.size(); i++) {
-		const VCMediaFile &f = asset.files[i];
-		Common::SeekableReadStream *stream = files.openFile(f.disc, f.file);
-		if (!stream)
-			continue;
-		_decoder = new Video::QuickTimeDecoder();
-		_decoder->setSoundType(getSoundType(f.file));
-		_decoder->setAudioOnlyBuffer(kSoundBufferMs);
-		if (!_decoder->loadStream(stream)) {
-			warning("Movie: cannot decode %s (asset #%u)", f.file.c_str(), asset.id);
-			delete _decoder;
-			_decoder = nullptr;
-			return false;
-		}
-		_decoder->setOutputPixelFormat(_format);
-		_assetId = asset.id;
-		_startMs = f.start;
-		_endMs = f.end;
-		debugC(2, kDebugFiles, "Movie: #%u is disc %u %s, %u-%u ms", asset.id, f.disc, f.file.c_str(), f.start, f.end);
-		return true;
+	uint index = 0;
+	Common::SeekableReadStream *stream = files.openAsset(asset, index);
+	if (!stream) {
+		warning("Movie: no file of asset #%u found", asset.id);
+		return false;
 	}
-	warning("Movie: no file of asset #%u found", asset.id);
-	return false;
+	const VCMediaFile &f = asset.files[index];
+	_decoder = new Video::QuickTimeDecoder();
+	_decoder->setSoundType(getSoundType(f.file));
+	_decoder->setAudioOnlyBuffer(kSoundBufferMs);
+	if (!_decoder->loadStream(stream)) {
+		warning("Movie: cannot decode %s (asset #%u)", f.file.c_str(), asset.id);
+		delete _decoder;
+		_decoder = nullptr;
+		return false;
+	}
+	_decoder->setOutputPixelFormat(_format);
+	_assetId = asset.id;
+	_startMs = f.start;
+	_endMs = f.end;
+	debugC(2, kDebugFiles, "Movie: #%u is disc %u %s, %u-%u ms", asset.id, f.disc, f.file.c_str(), f.start, f.end);
+	return true;
 }
 
 void Movie::close() {

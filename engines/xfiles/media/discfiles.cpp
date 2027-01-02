@@ -31,7 +31,7 @@ namespace XFiles {
 // Media files sit at most one directory deep on each disc (XV/19812.XMV)
 static const int kDiscDepth = 2;
 
-DiscFiles::DiscFiles() : _root(nullptr), _miniInst(nullptr), _medInst(nullptr) {
+DiscFiles::DiscFiles() : _root(nullptr), _miniInst(nullptr), _medInst(nullptr), _currentDisc(1) {
 	for (uint i = 0; i < kDiscCount; i++)
 		_discs[i] = nullptr;
 }
@@ -136,6 +136,24 @@ Common::SeekableReadStream *DiscFiles::openFile(uint disc, const Common::String 
 	Common::Path path(name, ':');
 	const Common::FSDirectory *dir = findDirectory(disc, path);
 	return dir ? dir->createReadStreamForMember(path) : nullptr;
+}
+
+Common::SeekableReadStream *DiscFiles::openAsset(const VCAsset &asset, uint &index) const {
+	// Disc 8, then the current disc, then the rest in list order
+	for (int pass = 0; pass < 3; pass++) {
+		for (uint i = 0; i < asset.files.size(); i++) {
+			const VCMediaFile &f = asset.files[i];
+			const int rank = f.disc == 8 ? 0 : (f.disc == _currentDisc ? 1 : 2);
+			if (rank != pass)
+				continue;
+			Common::SeekableReadStream *stream = openFile(f.disc, f.file);
+			if (stream) {
+				index = i;
+				return stream;
+			}
+		}
+	}
+	return nullptr;
 }
 
 } // End of namespace XFiles

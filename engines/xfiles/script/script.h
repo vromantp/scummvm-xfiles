@@ -137,6 +137,8 @@ public:
 	virtual void checkpoint() {}
 	/** A travel needs this disc (0x492a20), right after checkpoint(). false: it is cancelled and must not run. */
 	virtual bool discReady(uint disc) { return true; }
+	/** The disc in use changed, by a travel or a restore: media is looked up on it from now on. */
+	virtual void discChanged(uint disc) {}
 	/** The firing cursor after a gun click on a .HOT hotspot (0x4b4a20): an animated cursor asset. */
 	virtual void showCursorAnimation(uint32 id) {}
 	/** A travel (0x493090) shows the AI icon again if there is one: its show handler re-applies the glow from the level. */

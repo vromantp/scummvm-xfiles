@@ -474,6 +474,16 @@ bool VCData::decodeMediaBlob(const byte *blob, uint32 size, byte flags, VCAsset 
 		file.end = r.readNumber();
 		asset.files.push_back(file);
 	}
+	if (r._ok && asset.hasRange) {
+		// 0x505a10: an .xmv plays the asset's own range, not the file entry's (docs: formats/vc-assets.md)
+		for (uint i = 0; i < asset.files.size(); i++) {
+			VCMediaFile &f = asset.files[i];
+			if (f.file.hasSuffixIgnoreCase(".xmv")) {
+				f.start = asset.rangeIn;
+				f.end = asset.rangeOut;
+			}
+		}
+	}
 	return r._ok;
 }
 

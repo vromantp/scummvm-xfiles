@@ -56,6 +56,8 @@ void Script::restore(const VCSave &save) {
 	// The travel gets the save's disc (+42) the way SwapDisc's does
 	if (save.disc >= 1)
 		_disc = save.disc;
+	if (_hooks)
+		_hooks->discChanged(_disc);
 	// A save's history is a set (an older engine save may repeat a topic:
 	// each repeat still counts)
 	_history.clear();

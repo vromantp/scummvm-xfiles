@@ -65,6 +65,8 @@ void Script::travel() {
 		if (_hooks && !_hooks->discReady(_travel.disc))
 			return;
 		_disc = _travel.disc;
+		if (_hooks)
+			_hooks->discChanged(_disc);
 	}
 	// 0x5068b0, 0x493090: the emotion and action icons are deactivated first (0x44d850; clears their enable
 	// flags, idea icons keep theirs), then all four old objects, whatever the new path shares, then the new

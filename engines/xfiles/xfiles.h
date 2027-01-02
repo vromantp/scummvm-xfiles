@@ -125,6 +125,7 @@ public:
 	void playShutter(uint32 id) override;
 	void checkpoint() override { commitCheckpoint(); }
 	bool discReady(uint disc) override;
+	void discChanged(uint disc) override { _discFiles.setCurrentDisc(disc); }
 	void showCursorAnimation(uint32 id) override;
 	void reshowAIIcon() override;
 	uint32 getPhotoTime() const override;

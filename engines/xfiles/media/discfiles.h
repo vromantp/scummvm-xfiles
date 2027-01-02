@@ -26,6 +26,8 @@
 #include "common/path.h"
 #include "common/str.h"
 
+#include "xfiles/script/vcdata.h"
+
 namespace XFiles {
 
 /**
@@ -79,6 +81,17 @@ public:
 	/** Open a file located with findFile(); nullptr if it is missing. */
 	Common::SeekableReadStream *openFile(uint disc, const Common::String &name) const;
 
+	/** The CD the game is on (1 - 7), which openAsset() prefers. init() leaves it alone. */
+	void setCurrentDisc(uint disc) { _currentDisc = disc; }
+
+	/**
+	 * Open one of an asset's file entries, chosen as the original does on an
+	 * install with the larger options (0x461f50): the disc 8 entry, else the
+	 * current CD's. Any other entry that opens is the engine's own fallback,
+	 * for a partial copy. Sets index to the entry; nullptr if none opens.
+	 */
+	Common::SeekableReadStream *openAsset(const VCAsset &asset, uint &index) const;
+
 private:
 	const Common::FSDirectory *findDirectory(uint disc, const Common::Path &path) const;
 	const Common::FSDirectory *installDirectory(uint disc) const;
@@ -88,6 +101,7 @@ private:
 	Common::FSDirectory *_discs[kDiscCount];
 	Common::FSDirectory *_miniInst; ///< cd1/MININST, disc 0 after the game directory
 	Common::FSDirectory *_medInst;  ///< cd1/MEDINST, disc 8 after the game directory
+	uint _currentDisc;
 };
 
 } // End of namespace XFiles

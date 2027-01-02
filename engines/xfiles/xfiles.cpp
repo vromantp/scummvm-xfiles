@@ -759,6 +759,7 @@ void XFilesEngine::createScript() {
 	_script = new Script(*_data);
 	_preferences.setScript(_script);
 	_script->setHooks(this);
+	discChanged(_script->getDisc()); // a new Script is on disc 1 again
 	_script->setOncePerProcess(&_onceFlags);
 	_sound.attach(_data, _script);
 	_script->setTexts(_texts);

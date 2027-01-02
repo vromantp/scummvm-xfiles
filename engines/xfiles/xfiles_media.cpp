@@ -164,9 +164,13 @@ void XFilesEngine::playShutter(uint32 id) {
 	_sound.playTone(id);
 }
 
-void XFilesEngine::playGunShot(uint32 id, uint32 remark) {
-	// A bare movie of the gun's asset, restarted by the next click (0x4cb63c stop, 0x4cb649 start); a remark follows its end
-	_sound.playTone(id, remark);
+bool XFilesEngine::playGunShot(uint32 id, uint32 followUp) {
+	// A bare movie of the gun's asset, restarted by the next shot (0x4cb63c stop, 0x4cb649 start); what follows it
+	// waits for its end. The fast-forward plays nothing
+	if (!_fastForward.empty())
+		return false;
+	_sound.playTone(id, followUp);
+	return _sound.hasFollowUp();
 }
 
 uint32 XFilesEngine::getPhotoTime() const {

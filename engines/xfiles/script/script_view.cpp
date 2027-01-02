@@ -258,8 +258,9 @@ void Script::hotClick(uint32 kind) {
 			log("  (no gun in hand)");
 		return;
 	}
-	// The held item's animation before 16, 21, 26-28 and 3 (0x4cb440: it plays once to its end, blocking) is not
-	// ported (B-031): the fork has no gun animation to run
+	// The shot before 3, 16, 21 and 26-28 (0x4cb440(held, 1)): restarted, and the action follows at once
+	if (animation && _hooks)
+		_hooks->playGunShot(kGunShot, 0);
 	// One event: a travel the click's actions set waits for the rest of the click (S2#6)
 	EventScope scope(*this);
 	hotAction(action);

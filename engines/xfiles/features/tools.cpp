@@ -341,7 +341,7 @@ struct Script::ToolHooks {
 		if (!c.has(1))
 			return false;
 		// 0x4e1b30: the item goes into the variable if it is not in hand; then, unless the view has a view change of the
-		// binoculars' own (not ported), a character reacts
+		// binoculars' own (binocularsView below), a character reacts
 		if (s._tool.variable && s.getVariable(s._tool.variable) != c.args[0]) {
 			int32 prior = s.getVariable(s._tool.variable);
 			s.deactivateHeldTool(); // another tool in hand is put away first (0x4e2060)

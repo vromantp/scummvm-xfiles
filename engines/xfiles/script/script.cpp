@@ -140,7 +140,6 @@ void Script::playPhoneTone(uint32 id) {
 void Script::gunClick() {
 	// 0x4cb520: the location picks a remark (docs/exe/tool-objects.md "The gun's own click"); the warehouse ones
 	// need iCurrNode 12, or 11 with cViewState 'd'
-	const uint32 kGunShot = 34743;
 	uint32 remark = 0;
 	switch (_pos.location) {
 	case 303:
@@ -983,14 +982,16 @@ void Script::click(uint32 id, const Common::Point *at) {
 			(clicked.rect.top + clicked.rect.bottom) / 2);
 	fire(id, kEventMouseClick);
 	// A character view with an item in hand that no trigger took (0x436080): the slot's clip plays as a sound, with
-	// no trigger; none (slot 10 or empty) opens the box as with nothing in hand. With the gun the exe first plays
-	// the held item's animation once (blocking; not ported)
+	// no trigger; none (slot 10 or empty) opens the box as with nothing in hand. With the gun the shot plays to
+	// its end first (0x4cb440(held, 0)): the clip follows it. Where nothing plays the shot, the clip starts at once
 	_dlg.clickOpensBox = !isHolding();
 	if (clickClass == kClassCharView && isHolding() && !isTestedOnClick(id, _tool.variable)) {
-		if (uint32 asset = getHeldReaction(id))
-			playStock(asset);
-		else
+		if (uint32 asset = getHeldReaction(id)) {
+			if (!isGunHeld() || !_hooks || !_hooks->playGunShot(kGunShot, isEnabled(asset) ? asset : 0))
+				playStock(asset);
+		} else {
 			_dlg.clickOpensBox = true;
+		}
 	}
 	// A click on an emotion or action icon removes all of them (0x49bfe0, 0x4c0660); each one's deactivation
 	// (0x485020, 0x4c0610) also clears its enable flag (0x40f050)

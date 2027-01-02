@@ -115,7 +115,7 @@ public:
 	// ScriptHooks
 	bool callFunction(const HookCall &call) override;
 	void playAsset(uint32 id, byte mode, bool positional, int16 x, int16 y) override;
-	void playGunShot(uint32 id, uint32 remark) override;
+	bool playGunShot(uint32 id, uint32 followUp) override;
 	void restoreSound(uint32 id, bool loop, uint32 startMs) override;
 	void playPhoneTone(uint32 id) override;
 	void playShutter(uint32 id) override;

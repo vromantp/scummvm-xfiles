@@ -585,7 +585,7 @@ struct Script::StateHooks {
 				s._flashlight[2] = 2;
 		}
 		// FLight_SetProps (0x4d7d20) also re-selects the held item when it is the flashlight, so the held light
-		// takes the new look. That belongs to the flashlight tool mode, which is not ported
+		// takes the new look. Here drawFlashlight reads the props each time it draws
 		return true;
 	}
 

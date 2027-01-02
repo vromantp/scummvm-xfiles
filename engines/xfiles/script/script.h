@@ -84,6 +84,9 @@ enum Preference {
 	kPrefCount = 24
 };
 
+/** The gun's asset (RegGunAss): the shot, a movie of its own with sound only. */
+static const uint32 kGunShot = 34743;
+
 /** Mode of an asset action (and of ScriptHooks::playAsset). */
 enum AssetMode {
 	kModePreload = 0,
@@ -122,10 +125,11 @@ public:
 	 */
 	virtual void playShutter(uint32 id) {}
 	/**
-	 * The gun's own click (0x4cb520): the shot (34743) plays as a movie of its own from its beginning, restarted by
-	 * the next click; with a remark (nonzero) the remark plays as a sound once the shot has ended.
+	 * The shot (0x4cb440, 0x4cb520): it plays as a movie of its own from its beginning, restarted by the next one.
+	 * followUp (the miss's remark, a character's reaction clip; 0 for none) is to play once the shot has ended.
+	 * Returns whether the engine will play it; false: the caller plays it at once, where it wants it at all.
 	 */
-	virtual void playGunShot(uint32 id, uint32 remark) {}
+	virtual bool playGunShot(uint32 id, uint32 followUp) { return false; }
 	/**
 	 * A SwapDisc travel is about to run (0x5068b0 snapshots the game first): the checkpoint "Try again" restarts
 	 * from (B-176).
@@ -601,7 +605,7 @@ public:
 	bool isGunHeld() const { return _tool.gunValue && isHolding() && getVariable(_tool.variable) == (int32)_tool.gunValue; }
 	/** The gun in hand and a click no object took (0x4cb520): the shot, and in some locations a remark after it. */
 	void gunClick();
-	/** A sound that follows a movie of its own (the gun's remark): played as a Do Asset action would. */
+	/** What follows a movie of its own (the gun's remark or reaction clip): played as a Do Asset action would. */
 	void playFollowUp(uint32 id) { playAsset(id, kModePlayOnce, nullptr); }
 	/** The AI icon glows (flag 0x6b2aa8, apart from the level). */
 	bool isHintGlowing() const { return _ai.glowOn; }

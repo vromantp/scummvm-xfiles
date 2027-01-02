@@ -70,6 +70,8 @@ public:
 	void drawClips(Graphics::Surface &dst, bool placed) const;
 	/** A clip PlayAssetAt placed is playing (a save refuses it). */
 	bool hasClips() const { return !_clips.empty(); }
+	/** A tone plays with something still to follow it (the exe blocks there; a save refuses it). */
+	bool hasFollowUp() const { return _toneFollowUp != 0; }
 	/** Freeze or resume every sound and clip. */
 	void pause(bool pause);
 	/** Appends the save's triples (sound, 1, position in ms) for the playing sounds in start order. */
@@ -113,7 +115,7 @@ private:
 	Script *_script;
 	Common::HashMap<uint32, Sound> _sounds;
 	Common::HashMap<uint32, Clip> _clips;
-	uint32 _toneFollowUp;              ///< A sound that starts when the tone has ended (the gun's remark), or 0
+	uint32 _toneFollowUp;              ///< Played when the tone has ended (the gun's remark or reaction clip), or 0
 	Movie *_tone;                      ///< The phone key tone playing (a movie of its own in the exe), or nullptr
 	Common::Array<uint32> _soundOrder; ///< The playing sounds in the order they started (a save lists them so)
 	uint32 _soundView;                 ///< The view the 3D sounds were placed for

@@ -768,8 +768,8 @@ void ComputerHooks::pwbkOK(uint32 variableId) {
 }
 
 void ComputerHooks::photoRebuild() {
-	// 0x4e39f0: a thumbnail for each downloaded photo from the scroll offset on, at most 20. Pictures are not drawn,
-	// so only the photos they stand for are kept
+	// 0x4e39f0: a thumbnail for each downloaded photo from the scroll offset on, at most 20. Only the photos they
+	// stand for are kept here; XFilesEngine::drawPhotos draws the pictures
 	_photoThumbs.clear();
 	uint skip = _photoOffset;
 	const Common::Array<VCPhoto> &photos = _script.photos();
@@ -838,7 +838,7 @@ void ComputerHooks::photoDownload() {
 }
 
 void ComputerHooks::photoEnlarge(int slot) {
-	// 0x4e33e0: only for a thumbnail that exists; the picture itself is not drawn
+	// 0x4e33e0: only for a thumbnail that exists (XFilesEngine::drawPhotos draws the picture)
 	if (slot < 0 || slot >= (int)_photoThumbs.size() || (uint)slot >= _photosDownloaded - _photoOffset)
 		return;
 	_photoEnlarged = _photoThumbs[slot];

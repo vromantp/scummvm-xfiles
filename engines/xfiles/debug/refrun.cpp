@@ -194,9 +194,9 @@ void XFilesEngine::stepAIClick() {
 
 void XFilesEngine::runSteps() {
 	// xfref.dll holds input commands while a shot is pending (not while
-	// it waits for a video)
+	// it waits for a video). What follows a gun shot is waited for, as the exe blocks until it starts
 	const Common::Array<uint32> &queue = _script->getVideoQueue();
-	if (!isScripted() || (_shotDue && queue.empty()) || _waitTimer >= 0)
+	if (!isScripted() || (_shotDue && queue.empty()) || _waitTimer >= 0 || _sound.hasFollowUp())
 		return;
 	// A trailing delay step waits out its time before the end-of-steps quit
 	if (_nextStep >= _steps.size() && _delayUntil) {

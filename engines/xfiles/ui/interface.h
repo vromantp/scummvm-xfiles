@@ -71,7 +71,7 @@ public:
 		kHitEvidence,    ///< VCEvidenceIcon in the open evidence kit
 		kHitEvidenceRow, ///< VCEvidenceIcon of the evidence row (group 0)
 		kHitItem,        ///< VCInterfaceItem of a shown layout
-		kHitAIIcon,      ///< The AI icon (its click is not ported, B-118)
+		kHitAIIcon,      ///< The AI icon (Script::clickAIIcon, clickAIHint)
 		kHitIdea         ///< VCIdeaIcon of the open dialog box
 	};
 

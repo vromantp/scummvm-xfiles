@@ -1018,8 +1018,9 @@ private:
 	/**
 	 * Stop the shown videos: the queued videos and the picture clips (sound objects whose asset has a frame
 	 * player, 0x4b4170). With dropQueued the sounds the videos held back (queued, not yet active) are dropped first.
+	 * With fireEvent their Object Deactivation runs (0x4b3fb0, .HOT click action 26); without it the stop is silent.
 	 */
-	void stopShownVideos(bool dropQueued);
+	void stopShownVideos(bool dropQueued, bool fireEvent = false);
 	void setNavTransition(const VCNav &nav);
 	void enter(uint32 node, uint32 location, uint32 viewPoint, uint32 view, bool deactivateAll = false);
 	void travel();

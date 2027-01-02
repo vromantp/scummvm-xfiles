@@ -118,7 +118,7 @@ void Script::stopAllForTravel() {
 	}
 }
 
-void Script::stopShownVideos(bool dropQueued) {
+void Script::stopShownVideos(bool dropQueued, bool fireEvent) {
 	// 0x4b4170: sound objects with a picture get a stop request (sounds without one keep playing). The
 	// engine's shown ones are the queued videos and the clips; they end as at a Stop action
 	if (dropQueued)
@@ -136,14 +136,21 @@ void Script::stopShownVideos(bool dropQueued) {
 	// A dropped video's stop still waiting must not stop a later play of its asset
 	for (uint i = 0; i < videos.size(); i++)
 		forgetStop(videos[i]);
-	// The stop request is silent (0x4a9680 -> 0x504c90 marks the asset object, +0x174): no Object Deactivation
+	// The stop request of 0x4b4170 is silent (0x4a9680 -> 0x504c90 marks the asset object, +0x174); the
+	// deactivation of 0x4b3fb0 is not
 	for (uint i = 0; i < clips.size(); i++)
-		endClip(clips[i], "stopped", false);
+		endClip(clips[i], "stopped", fireEvent);
 	for (uint i = 0; i < videos.size(); i++) {
 		log(Common::String::format("  << video #%u stopped", videos[i]));
-		if (!plays[i].viewLoop)
-			deactivateAsset(videos[i], false);
+		if (!plays[i].viewLoop) {
+			deactivateAsset(videos[i], fireEvent);
+			if (fireEvent)
+				_ai.soundEndPending = true;
+		}
 	}
+	// The sounds the videos held back start, as at a video's end
+	if (fireEvent && _media.videoQueue.empty())
+		releaseHeldSounds();
 }
 
 void Script::deactivateView() {
@@ -438,6 +445,8 @@ void Script::hotAction(int n) {
 
 	if (act.stopSounds)
 		stopAllForTravel(); // 0x44d850(scene, 27): approximated by the travel sweep of the sounds
+	if (n == 26)
+		stopShownVideos(false, true); // 0x4b3fb0: an ordinary deactivation, after the view's
 	if (n == 27 || n == 28) {
 		// Scene_SuspendAll(scene, 1), after the stop, the fade and the view's deactivation
 		if (_hooks)

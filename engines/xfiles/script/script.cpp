@@ -354,7 +354,13 @@ bool Script::isTestedOnClick(uint32 id, uint32 variable, int event) const {
 			const VCExpression &c = a.condition;
 			bool tested = (c.lhs.kind == kOperandVariable && c.lhs.value == variable) ||
 				(c.rhs.kind == kOperandVariable && c.rhs.value == variable);
-			if (tested && test(c, EventFields(), LocalVariables()))
+			if (!tested)
+				continue;
+			// 0x4d2ee0 compares the operands for equality whatever the condition's operator: "held != X" takes only X
+			// (docs/subsystems/cursors.md, "Takes the held item")
+			VCExpression equal = c;
+			equal.op = kCondEqual;
+			if (test(equal, EventFields(), LocalVariables()))
 				return true;
 		}
 	}

@@ -114,6 +114,8 @@ public:
 private:
 	static Audio::Mixer::SoundType getSoundType(const Common::String &file);
 	void copyFrame(const Graphics::Surface *frame);
+	/** The exe's brightness for the movies of kScaledLumaAssets, on _frame. */
+	void scaleLuma();
 
 	Video::QuickTimeDecoder *_decoder;
 	Graphics::PixelFormat _format;

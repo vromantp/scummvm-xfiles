@@ -66,7 +66,6 @@ static const uint32 kMenuClickAsset = 67518;
 // Main menu entries (MainMenu_OnMouseClick, XFiles.exe): all from x 472 to 638
 // (exclusive); the vertical extent of each, in the order of enum MenuEntry
 static const int kMenuEntriesRight = 638;
-static const int kMenuEntriesDarker = 2; ///< Levels the exe shows the entries movie darker than it decodes
 static const int kMenuEntryRows[][2] = {
 	{78, 114}, {126, 162}, {175, 211}, {225, 261}, {275, 311}, {330, 366}, {385, 421}};
 // The entries movie's help-text segment of each entry (start, end in ms; 0x46ba00), in the same order
@@ -236,26 +235,6 @@ void XFilesEngine::updateMenu() {
 	}
 }
 
-void XFilesEngine::darkenMenuEntries() {
-	// The background of the entries movie (Photo-JPEG) decodes to (2, 2, 2), next to the black of
-	// the Cinepak X. The exe shows the whole movie about 2 levels darker, so its background is black
-	// (measured, docs/subsystems/main-menu.md). At 16 bits 2 is already black.
-	if (_screen.format.bytesPerPixel != 4)
-		return;
-	const Graphics::Surface &frame = _menuEntries->getFrame();
-	const int right = MIN<int>(_screen.w, kMenuEntriesLeft + frame.w);
-	const int bottom = MIN<int>(_screen.h, frame.h);
-	for (int y = 0; y < bottom; y++) {
-		uint32 *pixel = (uint32 *)_screen.getBasePtr(kMenuEntriesLeft, y);
-		for (int x = kMenuEntriesLeft; x < right; x++, pixel++) {
-			byte r, g, b;
-			_screen.format.colorToRGB(*pixel, r, g, b);
-			*pixel = _screen.format.RGBToColor(MAX(r - kMenuEntriesDarker, 0), MAX(g - kMenuEntriesDarker, 0),
-			                                   MAX(b - kMenuEntriesDarker, 0));
-		}
-	}
-}
-
 void XFilesEngine::drawMenu() {
 	_screen.fillRect(Common::Rect(_screen.w, _screen.h), 0);
 	blit(_menuX->getFrame(), 0, 0);
@@ -264,7 +243,6 @@ void XFilesEngine::drawMenu() {
 	blit(_menuLoop->getFrame(), kMenuLoopLeft, kMenuLoopTop);
 	blit(_menuTop->getFrame(), kMenuTopLeft, 0);
 	blit(_menuEntries->getFrame(), kMenuEntriesLeft, 0);
-	darkenMenuEntries();
 	// Hovering Previous takes return.pic off, so its help text shows
 	if (_menuReturn && _menuHelpEnd != kMenuEntryHelpMs[kMenuPrevious][1])
 		_menuReturn->draw(_screen, kMenuEntriesLeft, kMenuReturnTop);

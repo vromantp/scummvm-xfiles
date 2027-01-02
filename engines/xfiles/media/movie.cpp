@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/algorithm.h"
 #include "common/debug.h"
 #include "common/system.h"
 #include "common/textconsole.h"
@@ -33,6 +34,11 @@ namespace XFiles {
 
 // Sound files are decoded this far ahead: a whole song at once stalls the game (the stereo, 72106-72108: over a second)
 static const uint32 kSoundBufferMs = 5000;
+
+// The Photo-JPEG movies with a luma DC quantiser of 2, which the exe shows with the luma scaled by 65/64 about mid
+// grey (measured, docs/subsystems/colour-depth.md); sorted
+static const uint32 kScaledLumaAssets[] = {
+	19666, 27694, 29739, 49587, 61046, 64421, 64422, 64432, 64437, 64657, 64665, 64666, 67749, 67753, 73728};
 
 Audio::Mixer::SoundType Movie::getSoundType(const Common::String &file) {
 	// XFiles.exe gives each file type a sound type (table at 0x65c380) and
@@ -278,12 +284,30 @@ void Movie::copyFrame(const Graphics::Surface *frame) {
 	_frame.free();
 	if (frame->format == _format) {
 		_frame.copyFrom(*frame);
-		return;
+	} else {
+		Graphics::Surface *converted = frame->convertTo(_format, _decoder->getPalette());
+		_frame.copyFrom(*converted);
+		converted->free();
+		delete converted;
 	}
-	Graphics::Surface *converted = frame->convertTo(_format, _decoder->getPalette());
-	_frame.copyFrom(*converted);
-	converted->free();
-	delete converted;
+	scaleLuma();
+}
+
+void Movie::scaleLuma() {
+	if (_frame.format.bytesPerPixel != 4 ||
+		Common::find(kScaledLumaAssets, kScaledLumaAssets + ARRAYSIZE(kScaledLumaAssets), _assetId) ==
+			kScaledLumaAssets + ARRAYSIZE(kScaledLumaAssets))
+		return;
+	for (int y = 0; y < _frame.h; y++) {
+		uint32 *pixel = (uint32 *)_frame.getBasePtr(0, y);
+		for (int x = 0; x < _frame.w; x++, pixel++) {
+			byte r, g, b;
+			_frame.format.colorToRGB(*pixel, r, g, b);
+			// (Y - 128) / 64, rounded, on the luma; the chroma stays, so R, G and B move alike
+			int delta = (((77 * r + 150 * g + 29 * b + 128) >> 8) - 96) >> 6;
+			*pixel = _frame.format.RGBToColor(CLIP(r + delta, 0, 255), CLIP(g + delta, 0, 255), CLIP(b + delta, 0, 255));
+		}
+	}
 }
 
 } // End of namespace XFiles

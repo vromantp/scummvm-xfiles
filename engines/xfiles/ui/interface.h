@@ -262,8 +262,7 @@ private:
 	static void tintChanged(Graphics::Surface &dst, const Graphics::Surface &before, const Common::Rect &area);
 	/** Draw a graphic, then multiply the pixels it changed inside area by the suspend tint (B-007). */
 	static void drawTinted(Graphics::Surface &dst, const Common::Rect &area, const Graphic *graphic, int x, int y);
-	/** The texts of icons under the mouse; ascent: GDI's for the font. */
-	void drawRolloverText(Graphics::Surface &dst, const Common::Array<Icon> &icons, const Graphics::Font *font, int ascent) const;
+	void drawRolloverText(Graphics::Surface &dst, const Common::Array<Icon> &icons) const;
 	static void blit(Graphics::Surface &dst, const Graphics::Surface &src, int x, int y);
 
 	const VCData &_data;
@@ -285,8 +284,7 @@ private:
 	void loadFont();
 
 	bool _smooth;
-	Graphics::Font *_font;                        ///< Rollover texts
-	Graphics::Font *_largeFont;                   ///< Rollover texts of action and emotion icons
+	Graphics::Font *_font;
 	mutable Common::HashMap<uint, Graphics::Font *> _itemFonts;  ///< Text of items per (size, bold)
 	bool _rolloverText;
 	bool _barClosed;

@@ -55,11 +55,11 @@ enum {
 	kKitSpacing = 5,
 	kKitAreaBelow = 2,
 	kKitAreaAbove = 5,
-	// Rollover text (Screen_RolloverText 0x437600): Arial at 9 px em, 12 px for
-	// action and emotion icons, 2 px below the icon, centred on it and kept on
-	// the screen
-	kTextFontSize = 9,
-	kLargeTextFontSize = 12,
+	// Rollover text (Screen_RolloverText 0x437600), 2 px below the icon, centred
+	// on it and kept on the screen. The original uses Arial at 12 px em for action
+	// and emotion icons and 9 px for the others; Liberation Sans is not readable
+	// at 9 px, so all are drawn at 12 px
+	kTextFontSize = 12,
 	kTextGap = 2,
 	kTextMargin = 3
 };
@@ -220,7 +220,7 @@ void Interface::Graphic::draw(Graphics::Surface &dst, int x, int y) const {
 // -- Interface ----------------------------------------------------------------
 
 Interface::Interface(const VCData &data, const DiscFiles &files) : _data(data), _files(files), _aiGlow(false), _kitOpen(false),
-	_evidenceRowShown(false), _inventorySeeded(false), _texts(nullptr), _smooth(true), _font(nullptr), _largeFont(nullptr),
+	_evidenceRowShown(false), _inventorySeeded(false), _texts(nullptr), _smooth(true), _font(nullptr),
 	_rolloverText(false), _barClosed(false), _barOpen(false),
 	_mouseInBar(false), _enteredBar(false), _suspended(false), _held(0) {
 	static const uint32 kClasses[] = { kClassActionIcon, kClassInventory, kClassEmotionIcon };
@@ -245,7 +245,6 @@ Interface::~Interface() {
 	freeIcons(_ideas);
 	freeItems();
 	delete _font;
-	delete _largeFont;
 	for (Common::HashMap<uint, Graphics::Font *>::iterator it = _itemFonts.begin(); it != _itemFonts.end(); ++it)
 		delete it->_value;
 }
@@ -253,7 +252,7 @@ Interface::~Interface() {
 void Interface::init(Common::WinResources *texts) {
 	_texts = texts;
 	loadFont();
-	if (!_font || !_largeFont)
+	if (!_font)
 		warning("Interface: cannot load the rollover text font from fonts.dat");
 }
 
@@ -262,8 +261,6 @@ void Interface::loadFont() {
 	// Arial is not available: Liberation Sans has its metrics
 	Graphics::TTFRenderMode mode = smoothTextMode(_smooth, kGdiArial, kTextFontSize, false);
 	_font = Graphics::loadTTFFontFromArchive("LiberationSans-Regular.ttf", kTextFontSize, Graphics::kTTFSizeModeCharacter, 0, 0, mode);
-	mode = smoothTextMode(_smooth, kGdiArial, kLargeTextFontSize, false);
-	_largeFont = Graphics::loadTTFFontFromArchive("LiberationSans-Regular.ttf", kLargeTextFontSize, Graphics::kTTFSizeModeCharacter, 0, 0, mode);
 #endif
 }
 
@@ -271,10 +268,9 @@ void Interface::setSmooth(bool smooth) {
 	if (smooth == _smooth)
 		return;
 	_smooth = smooth;
-	if (_font || _largeFont) {
+	if (_font) {
 		delete _font;
-		delete _largeFont;
-		_font = _largeFont = nullptr;
+		_font = nullptr;
 		loadFont();
 	}
 	// The item fonts are loaded on use
@@ -970,20 +966,20 @@ void Interface::drawBarPart(Graphics::Surface &dst, int part, bool dim) const {
 			drawIcons(dst, _kit, dim);
 		break;
 	case 7:
-		drawRolloverText(dst, _actions, _largeFont, kLargeTextFontSize);
+		drawRolloverText(dst, _actions);
 		break;
 	case 8:
-		drawRolloverText(dst, _emotions, _largeFont, kLargeTextFontSize);
+		drawRolloverText(dst, _emotions);
 		break;
 	case 9:
-		drawRolloverText(dst, _ideas, _font, kTextFontSize);
+		drawRolloverText(dst, _ideas);
 		break;
 	case 10:
-		drawRolloverText(dst, _evidence, _font, kTextFontSize);
+		drawRolloverText(dst, _evidence);
 		break;
 	case 11:
 		if (_barOpen)
-			drawRolloverText(dst, _inventory, _font, kTextFontSize);
+			drawRolloverText(dst, _inventory);
 		break;
 	}
 }
@@ -1161,19 +1157,23 @@ void Interface::drawItemText(Graphics::Surface &dst, const Item &item) const {
 	}
 }
 
-void Interface::drawRolloverText(Graphics::Surface &dst, const Common::Array<Icon> &icons, const Graphics::Font *font, int ascent) const {
-	if (!_rolloverText || !font || isModal())
+void Interface::drawRolloverText(Graphics::Surface &dst, const Common::Array<Icon> &icons) const {
+	if (!_rolloverText || !_font || isModal())
 		return;
 	for (uint i = 0; i < icons.size(); i++) {
 		const Icon &icon = icons[i];
 		if (icon.text.empty() || !icon.rect.contains(_mouse))
 			continue;
-		// White Arial; GDI's ascent is 9 at 9 px em and 12 at 12 px, FreeType's may differ
+		// White Arial at 12 px em; GDI puts the baseline 12 px below the line top, FreeType's ascent may differ
 		// (docs/subsystems/evidence-kit.md, "Rollover text style")
-		int w = font->getStringWidth(icon.text);
+		static const int kArialAscent = 12;
+		static const int kArialDescent = 3;
+		int w = _font->getStringWidth(icon.text);
 		int x = CLIP<int>((icon.rect.left + icon.rect.right - w) / 2, kTextMargin, kScreenWidth - w);
-		int y = icon.rect.bottom + kTextGap + ascent - font->getFontAscent();
-		font->drawString(&dst, icon.text, x, y, w, dst.format.RGBToColor(255, 255, 255));
+		int y = icon.rect.bottom + kTextGap + kArialAscent - _font->getFontAscent();
+		// The bar's icons leave room for 9 px text only: keep the descenders on the screen
+		y = MIN<int>(y, kScreenHeight - _font->getFontAscent() - kArialDescent);
+		_font->drawString(&dst, icon.text, x, y, w, dst.format.RGBToColor(255, 255, 255));
 	}
 }
 

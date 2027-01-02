@@ -669,6 +669,9 @@ void Interface::syncItemTexts(const Script &script) {
 		Common::Point origin;
 		if (script.getItemOrigin(_items[i].id, origin))
 			_items[i].rect.moveTo(origin);
+		Common::Rect rect;
+		if (script.getItemRect(_items[i].id, rect))
+			_items[i].rect = rect;
 	}
 }
 

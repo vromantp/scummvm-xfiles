@@ -223,6 +223,14 @@ bool Script::getItemOrigin(uint32 itemId, Common::Point &origin) const {
 	return true;
 }
 
+bool Script::getItemRect(uint32 itemId, Common::Rect &rect) const {
+	Common::HashMap<uint32, Common::Rect>::const_iterator it = _itemRects.find(itemId);
+	if (it == _itemRects.end())
+		return false;
+	rect = it->_value;
+	return true;
+}
+
 void Script::takePressedItems(Common::Array<uint32> &items) {
 	items.push_back(_pressed);
 	_pressed.clear();

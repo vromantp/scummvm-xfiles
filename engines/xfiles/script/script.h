@@ -715,6 +715,8 @@ public:
 	const ItemText *getItemText(uint32 itemId) const;
 	/** Where a script moved an interface item to (its top left), false if it did not. */
 	bool getItemOrigin(uint32 itemId, Common::Point &origin) const;
+	/** The rectangle a script gave an interface item (RelocateIFacID, RelocateIFace), false if it did not. */
+	bool getItemRect(uint32 itemId, Common::Rect &rect) const;
 	/** The interface item with the keyboard focus (SetIItemFocus), or 0. */
 	uint32 getFocus() const { return _focus; }
 	/**
@@ -751,6 +753,8 @@ public:
 	void setFocus(uint32 item) { _focus = item; }
 	/** Where an item's text or picture is drawn from (getItemOrigin), e.g. a caret behind a field's text. */
 	void setItemOrigin(uint32 item, const Common::Point &origin) { _itemOrigins[item] = origin; }
+	/** An item's whole rectangle (getItemRect), until the item goes away. */
+	void setItemRect(uint32 item, const Common::Rect &rect) { _itemRects[item] = rect; }
 	/** Lay out and set the text of an item (0x4be2c0); wrapWidth 0: a line per newline only. */
 	void setItemText(uint32 item, const Common::U32String &text, int size, bool bold, uint32 color, TextAlign align,
 					 bool shadow, int wrapWidth, int face = kFaceMono);
@@ -1101,6 +1105,7 @@ private:
 
 	/** The computer text entry buffers (XFiles.exe 0x6be918 and others). */
 	Common::HashMap<uint32, Common::Point> _itemOrigins; ///< See getItemOrigin()
+	Common::HashMap<uint32, Common::Rect> _itemRects;    ///< See getItemRect()
 	struct VideoPlay {
 		uint32 limit;   ///< ms to play, 0 for all
 		uint32 end;     ///< Out point override in ms, 0 for none

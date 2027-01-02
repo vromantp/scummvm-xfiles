@@ -366,6 +366,16 @@ struct Script::InterfaceHooks {
 		return true;
 	}
 
+	static bool hookRelocateIFace(Script &s, const HookCall &c) {
+		// (left, top, right, bottom, item): 0x4be110 -> 0x41c940, the item gets the whole rectangle (+0x198).
+		// RelocateIFace takes the item from Event::ObjID, the object that activated (0x4b3720)
+		if (!c.has(5))
+			return false;
+		// One of the data's calls has its right edge left of its left one (513 to 508): an empty rectangle
+		s.setItemRect(c.args[4], Common::Rect(c.args[0], c.args[1], MAX(c.args[0], c.args[2]), MAX(c.args[1], c.args[3])));
+		return true;
+	}
+
 	static bool hookSetIItemText(Script &s, const HookCall &c) {
 		// (item, text, colour, font, size, shadow, align): 0x47de90 -> 0x4be1e0, laid out at twice
 		// the item's width (+0x194 is 0), as the PDA texts
@@ -718,15 +728,8 @@ void Script::addStateHooks() {
 			s._viewLayouts.push_back(c.args[0]);
 		return true;
 	});
-	t.add("RelocateIFacID", [](Script &s, const HookCall &c) {
-		// 0x4be110 -> 0x41c940: hide the item, set its rectangle (+0x198) to left, top, right, bottom, show it again. The
-		// ref run (desk-letter) moves item 57087 from 284,289,380,317 to 294,300,390,328, the same size: the origin is
-		// applied to the item's rectangle by Interface::syncItemTexts
-		if (!c.has(5))
-			return false;
-		s.setItemOrigin(c.args[4], Common::Point(c.args[0], c.args[1]));
-		return true;
-	});
+	t.add("RelocateIFacID", InterfaceHooks::hookRelocateIFace);
+	t.add("RelocateIFace", InterfaceHooks::hookRelocateIFace);
 	t.add("ClearLBoxTint", [](Script &s, const HookCall &c) {
 		s._tint = 0;
 		return true;

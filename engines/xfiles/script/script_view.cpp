@@ -1199,6 +1199,9 @@ void Script::availableSteps(Common::Array<Common::String> &steps) {
 			Common::Point origin;
 			if (getItemOrigin(p.id, origin))
 				p.rect.moveTo(origin);
+			Common::Rect rect;
+			if (getItemRect(p.id, rect))
+				p.rect = rect;
 			uint32 layer = data.layer & 0xff;
 			p.key = isViewLayout(_layouts[i].id) ? 0x80800 + layer : 0x80010 - 0x100 * (i + 1) + layer;
 			placed.push_back(p);

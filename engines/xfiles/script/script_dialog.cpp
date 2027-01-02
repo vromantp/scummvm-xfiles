@@ -353,6 +353,7 @@ void Script::deactivateLayoutItem(uint32 itemId) {
 	fire(itemId, kEventObjectDeactivation);
 	_itemTexts.erase(itemId);
 	_itemOrigins.erase(itemId);
+	_itemRects.erase(itemId);
 	if (itemId == _focus)
 		_focus = 0;
 	_pda.itemDeactivated(itemId);

@@ -28,10 +28,13 @@ namespace XFiles {
 // The text of interface items: the layout of the exe's 0x4be2c0 (Courier New or Arial, wrapped, a line per
 // newline) for the phone, the PDA and the computers, and the reading of text assets and text files
 
-/** Pixels from line to line (font.metrics of pda-usage-run1: 12 gives 15, 14 gives 17; the phone's 15 gives 17). */
+/** Pixels from line to line (font.metrics of pda-usage-run1: 11 gives 14 (0x481160), 12 gives 15,
+ * 14 gives 17; the phone's 15 gives 17). */
 static int lineHeightOf(int size, int face) {
 	if (face == Script::kFaceHand)
 		return 22; // ZonkersHand 14: GDI height 22
+	if (size == 11)
+		return 14;
 	return size <= 12 ? 15 : 17;
 }
 
@@ -132,6 +135,25 @@ void Script::setPDAText(uint32 item, const Common::U32String &text, int size, bo
 	setItemText(item, text, size, bold, color, kAlignLeft, false, width, sans ? kFaceSans : kFaceMono);
 }
 
+// The exe's 0x447430, on every text it reads (0x45f690): a tab becomes four spaces, a CR next to an LF is
+// dropped, a lone CR becomes LF
+static Common::U32String cleanText(const Common::U32String &raw) {
+	Common::U32String text;
+	for (uint i = 0; i < raw.size(); i++) {
+		if (raw[i] == '\t') {
+			text += Common::U32String("    ");
+		} else if (raw[i] == '\r') {
+			bool nextLF = i + 1 < raw.size() && raw[i + 1] == '\n';
+			bool prevLF = i > 0 && raw[i - 1] == '\n';
+			if (!nextLF && !prevLF)
+				text += '\n';
+		} else {
+			text += raw[i];
+		}
+	}
+	return text;
+}
+
 bool Script::getTextAsset(uint32 entry, Common::U32String &text, bool trace) {
 	if (trace)
 		traceHookAsset(entry);
@@ -140,10 +162,13 @@ bool Script::getTextAsset(uint32 entry, Common::U32String &text, bool trace) {
 	if (_data.getResourceRef(entry, type, resource)) {
 		if (!_texts || type != 6)
 			return false;
-		text = _texts->loadString(resource).decode(Common::kWindows1252);
+		text = cleanText(_texts->loadString(resource).decode(Common::kWindows1252));
 		return true;
 	}
-	return _data.getText(entry, text);
+	if (!_data.getText(entry, text))
+		return false;
+	text = cleanText(text);
+	return true;
 }
 
 bool Script::readTextFile(uint32 asset, Common::U32String &text, bool trace) {
@@ -152,22 +177,8 @@ bool Script::readTextFile(uint32 asset, Common::U32String &text, bool trace) {
 	Common::Array<byte> data;
 	if (!_hooks || !_hooks->readAssetFile(asset, data))
 		return false;
-	Common::String raw;
-	// The exe's 0x447430: a tab becomes four spaces, a CR next to an LF is dropped, a lone CR becomes LF.
-	for (uint i = 0; i < data.size(); i++) {
-		byte c = data[i];
-		if (c == '\t') {
-			raw += "    ";
-		} else if (c == '\r') {
-			bool nextLF = i + 1 < data.size() && data[i + 1] == '\n';
-			bool prevLF = i > 0 && data[i - 1] == '\n';
-			if (!nextLF && !prevLF)
-				raw += '\n';
-		} else {
-			raw += (char)c;
-		}
-	}
-	text = Common::U32String(raw, Common::kWindows1252);
+	Common::String raw((const char *)data.data(), data.size());
+	text = cleanText(Common::U32String(raw, Common::kWindows1252));
 	return true;
 }
 

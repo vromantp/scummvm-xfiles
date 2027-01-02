@@ -346,6 +346,12 @@ void XFilesEngine::dropInput() {
 	}
 }
 
+bool XFilesEngine::isInputHeld() const {
+	// 0x4cb440(held, 0), 0x4cb520: a draw loop until the shot has ended. Not under the menu (its frames do not end
+	// the shot) nor during the Pause Game (a click ends it)
+	return _sound.hasFollowUp() && !_menuOpen && !_scenePaused;
+}
+
 XFilesEngine::Input XFilesEngine::pollInput() {
 	Input input;
 	input.click = false;
@@ -362,6 +368,11 @@ XFilesEngine::Input XFilesEngine::pollInput() {
 		// The widescreen canvas has black sides: canvas x to screen x (clamped to the 640 columns)
 		Common::Point canvasMouse = event.mouse;
 		event.mouse = toScreen(canvasMouse);
+		// The button-up and the mouse still count; quit, the debugger and the global menu are not seen here
+		if (isInputHeld() && (event.type == Common::EVENT_LBUTTONDOWN || event.type == Common::EVENT_RBUTTONDOWN ||
+							  event.type == Common::EVENT_WHEELUP || event.type == Common::EVENT_WHEELDOWN ||
+							  event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START || event.type == Common::EVENT_KEYDOWN))
+			continue;
 		if (event.type == Common::EVENT_LBUTTONDOWN && !isScripted()) {
 			// The click that ends the Pause Game does nothing else
 			if (_scenePaused) {

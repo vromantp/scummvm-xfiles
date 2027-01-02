@@ -202,6 +202,8 @@ private:
 	/** Load XFiles.hdb and the game state; fromSave: xfiles_save takes the place of XFiles.gam. */
 	bool loadDatabases(bool fromSave);
 	Input pollInput();
+	/** What follows a gun shot is still to start: clicks and game keys do nothing, as the exe blocks there. */
+	bool isInputHeld() const;
 	/** The button went up: ends an idea icon's drag and the script's held item (no idea plays). */
 	void endPress();
 	/** Reads and drops the pending events of a blocking loop; a button-up still ends the press. */

@@ -354,7 +354,9 @@ bool Script::isHintAvailable() {
 }
 
 void Script::setViewByExe(uint32 view) {
-	// The exe's own Set View (0x4b3bc0, which also drops the pending .HOT entries: nothing to drop here)
+	// The exe's own Set View (0x4b3bc0). The exe also drops the start/end notes of .HOT entries not yet handled
+	// (0x44cf60); the engine keeps none: hotKindAt reads the clip's time, and syncView clears the old view's entries
+	// before the next click
 	VCAction a;
 	a.id = 0;
 	a.type = kActionSetView;
@@ -380,7 +382,7 @@ void Script::hotAction(int n) {
 		bool stopSounds; // every sound object is deactivated first
 	};
 	static const Action kActions[] = {
-		{0, true, 21672, true, 8138, false},     // 0 (the asset-enable rewrite of 0x4b5680 is not ported for 0)
+		{0, true, 21672, true, 8138, false},     // 0 (dead code: no kind maps to it)
 		{'t', true, 21664, true, 8138, false},   // 1
 		{'d', true, 21662, true, 8138, false},   // 2
 		{'m', true, 0, true, 0, true},           // 3
@@ -416,8 +418,7 @@ void Script::hotAction(int n) {
 	log(Common::String::format("  == .HOT click action %d", n));
 
 	// Actions 1, 2, 4, 5 first rewrite the enable flags of the view's assets (0x4b5680, 0x4b59f0); "success" is
-	// that no asset is left enabled. Action 0 does the same in the exe with a rule the doc does not give: left out
-	// (B-031)
+	// that no asset is left enabled. Action 0 would disable them all, but no kind maps to it
 	bool success = false;
 	if (n == 1 || n == 2 || n == 4 || n == 5)
 		success = hotRewriteAssetFlags(n);

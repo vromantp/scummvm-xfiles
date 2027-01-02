@@ -106,7 +106,8 @@ void Script::doSmolShootout(const HookCall &call) {
 		if (idx < 2)
 			idx++;
 	}
-	// The exe also drops the pending .HOT entries first (nothing to drop until B-175)
+	// The exe also drops the start/end notes of .HOT entries not yet handled (0x44cf60); the engine keeps none:
+	// hotKindAt reads the clip's time, and syncView clears the old view's entries before the next click
 	VCAction a;
 	a.id = 0;
 	a.type = kActionSetView;

@@ -369,6 +369,8 @@ private:
 	void handleWheel(const Common::Point &pos, int notches);
 	/** An arrow key (0 left, 1 right, 2 up, 3 down): the view's object with that cursor, or the nav beep. */
 	void handleArrow(int dir);
+	/** The beep of an arrow key with nothing to do (62422); one still playing is stopped first. */
+	void playNavBeep();
 	/** The hint box (option xfiles_hints): what to do next, from features/hints.cpp. It writes nothing to the game. */
 	void showHint();
 	/** handleClick with the dialog box open: a topic, a click inside, outside or on an icon. true: the click is used up. */
@@ -561,6 +563,7 @@ private:
 	bool _movieCursor;                        ///< A picture video heads the queue: it takes the cursor hit test (B-285)
 	bool _scenePaused = false;                ///< Alt+P Pause Game is on
 	bool _hintAsked = false;                  ///< The hint key was pressed: the box opens once no script runs
+	bool _navBeepPending = false;             ///< A nav beep asked for under a video: it sounds when the video ends
 	bool _whiteHold;                          ///< AlienBlast's white stays on screen until a video or another fade (B-287)
 	bool _barRevealed;                        ///< The reveal shows the hidden bar until _barRevealEnd
 	uint32 _barRevealEnd;                     ///< gameMillis()

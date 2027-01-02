@@ -906,6 +906,10 @@ void XFilesEngine::runGame() {
 			_composeClip = clip;
 		}
 		_subliminal.update(gameMillis(), *_script, getUberVariable(0), getUberVariable(1), getUberVariable(2), _compose);
+		if (_navBeepPending && _script->getVideoQueue().empty()) {
+			_navBeepPending = false;
+			playNavBeep();
+		}
 		bool still = !_script->getVideoQueue().empty() && isStillVideo(_script->getVideoQueue()[0]);
 		bool movie = !_script->getVideoQueue().empty() && !still;
 		_movieCursor = movie || still;
@@ -988,6 +992,8 @@ void XFilesEngine::runMovieFrame(const Input &input) {
 		}
 	}
 	bool fullScreen = _video->isOpen() && isFullScreen(*_video);
+	if (input.arrow >= 0 && !_whiteHold && !_menuOpen)
+		handleArrow(input.arrow);
 	if (!_script->getVideoQueue().empty())
 		playQueuedVideo(in);
 	// A clip that ended in this frame is closed but still on screen
@@ -1222,6 +1228,7 @@ bool XFilesEngine::teardownGame() {
 		_scenePaused = false;
 	}
 	_whiteHold = false;
+	_navBeepPending = false;
 	VCData *savedData = nullptr;
 	if (_loadedSave) {
 		// The save is a modified copy of XFiles.gam: read the original before anything is deleted, so that a

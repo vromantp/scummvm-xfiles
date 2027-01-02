@@ -333,10 +333,8 @@ void XFilesEngine::handleWheel(const Common::Point &pos, int notches) {
 }
 
 void XFilesEngine::handleArrow(int dir) {
-	// 0x457da0, docs/exe/view-transitions.md "Arrow keys"
-	const uint32 kNavBeep = 62422;
-	if (!_script->getVideoQueue().empty() || !_script->isViewActive())
-		return;
+	// 0x457da0, docs/exe/view-transitions.md "Arrow keys". A video does not stop the key: the search runs over
+	// the objects that are live, and none are while the view is held or its asset waits for a video
 	uint32 best = 0;
 	bool bestIsNav = false;
 	if (_script->heldToolType() != 1) {
@@ -345,12 +343,13 @@ void XFilesEngine::handleArrow(int dir) {
 			_interface->showsLayoutOtherThan(72504))
 			return;
 		VCView view;
-		if (!_data->getView(_script->getView(), view))
+		const bool live = _script->isViewActive() && !_script->isViewAssetHeld();
+		if (live && !_data->getView(_script->getView(), view))
 			return;
 		const uint32 cursor = 284 + dir;
 		VCRect bestRect = {0, 0, 0, 0};
 		// Explorables first; navs only when no explorable fits
-		for (int pass = 0; pass < 2 && !best; pass++) {
+		for (int pass = 0; live && pass < 2 && !best; pass++) {
 			Common::Array<uint32> ids;
 			_data->getMembers(pass ? view.navs : view.explorables, ids);
 			for (uint i = 0; i < ids.size(); i++) {
@@ -383,8 +382,11 @@ void XFilesEngine::handleArrow(int dir) {
 	}
 	if (!best) {
 		debugC(1, kDebugScript, "-- arrow:%d (beep)", dir);
-		_sound.play(kNavBeep, kModeStop, false, 0, 0, false);
-		_sound.play(kNavBeep, kModePlayOnce, false, 0, 0, false);
+		// Under a video the sound waits for its end; asked again, it is still one beep
+		if (_script->getVideoQueue().empty())
+			playNavBeep();
+		else
+			_navBeepPending = true;
 	} else if (bestIsNav) {
 		_script->setClickPoint(_mouse);
 		_script->step(Common::String::format("nav:%u", best));
@@ -392,6 +394,12 @@ void XFilesEngine::handleArrow(int dir) {
 		debugC(1, kDebugScript, "-- click:%u (arrow, explorable)", best);
 		_script->click(best);
 	}
+}
+
+void XFilesEngine::playNavBeep() {
+	const uint32 kNavBeep = 62422;
+	_sound.play(kNavBeep, kModeStop, false, 0, 0, false);
+	_sound.play(kNavBeep, kModePlayOnce, false, 0, 0, false);
 }
 
 bool XFilesEngine::clickDialogBox(const Interface::Hit &hit, const Common::Point &pos) {

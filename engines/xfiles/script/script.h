@@ -515,6 +515,8 @@ public:
 	uint32 getView() const { return _pos.view; }
 	/** The current view has been activated (not just entered, or held while a video plays). */
 	bool isViewActive() const { return _pos.active; }
+	/** A video queued after the view's asset was due to be remade holds that asset until it ends. */
+	bool isViewAssetHeld() const { return _pos.assetHeld; }
 	/// An event is half-run (inside fire(), a fade loop or a pending travel): a snapshot now would lose its rest
 	bool isBusy() const { return _fireDepth || _inEvent || _travel.pending; }
 	/**

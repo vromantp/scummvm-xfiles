@@ -55,9 +55,9 @@ enum {
 	kKitSpacing = 5,
 	kKitAreaBelow = 2,
 	kKitAreaAbove = 5,
-	// Rollover text (Screen_RolloverText 0x437600): Arial 9 (12 px), 2 px
+	// Rollover text (Screen_RolloverText 0x437600): Arial at 9 px em, 2 px
 	// below the icon, centred on it and kept on the screen
-	kTextFontSize = 12,
+	kTextFontSize = 9,
 	kTextGap = 2,
 	kTextMargin = 3
 };
@@ -1162,10 +1162,13 @@ void Interface::drawRolloverText(Graphics::Surface &dst, const Common::Array<Ico
 		const Icon &icon = icons[i];
 		if (icon.text.empty() || !icon.rect.contains(_mouse))
 			continue;
-		// White is assumed; the exe draws the text asset in its own style
+		// White Arial at 9 px em; GDI puts the baseline 9 px below the line top, FreeType's ascent may differ
+		// (docs/subsystems/evidence-kit.md, "Rollover text style")
+		static const int kArialAscent = 9;
 		int w = _font->getStringWidth(icon.text);
 		int x = CLIP<int>((icon.rect.left + icon.rect.right - w) / 2, kTextMargin, kScreenWidth - w);
-		_font->drawString(&dst, icon.text, x, icon.rect.bottom + kTextGap, w, dst.format.RGBToColor(255, 255, 255));
+		int y = icon.rect.bottom + kTextGap + kArialAscent - _font->getFontAscent();
+		_font->drawString(&dst, icon.text, x, y, w, dst.format.RGBToColor(255, 255, 255));
 	}
 }
 

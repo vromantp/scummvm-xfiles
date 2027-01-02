@@ -83,6 +83,10 @@ public:
 	void pause(bool pause);
 	/** Go back to the start time, resuming first if paused (the modal pause with Live Environments off, B-007). */
 	void rewind();
+	/** Move a playing movie to ms (from the start of the file), paused or not; a still or an ended one stays. */
+	void seekTo(uint32 ms);
+	/** The start time, in ms from the start of the file: the in point of the file entry that was opened. */
+	uint32 getStart() const { return _startMs; }
 	bool isLooping() const { return _loop; }
 	bool hasEnded() const { return _ended; }
 	/** Where the movie is, in ms from the start of its file (not of the asset's range); 0 if it is not open. */

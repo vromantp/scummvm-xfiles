@@ -342,9 +342,25 @@ void XFilesEngine::playQueuedVideo(const Input &input) {
 	drawCaptions(*_video, pos);
 
 	if (_video->hasEnded()) {
+		if (limit)
+			_viewLoopTime = MIN<uint32>(_video->getTime(), limit);
 		releaseVideoHot();
 		_video->close();
 		_script->finishVideo();
+		if (_script->takeTopicEnded()) {
+			// 0x4361c0, 0x496f80: the topic's end sets the view's loop up again before the view resumes. A ranged
+			// loop goes to its in point (of the file entry that plays), any other to where the last piece stopped
+			for (uint i = 0; i < _layers.size(); i++) {
+				VCAsset asset;
+				if (!_layers[i]->isLooping() || !_data->getAsset(_layers[i]->getAssetId(), asset))
+					continue;
+				if (asset.hasRange && asset.rangeIn != asset.rangeOut)
+					_layers[i]->seekTo(_layers[i]->getStart());
+				else if (_viewLoopTime >= 0)
+					_layers[i]->seekTo(_viewLoopTime);
+			}
+			_viewLoopTime = -1;
+		}
 	}
 }
 

@@ -212,6 +212,16 @@ void Movie::rewind() {
 	_decoder->seek(Audio::Timestamp(MIN<uint32>(_startMs, _decoder->getDuration().msecs()), 1000));
 }
 
+void Movie::seekTo(uint32 ms) {
+	// A still or an ended movie stays as it is
+	if (!_decoder || _ended || !_decoder->isPlaying())
+		return;
+	bool paused = _paused;
+	pause(false);
+	_decoder->seek(Audio::Timestamp(MIN<uint32>(ms, _decoder->getDuration().msecs()), 1000));
+	pause(paused);
+}
+
 uint32 Movie::getTime() const {
 	return _decoder ? _decoder->getTime() : 0;
 }

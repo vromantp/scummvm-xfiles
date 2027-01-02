@@ -338,6 +338,8 @@ void Script::endVideo(const char *how) {
 	if (_media.videoStarts == startsBefore && !_media.videoQueue.empty())
 		startVideo();
 	else if (_media.videoQueue.empty()) {
+		_media.topicEnded = _media.topicPlaying;
+		_media.topicPlaying = false;
 		releaseHeldSounds();
 		showView(); // Back to the view, with whatever the video's triggers changed
 		// The box comes back: its idea icons get their objects again, before an idea topic's deactivation

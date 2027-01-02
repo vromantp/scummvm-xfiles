@@ -521,6 +521,7 @@ void Script::playTopic(uint32 conversationId, bool inBox) {
 	playTopicClips(conversationId, inBox);
 	_dlg.planning = false;
 	mergeTopicClips();
+	_media.topicPlaying = !_media.videoQueue.empty();
 }
 
 void Script::mergeTopicClips() {

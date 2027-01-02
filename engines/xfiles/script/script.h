@@ -427,6 +427,13 @@ public:
 	void displayLayout(uint32 layoutId) { showLayout(layoutId); }
 	void undisplayLayout(uint32 layoutId) { hideLayout(layoutId); }
 
+	/** Whether a topic's last clip ended since the last call (the view then sets its loop up again). */
+	bool takeTopicEnded() {
+		bool ended = _media.topicEnded;
+		_media.topicEnded = false;
+		return ended;
+	}
+
 	/** The video on screen ended: fire its Object Deactivation, start the next one. */
 	void finishVideo() {
 		EventScope scope(*this); // the end and the triggers it sets off are one event (S6#2)
@@ -1230,6 +1237,8 @@ private:
 		Common::Array<VideoPlay> videoPlays;       ///< Per queued video
 		uint videoStarts = 0;                      ///< How many videos startVideo() has begun (endVideo() sees whether a Deactivation started one)
 		bool videoNextPending = false;             ///< The queue's first video has not started yet (a video just ended)
+		bool topicPlaying = false;                 ///< The queue holds a conversation topic's clips (playTopic())
+		bool topicEnded = false;                   ///< A topic's last clip ended, see takeTopicEnded()
 		Common::Array<HeldSound> heldSounds;       ///< Sounds waiting for the videos to end
 		Common::HashMap<uint32, bool> sounds;      ///< Sounds playing (asset objects active)
 		Common::HashMap<uint32, bool> clips;       ///< Graphic clips placed by PlayAssetAt and playing

@@ -530,6 +530,7 @@ private:
 
 	Movie *_video;                     ///< The play-once video on screen
 	uint32 _videoStarted;              ///< When it started (getMillis)
+	int32 _viewLoopTime = -1;          ///< Where the topic's last view-loop piece stopped, in ms; -1 for none
 	Common::Array<uint32> _viewAssets; ///< What the view layers show
 	int32 _pendingClipTime;            ///< A restored save's clip time for the first view played; -1 if none
 	uint32 _pendingClip;               ///< The asset that time belongs to (a load); 0: the first asset played takes it
